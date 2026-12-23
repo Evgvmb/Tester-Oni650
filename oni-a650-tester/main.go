@@ -28,47 +28,69 @@ import (
 //go:embed index.html
 var embeddedHTML []byte
 
-// RegisterMap хранит настраиваемые адреса и параметры регистров ЧРП ONI A650.
+// RegisterMap хранит настраиваемые адреса и параметры регистров ЧРП.
 type RegisterMap struct {
 	CmdFunc        string  `json:"cmdFunc"`        // "06" (Write Single Register) или "05" (Write Single Coil)
-	CmdAddr        string  `json:"cmdAddr"`        // По умолчанию "0x2000" (в ПЛК 0x42000)
-	CmdStartVal    string  `json:"cmdStartVal"`    // По умолчанию "0x0001"
-	CmdStopVal     string  `json:"cmdStopVal"`     // По умолчанию "0x0005" (или "0x0006")
-	FreqSetAddr    string  `json:"freqSetAddr"`    // По умолчанию "0x2001" (в ПЛК 0x42001)
+	CmdAddr        string  `json:"cmdAddr"`        // По умолчанию "0x2000"
+	CmdStartVal    string  `json:"cmdStartVal"`    // По умолчанию "0x0001" (Пуск вперед)
+	CmdRevVal      string  `json:"cmdRevVal"`      // По умолчанию "0x0002" (Реверс)
+	CmdStopVal     string  `json:"cmdStopVal"`     // По умолчанию "0x0005" (Стоп с торможением)
+	CmdCoastVal    string  `json:"cmdCoastVal"`    // По умолчанию "0x0006" (Останов выбегом)
+	CmdResetVal    string  `json:"cmdResetVal"`    // По умолчанию "0x0007" (Сброс аварии)
+	FreqSetAddr    string  `json:"freqSetAddr"`    // По умолчанию "0x2001"
 	FreqSetScale   float64 `json:"freqSetScale"`   // По умолчанию 100 (25.5 Гц -> 2550)
 	FreqReadFunc   string  `json:"freqReadFunc"`   // "03" (Holding) или "04" (Input)
-	FreqReadAddr   string  `json:"freqReadAddr"`   // По умолчанию "0x3000" (в ПЛК 0x43000)
+	FreqReadAddr   string  `json:"freqReadAddr"`   // По умолчанию "0x3000"
 	FreqReadScale  float64 `json:"freqReadScale"`  // По умолчанию 100 (2550 -> 25.50 Гц)
 	StatusReadFunc string  `json:"statusReadFunc"` // "03" (Holding) или "04" (Input)
-	StatusReadAddr string  `json:"statusReadAddr"` // По умолчанию "0x2100" (в ПЛК 0x42100)
+	StatusReadAddr string  `json:"statusReadAddr"` // По умолчанию "0x2100"
+	FaultReadFunc  string  `json:"faultReadFunc"`  // "03" (Holding) или "04" (Input)
+	FaultReadAddr  string  `json:"faultReadAddr"`  // По умолчанию "0x2101"
+	CurrReadAddr   string  `json:"currReadAddr"`   // По умолчанию "0x3004" (Выходной ток)
+	CurrReadScale  float64 `json:"currReadScale"`  // По умолчанию 10 (125 -> 12.5 А)
+	VoltReadAddr   string  `json:"voltReadAddr"`   // По умолчанию "0x3003" (Выходное напряжение)
+	VoltReadScale  float64 `json:"voltReadScale"`  // По умолчанию 1 (380 -> 380 В)
+	DcBusReadAddr  string  `json:"dcBusReadAddr"`  // По умолчанию "0x3002" (Шина DC)
+	DcBusReadScale float64 `json:"dcBusReadScale"` // По умолчанию 10 (5380 -> 538.0 В)
+	RpmReadAddr    string  `json:"rpmReadAddr"`    // По умолчанию "0x3005" (Обороты об/мин)
+	RpmReadScale   float64 `json:"rpmReadScale"`   // По умолчанию 1
 }
 
 // AppConfig сохраняется в config.json рядом с исполняемым .exe файлом.
 type AppConfig struct {
-	Port      string      `json:"port"`
-	BaudRate  int         `json:"baudRate"`
-	DataBits  int         `json:"dataBits"`
-	Parity    string      `json:"parity"`   // "N", "E", "O"
-	StopBits  int         `json:"stopBits"` // 1, 2
-	SlaveID   byte        `json:"slaveId"`  // 1..247
-	TimeoutMs int         `json:"timeoutMs"`
-	Registers RegisterMap `json:"registers"`
+	Profile     string      `json:"profile"`     // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
+	Port        string      `json:"port"`
+	BaudRate    int         `json:"baudRate"`
+	DataBits    int         `json:"dataBits"`
+	Parity      string      `json:"parity"`      // "N", "E", "O"
+	StopBits    int         `json:"stopBits"`    // 1, 2
+	SlaveID     byte        `json:"slaveId"`     // 1..247
+	TimeoutMs   int         `json:"timeoutMs"`
+	StopOnClose bool        `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
+	MaxFreqHz   float64     `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
+	Registers   RegisterMap `json:"registers"`
 }
 
 func defaultConfig() AppConfig {
 	return AppConfig{
-		Port:      "COM1",
-		BaudRate:  9600,
-		DataBits:  8,
-		Parity:    "N",
-		StopBits:  1,
-		SlaveID:   1,
-		TimeoutMs: 500,
+		Profile:     "oni_a650",
+		Port:        "COM1",
+		BaudRate:    9600,
+		DataBits:    8,
+		Parity:      "N",
+		StopBits:    1,
+		SlaveID:     1,
+		TimeoutMs:   500,
+		StopOnClose: true,
+		MaxFreqHz:   50,
 		Registers: RegisterMap{
 			CmdFunc:        "06",
 			CmdAddr:        "0x2000",
 			CmdStartVal:    "0x0001",
+			CmdRevVal:      "0x0002",
 			CmdStopVal:     "0x0005",
+			CmdCoastVal:    "0x0006",
+			CmdResetVal:    "0x0007",
 			FreqSetAddr:    "0x2001",
 			FreqSetScale:   100,
 			FreqReadFunc:   "03",
@@ -76,6 +98,16 @@ func defaultConfig() AppConfig {
 			FreqReadScale:  100,
 			StatusReadFunc: "03",
 			StatusReadAddr: "0x2100",
+			FaultReadFunc:  "03",
+			FaultReadAddr:  "0x2101",
+			CurrReadAddr:   "0x3004",
+			CurrReadScale:  10,
+			VoltReadAddr:   "0x3003",
+			VoltReadScale:  1,
+			DcBusReadAddr:  "0x3002",
+			DcBusReadScale: 10,
+			RpmReadAddr:    "0x3005",
+			RpmReadScale:   1,
 		},
 	}
 }
@@ -119,7 +151,7 @@ func (b *LogBroker) Publish(kind, text string) {
 	}
 	b.entries = append(b.entries, entry)
 	if len(b.entries) > 600 {
-		b.entries = b.entries[len(b.entries)-500:]
+		b.entries = b.entries[len(b.entries)-600:]
 	}
 	for ch := range b.subscribers {
 		select {
@@ -133,13 +165,13 @@ func (b *LogBroker) Publish(kind, text string) {
 func (b *LogBroker) Subscribe() (chan LogEntry, []LogEntry) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	history := make([]LogEntry, len(b.entries))
-	copy(history, b.entries)
 	ch := make(chan LogEntry, 64)
 	if !b.closed {
 		b.subscribers[ch] = struct{}{}
 	}
-	return ch, history
+	snapshot := make([]LogEntry, len(b.entries))
+	copy(snapshot, b.entries)
+	return ch, snapshot
 }
 
 func (b *LogBroker) Unsubscribe(ch chan LogEntry) {
@@ -169,62 +201,65 @@ type snifferWriter struct {
 	broker *LogBroker
 }
 
-var reGoByteSlice = regexp.MustCompile(`0x([0-9a-fA-F]{1,2})`)
+var reHexByte = regexp.MustCompile(`(?i)[0-9a-f]{2}`)
 
 func (w *snifferWriter) Write(p []byte) (int, error) {
 	line := strings.TrimSpace(string(p))
 	if line == "" {
 		return len(p), nil
 	}
-
+	lower := strings.ToLower(line)
 	switch {
-	case strings.Contains(line, "modbus: sending"):
-		idx := strings.Index(line, "modbus: sending")
-		payload := strings.TrimSpace(line[idx+len("modbus: sending"):])
-		if hexStr := normalizeHexPayload(payload); hexStr != "" {
-			w.broker.Publish("TX", hexStr)
+	case strings.Contains(lower, "sending"):
+		if idx := strings.Index(lower, "sending"); idx >= 0 {
+			hexStr := normalizeHexPayload(line[idx+len("sending"):])
+			if hexStr != "" {
+				w.broker.Publish("TX", hexStr)
+			}
 		}
-	case strings.Contains(line, "modbus: received"):
-		idx := strings.Index(line, "modbus: received")
-		payload := strings.TrimSpace(line[idx+len("modbus: received"):])
-		if hexStr := normalizeHexPayload(payload); hexStr != "" {
-			w.broker.Publish("RX", hexStr)
+	case strings.Contains(lower, "received"):
+		if idx := strings.Index(lower, "received"); idx >= 0 {
+			hexStr := normalizeHexPayload(line[idx+len("received"):])
+			if hexStr != "" {
+				w.broker.Publish("RX", hexStr)
+			}
 		}
 	}
 	return len(p), nil
 }
 
-// normalizeHexPayload приводит вывод goburrow/modbus ("% x" или "[]byte{0x1, ...}") к формату "01 06 20 00 00 01 43 CA".
 func normalizeHexPayload(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	if strings.Contains(raw, "[]byte{") {
-		matches := reGoByteSlice.FindAllStringSubmatch(raw, -1)
-		if len(matches) == 0 {
-			return ""
-		}
-		parts := make([]string, 0, len(matches))
-		for _, m := range matches {
-			v, err := strconv.ParseUint(m[1], 16, 8)
-			if err == nil {
-				parts = append(parts, fmt.Sprintf("%02X", v))
+	trimmed := strings.TrimSpace(raw)
+	trimmed = strings.TrimPrefix(trimmed, ":")
+	trimmed = strings.TrimSpace(trimmed)
+
+	// goburrow/modbus печатает байты через % x (например "01 03 30 00 00 01 8b 0a")
+	if strings.Contains(trimmed, " ") {
+		parts := strings.Fields(trimmed)
+		out := make([]string, 0, len(parts))
+		for _, tok := range parts {
+			tok = strings.Trim(tok, "[](),")
+			if len(tok) == 2 && reHexByte.MatchString(tok) {
+				out = append(out, strings.ToUpper(tok))
 			}
 		}
-		return strings.Join(parts, " ")
-	}
-	fields := strings.Fields(raw)
-	parts := make([]string, 0, len(fields))
-	for _, f := range fields {
-		clean := strings.TrimPrefix(strings.TrimPrefix(f, "0x"), "0X")
-		if v, err := strconv.ParseUint(clean, 16, 8); err == nil {
-			parts = append(parts, fmt.Sprintf("%02X", v))
+		if len(out) > 0 {
+			return strings.Join(out, " ")
 		}
 	}
-	return strings.Join(parts, " ")
+
+	// Резервный разбор сплошной HEX-строки (например "0103300000018b0a")
+	matches := reHexByte.FindAllString(trimmed, -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	for i := range matches {
+		matches[i] = strings.ToUpper(matches[i])
+	}
+	return strings.Join(matches, " ")
 }
 
-// ScanRegItem описывает один найденный регистр при сканировании ЧРП.
+// ScanRegItem описывает один найденный регистр при сканировании диапазона.
 type ScanRegItem struct {
 	Address   uint16  `json:"address"`
 	AddrHex   string  `json:"addrHex"`
@@ -243,7 +278,7 @@ type ScanSlaveItem struct {
 	SampleValue string `json:"sampleValue"`
 }
 
-// ScanState хранит текущее состояние фонового сканера Modbus RTU.
+// ScanState хранит текущее состояние и результаты фонового сканирования.
 type ScanState struct {
 	Running      bool            `json:"running"`
 	Mode         string          `json:"mode"` // "registers" | "slaves"
@@ -253,6 +288,54 @@ type ScanState struct {
 	Error        string          `json:"error"`
 	RegResults   []ScanRegItem   `json:"regResults"`
 	SlaveResults []ScanSlaveItem `json:"slaveResults"`
+}
+
+// ParamItem описывает один параметр ЧРП в модуле чтения/бэкапа параметров.
+type ParamItem struct {
+	Address  uint16 `json:"address"`
+	AddrHex  string `json:"addrHex"`
+	Code     string `json:"code"`
+	Value    uint16 `json:"value"`
+	ValueHex string `json:"valueHex"`
+	Status   string `json:"status"` // "ok" | "written" | "error"
+	Error    string `json:"error,omitempty"`
+}
+
+// ParamState хранит прогресс и результаты массового чтения/записи параметров ЧРП.
+type ParamState struct {
+	Running      bool        `json:"running"`
+	Mode         string      `json:"mode"` // "read" | "write"
+	Progress     int         `json:"progress"`
+	Total        int         `json:"total"`
+	CurrentLabel string      `json:"currentLabel"`
+	Error        string      `json:"error"`
+	SuccessCount int         `json:"successCount"`
+	FailCount    int         `json:"failCount"`
+	Items        []ParamItem `json:"items"`
+}
+
+// TelemetrySnapshot содержит сводку телеметрии ЧРП за один цикл опроса.
+type TelemetrySnapshot struct {
+	Ok          bool     `json:"ok"`
+	Error       string   `json:"error,omitempty"`
+	LatencyMs   int64    `json:"latencyMs"`
+	Frequency   float64  `json:"frequency"`
+	RawFreq     uint16   `json:"rawValue"`
+	StatusOk    bool     `json:"statusOk"`
+	StatusValue uint16   `json:"statusValue"`
+	StatusText  string   `json:"statusText"`
+	StatusTone  string   `json:"statusTone"` // "run" | "stop" | "fault" | "neutral"
+	FaultOk     bool     `json:"faultOk"`
+	FaultValue  uint16   `json:"faultValue"`
+	FaultText   string   `json:"faultText"`
+	CurrentA    *float64 `json:"currentA,omitempty"`
+	CurrentRaw  *uint16  `json:"currentRaw,omitempty"`
+	VoltageV    *float64 `json:"voltageV,omitempty"`
+	VoltageRaw  *uint16  `json:"voltageRaw,omitempty"`
+	DcBusV      *float64 `json:"dcBusV,omitempty"`
+	DcBusRaw    *uint16  `json:"dcBusRaw,omitempty"`
+	Rpm         *float64 `json:"rpm,omitempty"`
+	RpmRaw      *uint16  `json:"rpmRaw,omitempty"`
 }
 
 // App инкапсулирует состояние Modbus RTU, конфигурацию и потокобезопасный доступ к COM-порту.
@@ -269,6 +352,9 @@ type App struct {
 	scanCancel  context.CancelFunc
 	scanState   ScanState
 	lastRegSnap map[uint16]uint16
+	paramMu     sync.Mutex
+	paramCancel context.CancelFunc
+	paramState  ParamState
 }
 
 func newApp() *App {
@@ -281,6 +367,9 @@ func newApp() *App {
 		scanState: ScanState{
 			RegResults:   make([]ScanRegItem, 0),
 			SlaveResults: make([]ScanSlaveItem, 0),
+		},
+		paramState: ParamState{
+			Items: make([]ParamItem, 0),
 		},
 	}
 	a.loadConfig()
@@ -318,6 +407,9 @@ func (a *App) saveConfigLocked() error {
 }
 
 func sanitizeConfig(cfg *AppConfig) {
+	if strings.TrimSpace(cfg.Profile) == "" {
+		cfg.Profile = "oni_a650"
+	}
 	if cfg.BaudRate <= 0 {
 		cfg.BaudRate = 9600
 	}
@@ -336,6 +428,9 @@ func sanitizeConfig(cfg *AppConfig) {
 	if cfg.TimeoutMs < 50 || cfg.TimeoutMs > 10000 {
 		cfg.TimeoutMs = 500
 	}
+	if cfg.MaxFreqHz < 5 || cfg.MaxFreqHz > 400 {
+		cfg.MaxFreqHz = 50
+	}
 	if cfg.Registers.CmdFunc != "05" && cfg.Registers.CmdFunc != "06" {
 		cfg.Registers.CmdFunc = "06"
 	}
@@ -345,8 +440,17 @@ func sanitizeConfig(cfg *AppConfig) {
 	if strings.TrimSpace(cfg.Registers.CmdStartVal) == "" {
 		cfg.Registers.CmdStartVal = "0x0001"
 	}
+	if strings.TrimSpace(cfg.Registers.CmdRevVal) == "" {
+		cfg.Registers.CmdRevVal = "0x0002"
+	}
 	if strings.TrimSpace(cfg.Registers.CmdStopVal) == "" {
 		cfg.Registers.CmdStopVal = "0x0005"
+	}
+	if strings.TrimSpace(cfg.Registers.CmdCoastVal) == "" {
+		cfg.Registers.CmdCoastVal = "0x0006"
+	}
+	if strings.TrimSpace(cfg.Registers.CmdResetVal) == "" {
+		cfg.Registers.CmdResetVal = "0x0007"
 	}
 	if strings.TrimSpace(cfg.Registers.FreqSetAddr) == "" {
 		cfg.Registers.FreqSetAddr = "0x2001"
@@ -369,6 +473,36 @@ func sanitizeConfig(cfg *AppConfig) {
 	if strings.TrimSpace(cfg.Registers.StatusReadAddr) == "" {
 		cfg.Registers.StatusReadAddr = "0x2100"
 	}
+	if cfg.Registers.FaultReadFunc != "03" && cfg.Registers.FaultReadFunc != "04" {
+		cfg.Registers.FaultReadFunc = "03"
+	}
+	if strings.TrimSpace(cfg.Registers.FaultReadAddr) == "" {
+		cfg.Registers.FaultReadAddr = "0x2101"
+	}
+	if strings.TrimSpace(cfg.Registers.CurrReadAddr) == "" {
+		cfg.Registers.CurrReadAddr = "0x3004"
+	}
+	if cfg.Registers.CurrReadScale <= 0 {
+		cfg.Registers.CurrReadScale = 10
+	}
+	if strings.TrimSpace(cfg.Registers.VoltReadAddr) == "" {
+		cfg.Registers.VoltReadAddr = "0x3003"
+	}
+	if cfg.Registers.VoltReadScale <= 0 {
+		cfg.Registers.VoltReadScale = 1
+	}
+	if strings.TrimSpace(cfg.Registers.DcBusReadAddr) == "" {
+		cfg.Registers.DcBusReadAddr = "0x3002"
+	}
+	if cfg.Registers.DcBusReadScale <= 0 {
+		cfg.Registers.DcBusReadScale = 10
+	}
+	if strings.TrimSpace(cfg.Registers.RpmReadAddr) == "" {
+		cfg.Registers.RpmReadAddr = "0x3005"
+	}
+	if cfg.Registers.RpmReadScale <= 0 {
+		cfg.Registers.RpmReadScale = 1
+	}
 }
 
 var reWinCOM = regexp.MustCompile(`(?i)^COM(\d+)$`)
@@ -380,7 +514,6 @@ func normalizeSerialPort(port string) string {
 		return p
 	}
 	if reWinCOM.MatchString(p) {
-		// Префикс \\.\ обязателен в Windows для COM10+ и безопасно работает для COM1..COM9.
 		return winPrefix + strings.ToUpper(p)
 	}
 	return p
@@ -461,6 +594,16 @@ func (a *App) stopScan() {
 	a.scanMu.Unlock()
 }
 
+func (a *App) stopParamJob() {
+	a.paramMu.Lock()
+	if a.paramCancel != nil {
+		a.paramCancel()
+		a.paramCancel = nil
+	}
+	a.paramState.Running = false
+	a.paramMu.Unlock()
+}
+
 func (a *App) disconnectLocked() {
 	if a.handler != nil {
 		_ = a.handler.Close()
@@ -473,10 +616,38 @@ func (a *App) disconnectLocked() {
 	}
 }
 
+func (a *App) sendStopLocked() {
+	if !a.connected || a.client == nil {
+		return
+	}
+	addr, err := parseUint16(a.cfg.Registers.CmdAddr)
+	if err != nil {
+		return
+	}
+	val, err := parseUint16(a.cfg.Registers.CmdStopVal)
+	if err != nil {
+		return
+	}
+	if a.cfg.Registers.CmdFunc == "05" {
+		coilVal := uint16(0x0000)
+		if val != 0 {
+			coilVal = 0xFF00
+		}
+		_, _ = a.client.WriteSingleCoil(addr, coilVal)
+	} else {
+		_, _ = a.client.WriteSingleRegister(addr, val)
+	}
+	a.logs.Publish("INFO", fmt.Sprintf("Авто-СТОП отправлен при закрытии (адрес 0x%04X, значение 0x%04X).", addr, val))
+}
+
 func (a *App) Shutdown() {
 	a.stopScan()
+	a.stopParamJob()
 
 	a.mu.Lock()
+	if a.cfg.StopOnClose && a.connected && a.client != nil {
+		a.sendStopLocked()
+	}
 	a.disconnectLocked()
 	a.mu.Unlock()
 
@@ -566,18 +737,29 @@ func validateRegisterMap(reg RegisterMap) error {
 	fields := map[string]string{
 		"Адрес команды Пуск/Стоп": reg.CmdAddr,
 		"Значение ПУСК":           reg.CmdStartVal,
+		"Значение РЕВЕРС":         reg.CmdRevVal,
 		"Значение СТОП":           reg.CmdStopVal,
+		"Значение ВЫБЕГ":          reg.CmdCoastVal,
+		"Значение СБРОС АВАРИИ":   reg.CmdResetVal,
 		"Адрес задания частоты":   reg.FreqSetAddr,
 		"Адрес текущей частоты":   reg.FreqReadAddr,
 		"Адрес статуса ЧРП":       reg.StatusReadAddr,
+		"Адрес кода аварии":       reg.FaultReadAddr,
+		"Адрес выходного тока":    reg.CurrReadAddr,
+		"Адрес выходного напр.":   reg.VoltReadAddr,
+		"Адрес шины DC":           reg.DcBusReadAddr,
+		"Адрес оборотов":          reg.RpmReadAddr,
 	}
 	for name, raw := range fields {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
 		if _, err := parseUint16(raw); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
-	if reg.FreqSetScale <= 0 || reg.FreqReadScale <= 0 {
-		return errors.New("множитель/делитель частоты должен быть больше 0")
+	if reg.FreqSetScale <= 0 || reg.FreqReadScale <= 0 || reg.CurrReadScale <= 0 || reg.VoltReadScale <= 0 || reg.DcBusReadScale <= 0 || reg.RpmReadScale <= 0 {
+		return errors.New("все множители и делители шкал должны быть больше 0")
 	}
 	return nil
 }
@@ -638,72 +820,21 @@ func (a *App) handleDisconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.stopScan()
+	a.stopParamJob()
 	a.mu.Lock()
 	a.disconnectLocked()
 	a.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"connected": false})
 }
 
-func (a *App) readFrequencyLocked() (float64, uint16, int64, error) {
-	if !a.connected || a.client == nil {
-		return 0, 0, 0, errors.New("COM-порт не подключен")
-	}
-	addr, err := parseUint16(a.cfg.Registers.FreqReadAddr)
-	if err != nil {
-		return 0, 0, 0, fmt.Errorf("адрес чтения частоты: %w", err)
-	}
-
-	start := time.Now()
-	var raw []byte
-	if a.cfg.Registers.FreqReadFunc == "04" {
-		raw, err = a.client.ReadInputRegisters(addr, 1)
-	} else {
-		raw, err = a.client.ReadHoldingRegisters(addr, 1)
-	}
-	elapsed := time.Since(start).Milliseconds()
-	if err != nil {
-		return 0, 0, elapsed, err
-	}
-	if len(raw) < 2 {
-		return 0, 0, elapsed, errors.New("получено меньше 2 байт данных от ЧРП")
-	}
-	regVal := binary.BigEndian.Uint16(raw[:2])
-	scale := a.cfg.Registers.FreqReadScale
-	if scale <= 0 {
-		scale = 100
-	}
-	return float64(regVal) / scale, regVal, elapsed, nil
-}
-
-func decodeVfdStatus(code uint16) string {
-	switch code {
-	case 0x0001:
-		return "Работа вперед (RUN FWD)"
-	case 0x0002:
-		return "Работа назад (RUN REV)"
-	case 0x0003:
-		return "Останов (STOP)"
-	case 0x0004:
-		return "Авария (FAULT)"
-	case 0x0005:
-		return "Нет питания (POFF)"
-	default:
-		return fmt.Sprintf("Код 0x%04X", code)
-	}
-}
-
-func (a *App) readStatusLocked() (uint16, int64, error) {
+func (a *App) readSingleRegLocked(fc string, addr uint16) (uint16, int64, error) {
 	if !a.connected || a.client == nil {
 		return 0, 0, errors.New("COM-порт не подключен")
 	}
-	addr, err := parseUint16(a.cfg.Registers.StatusReadAddr)
-	if err != nil {
-		return 0, 0, fmt.Errorf("адрес статуса ЧРП: %w", err)
-	}
-
 	start := time.Now()
 	var raw []byte
-	if a.cfg.Registers.StatusReadFunc == "04" {
+	var err error
+	if fc == "04" {
 		raw, err = a.client.ReadInputRegisters(addr, 1)
 	} else {
 		raw, err = a.client.ReadHoldingRegisters(addr, 1)
@@ -718,84 +849,372 @@ func (a *App) readStatusLocked() (uint16, int64, error) {
 	return binary.BigEndian.Uint16(raw[:2]), elapsed, nil
 }
 
+func (a *App) readMultiRegsLocked(fc string, addr, qty uint16) ([]uint16, int64, error) {
+	if !a.connected || a.client == nil {
+		return nil, 0, errors.New("COM-порт не подключен")
+	}
+	start := time.Now()
+	var raw []byte
+	var err error
+	if fc == "04" {
+		raw, err = a.client.ReadInputRegisters(addr, qty)
+	} else {
+		raw, err = a.client.ReadHoldingRegisters(addr, qty)
+	}
+	elapsed := time.Since(start).Milliseconds()
+	if err != nil {
+		return nil, elapsed, err
+	}
+	if len(raw) < int(qty)*2 {
+		return nil, elapsed, errors.New("получено меньше данных от ЧРП, чем ожидалось")
+	}
+	vals := make([]uint16, qty)
+	for i := uint16(0); i < qty; i++ {
+		vals[i] = binary.BigEndian.Uint16(raw[i*2 : i*2+2])
+	}
+	return vals, elapsed, nil
+}
+
+func decodeVfdStatus(code uint16) (string, string) {
+	switch code {
+	case 0x0000:
+		return "Останов (STOP)", "stop"
+	case 0x0001:
+		return "Работа вперед (RUN FWD)", "run"
+	case 0x0002:
+		return "Работа назад (RUN REV)", "run"
+	case 0x0003:
+		return "Останов (STOP)", "stop"
+	case 0x0004:
+		return "Авария (FAULT)", "fault"
+	case 0x0005:
+		return "Нет питания (POFF)", "fault"
+	default:
+		return fmt.Sprintf("Код 0x%04X", code), "neutral"
+	}
+}
+
+func decodeVfdFault(code uint16) string {
+	switch code {
+	case 0:
+		return "Нет аварий (OK)"
+	case 1:
+		return "OUt1 — Защита IGBT фазы U"
+	case 2:
+		return "OUt2 — Защита IGBT фазы V"
+	case 3:
+		return "OUt3 — Защита IGBT фазы W"
+	case 4:
+		return "OC1 — Перегрузка по току при разгоне"
+	case 5:
+		return "OC2 — Перегрузка по току при торможении"
+	case 6:
+		return "OC3 — Перегрузка по току при пост. скорости"
+	case 7:
+		return "OV1 — Перенапряжение шины DC при разгоне"
+	case 8:
+		return "OV2 — Перенапряжение шины DC при торможении"
+	case 9:
+		return "OV3 — Перенапряжение шины DC при пост. скорости"
+	case 10:
+		return "UV — Пониженное напряжение шины DC"
+	case 11:
+		return "OL1 — Перегрузка двигателя"
+	case 12:
+		return "OL2 — Перегрузка преобразователя (ЧРП)"
+	case 13:
+		return "SPI — Обрыв входной фазы"
+	case 14:
+		return "SPO — Обрыв выходной фазы"
+	case 15:
+		return "OH1 — Перегрев выпрямителя"
+	case 16:
+		return "OH2 — Перегрев IGBT-модуля"
+	case 17:
+		return "EF — Внешняя авария"
+	case 18:
+		return "CE — Ошибка связи Modbus RS-485"
+	case 19:
+		return "ItE — Ошибка датчика тока"
+	case 20:
+		return "tE — Ошибка автонастройки двигателя"
+	case 21:
+		return "EEP — Ошибка памяти EEPROM"
+	case 22:
+		return "PIDE — Обрыв обратной связи ПИД"
+	case 23:
+		return "bCE — Ошибка тормозного блока"
+	case 24:
+		return "END — Истекло время наработки"
+	case 25:
+		return "OL3 — Перегрузка по току (электронная)"
+	default:
+		return fmt.Sprintf("Авария ЧРП — код %d (0x%04X)", code, code)
+	}
+}
+
+func ptrFloat64(v float64) *float64 { return &v }
+func ptrUint16(v uint16) *uint16    { return &v }
+
+// readTelemetryLocked считывает частоту, телеметрию (ток, напряжение, DC, обороты), статус и код аварии.
+// Для максимальной скорости при компактной карте (как у ONI A650: 0x3000..0x3005) выполняется блочное чтение,
+// а при ошибке блока — автоматический резервный опрос по одному регистру.
+func (a *App) readTelemetryLocked(includeExtra bool) TelemetrySnapshot {
+	snap := TelemetrySnapshot{}
+	if !a.connected || a.client == nil {
+		snap.Error = "COM-порт не подключен"
+		return snap
+	}
+
+	reg := a.cfg.Registers
+	freqAddr, err := parseUint16(reg.FreqReadAddr)
+	if err != nil {
+		snap.Error = fmt.Sprintf("адрес чтения частоты: %v", err)
+		return snap
+	}
+
+	// Собираем адреса мониторинга (частота + телеметрия)
+	currAddr, currOk := parseUint16(reg.CurrReadAddr)
+	voltAddr, voltOk := parseUint16(reg.VoltReadAddr)
+	dcAddr, dcOk := parseUint16(reg.DcBusReadAddr)
+	rpmAddr, rpmOk := parseUint16(reg.RpmReadAddr)
+
+	var totalMs int64
+	monitorVals := make(map[uint16]uint16)
+
+	blockReadDone := false
+	if includeExtra {
+		minA, maxA := freqAddr, freqAddr
+		candidates := make([]uint16, 0, 5)
+		candidates = append(candidates, freqAddr)
+		if currOk == nil {
+			candidates = append(candidates, currAddr)
+		}
+		if voltOk == nil {
+			candidates = append(candidates, voltAddr)
+		}
+		if dcOk == nil {
+			candidates = append(candidates, dcAddr)
+		}
+		if rpmOk == nil {
+			candidates = append(candidates, rpmAddr)
+		}
+		for _, c := range candidates {
+			if c < minA {
+				minA = c
+			}
+			if c > maxA {
+				maxA = c
+			}
+		}
+		span := int(maxA) - int(minA) + 1
+		if span >= 2 && span <= 12 {
+			vals, ms, bErr := a.readMultiRegsLocked(reg.FreqReadFunc, minA, uint16(span))
+			totalMs += ms
+			if bErr == nil {
+				for i, v := range vals {
+					monitorVals[minA+uint16(i)] = v
+				}
+				blockReadDone = true
+			}
+		}
+	}
+
+	if !blockReadDone {
+		v, ms, fErr := a.readSingleRegLocked(reg.FreqReadFunc, freqAddr)
+		totalMs += ms
+		if fErr != nil {
+			snap.Error = formatModbusError(fErr)
+			snap.LatencyMs = totalMs
+			return snap
+		}
+		monitorVals[freqAddr] = v
+
+		if includeExtra {
+			if currOk == nil {
+				if cv, cms, cerr := a.readSingleRegLocked(reg.FreqReadFunc, currAddr); cerr == nil {
+					monitorVals[currAddr] = cv
+					totalMs += cms
+				}
+			}
+			if voltOk == nil {
+				if vv, vms, verr := a.readSingleRegLocked(reg.FreqReadFunc, voltAddr); verr == nil {
+					monitorVals[voltAddr] = vv
+					totalMs += vms
+				}
+			}
+			if dcOk == nil {
+				if dv, dms, derr := a.readSingleRegLocked(reg.FreqReadFunc, dcAddr); derr == nil {
+					monitorVals[dcAddr] = dv
+					totalMs += dms
+				}
+			}
+			if rpmOk == nil {
+				if rv, rms, rerr := a.readSingleRegLocked(reg.FreqReadFunc, rpmAddr); rerr == nil {
+					monitorVals[rpmAddr] = rv
+					totalMs += rms
+				}
+			}
+		}
+	}
+
+	rawFreq := monitorVals[freqAddr]
+	freqScale := reg.FreqReadScale
+	if freqScale <= 0 {
+		freqScale = 100
+	}
+	snap.Ok = true
+	snap.RawFreq = rawFreq
+	snap.Frequency = float64(rawFreq) / freqScale
+
+	if currOk == nil {
+		if raw, ok := monitorVals[currAddr]; ok {
+			sc := reg.CurrReadScale
+			if sc <= 0 {
+				sc = 10
+			}
+			snap.CurrentRaw = ptrUint16(raw)
+			snap.CurrentA = ptrFloat64(float64(raw) / sc)
+		}
+	}
+	if voltOk == nil {
+		if raw, ok := monitorVals[voltAddr]; ok {
+			sc := reg.VoltReadScale
+			if sc <= 0 {
+				sc = 1
+			}
+			snap.VoltageRaw = ptrUint16(raw)
+			snap.VoltageV = ptrFloat64(float64(raw) / sc)
+		}
+	}
+	if dcOk == nil {
+		if raw, ok := monitorVals[dcAddr]; ok {
+			sc := reg.DcBusReadScale
+			if sc <= 0 {
+				sc = 10
+			}
+			snap.DcBusRaw = ptrUint16(raw)
+			snap.DcBusV = ptrFloat64(float64(raw) / sc)
+		}
+	}
+	if rpmOk == nil {
+		if raw, ok := monitorVals[rpmAddr]; ok {
+			sc := reg.RpmReadScale
+			if sc <= 0 {
+				sc = 1
+			}
+			snap.RpmRaw = ptrUint16(raw)
+			snap.Rpm = ptrFloat64(float64(raw) / sc)
+		}
+	}
+
+	// Читаем статус и код аварии (если стоят рядом, как 0x2100 и 0x2101 — одним блоком из 2 регистров)
+	statusAddr, sAddrErr := parseUint16(reg.StatusReadAddr)
+	faultAddr, fAddrErr := parseUint16(reg.FaultReadAddr)
+
+	statusFaultBundled := false
+	if sAddrErr == nil && fAddrErr == nil && reg.StatusReadFunc == reg.FaultReadFunc {
+		if faultAddr == statusAddr+1 {
+			if vals, ms, err := a.readMultiRegsLocked(reg.StatusReadFunc, statusAddr, 2); err == nil {
+				totalMs += ms
+				sText, sTone := decodeVfdStatus(vals[0])
+				snap.StatusOk = true
+				snap.StatusValue = vals[0]
+				snap.StatusText = sText
+				snap.StatusTone = sTone
+				snap.FaultOk = true
+				snap.FaultValue = vals[1]
+				snap.FaultText = decodeVfdFault(vals[1])
+				statusFaultBundled = true
+			}
+		} else if statusAddr == faultAddr+1 {
+			if vals, ms, err := a.readMultiRegsLocked(reg.StatusReadFunc, faultAddr, 2); err == nil {
+				totalMs += ms
+				snap.FaultOk = true
+				snap.FaultValue = vals[0]
+				snap.FaultText = decodeVfdFault(vals[0])
+				sText, sTone := decodeVfdStatus(vals[1])
+				snap.StatusOk = true
+				snap.StatusValue = vals[1]
+				snap.StatusText = sText
+				snap.StatusTone = sTone
+				statusFaultBundled = true
+			}
+		}
+	}
+
+	if !statusFaultBundled {
+		if sAddrErr == nil {
+			if sv, ms, err := a.readSingleRegLocked(reg.StatusReadFunc, statusAddr); err == nil {
+				totalMs += ms
+				sText, sTone := decodeVfdStatus(sv)
+				snap.StatusOk = true
+				snap.StatusValue = sv
+				snap.StatusText = sText
+				snap.StatusTone = sTone
+			}
+		}
+		if fAddrErr == nil {
+			if fv, ms, err := a.readSingleRegLocked(reg.FaultReadFunc, faultAddr); err == nil {
+				totalMs += ms
+				snap.FaultOk = true
+				snap.FaultValue = fv
+				snap.FaultText = decodeVfdFault(fv)
+			}
+		}
+	}
+
+	snap.LatencyMs = totalMs
+	return snap
+}
+
 func (a *App) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	a.mu.Lock()
-	freq, rawVal, ms, err := a.readFrequencyLocked()
-	var statusVal uint16
-	var statusErr error
-	if err == nil {
-		statusVal, _, statusErr = a.readStatusLocked()
-	}
+	snap := a.readTelemetryLocked(true)
 	a.mu.Unlock()
 
-	if err != nil {
-		msg := formatModbusError(err)
-		a.logs.Publish("ERR", "Проверка связи: "+msg)
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":        false,
-			"latencyMs": ms,
-			"error":     msg,
-		})
-		return
+	if !snap.Ok {
+		a.logs.Publish("ERR", "Проверка связи: "+snap.Error)
 	}
-
-	resp := map[string]any{
-		"ok":        true,
-		"latencyMs": ms,
-		"frequency": freq,
-		"rawValue":  rawVal,
-	}
-	if statusErr == nil {
-		resp["statusOk"] = true
-		resp["statusValue"] = statusVal
-		resp["statusText"] = decodeVfdStatus(statusVal)
-	} else {
-		resp["statusOk"] = false
-		resp["statusError"] = formatModbusError(statusErr)
-	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, http.StatusOK, snap)
 }
 
 func (a *App) handleReadFrequency(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	freq, rawVal, ms, err := a.readFrequencyLocked()
-	var statusVal uint16
-	var statusErr error
-	if err == nil {
-		statusVal, _, statusErr = a.readStatusLocked()
-	}
+	snap := a.readTelemetryLocked(true)
 	a.mu.Unlock()
 
-	if err != nil {
-		msg := formatModbusError(err)
-		a.logs.Publish("ERR", "Чтение частоты: "+msg)
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
-		return
+	if !snap.Ok {
+		a.logs.Publish("ERR", "Чтение телеметрии: "+snap.Error)
 	}
-	resp := map[string]any{
-		"ok":        true,
-		"frequency": freq,
-		"rawValue":  rawVal,
-		"latencyMs": ms,
-	}
-	if statusErr == nil {
-		resp["statusOk"] = true
-		resp["statusValue"] = statusVal
-		resp["statusText"] = decodeVfdStatus(statusVal)
-	} else {
-		resp["statusOk"] = false
-		resp["statusError"] = formatModbusError(statusErr)
-	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, http.StatusOK, snap)
 }
 
 func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	statusVal, ms, err := a.readStatusLocked()
+	reg := a.cfg.Registers
+	statusAddr, sErr := parseUint16(reg.StatusReadAddr)
+	faultAddr, fErr := parseUint16(reg.FaultReadAddr)
+	var sv, fv uint16
+	var ms int64
+	var err error
+	faultOk := false
+	if sErr != nil {
+		err = fmt.Errorf("адрес статуса ЧРП: %w", sErr)
+	} else {
+		sv, ms, err = a.readSingleRegLocked(reg.StatusReadFunc, statusAddr)
+		if err == nil && fErr == nil {
+			if fvRead, fms, readErr := a.readSingleRegLocked(reg.FaultReadFunc, faultAddr); readErr == nil {
+				fv = fvRead
+				ms += fms
+				faultOk = true
+			}
+		}
+	}
 	a.mu.Unlock()
 
 	if err != nil {
@@ -804,10 +1223,15 @@ func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
 		return
 	}
+	sText, sTone := decodeVfdStatus(sv)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
-		"statusValue": statusVal,
-		"statusText":  decodeVfdStatus(statusVal),
+		"statusValue": sv,
+		"statusText":  sText,
+		"statusTone":  sTone,
+		"faultOk":     faultOk,
+		"faultValue":  fv,
+		"faultText":   decodeVfdFault(fv),
 		"latencyMs":   ms,
 	})
 }
@@ -871,7 +1295,7 @@ func (a *App) handleCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action string `json:"action"` // "start" | "stop"
+		Action string `json:"action"` // "start" | "reverse" | "stop" | "coast" | "reset"
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный запрос команды"})
@@ -897,9 +1321,18 @@ func (a *App) handleCommand(w http.ResponseWriter, r *http.Request) {
 	case "start":
 		valStr = a.cfg.Registers.CmdStartVal
 		label = "ПУСК ВПЕРЕД"
+	case "reverse":
+		valStr = a.cfg.Registers.CmdRevVal
+		label = "РЕВЕРС (НАЗАД)"
 	case "stop":
 		valStr = a.cfg.Registers.CmdStopVal
 		label = "СТОП"
+	case "coast":
+		valStr = a.cfg.Registers.CmdCoastVal
+		label = "ОСТАНОВ ВЫБЕГОМ"
+	case "reset":
+		valStr = a.cfg.Registers.CmdResetVal
+		label = "СБРОС АВАРИИ"
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Неизвестная команда"})
 		return
@@ -913,7 +1346,6 @@ func (a *App) handleCommand(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	if a.cfg.Registers.CmdFunc == "05" {
-		// Для FC 0x05 (Write Single Coil) стандарт Modbus допускает 0xFF00 (ON) и 0x0000 (OFF).
 		coilVal := uint16(0x0000)
 		if val != 0 {
 			coilVal = 0xFF00
@@ -966,40 +1398,54 @@ func (a *App) handleRawRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	start := time.Now()
-	var resultBytes []byte
-	var summary string
-
 	switch req.FuncCode {
 	case 3, 4:
-		qty, perr := parseUint16(req.Value)
-		if perr != nil || qty < 1 || qty > 125 {
+		qtyVal, qErr := parseUint16(req.Value)
+		if qErr != nil || qtyVal < 1 || qtyVal > 125 {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Количество регистров должно быть от 1 до 125"})
 			return
 		}
+		var raw []byte
 		if req.FuncCode == 3 {
-			resultBytes, err = a.client.ReadHoldingRegisters(addr, qty)
+			raw, err = a.client.ReadHoldingRegisters(addr, qtyVal)
 		} else {
-			resultBytes, err = a.client.ReadInputRegisters(addr, qty)
+			raw, err = a.client.ReadInputRegisters(addr, qtyVal)
 		}
-		if err == nil {
-			regs := make([]string, 0, len(resultBytes)/2)
-			for i := 0; i+1 < len(resultBytes); i += 2 {
-				v := binary.BigEndian.Uint16(resultBytes[i : i+2])
-				regs = append(regs, fmt.Sprintf("[0x%04X]=%d (0x%04X)", addr+uint16(i/2), v, v))
-			}
-			summary = strings.Join(regs, ", ")
-		}
-
-	case 6:
-		val, perr := parseUint16(req.Value)
-		if perr != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Значение: " + perr.Error()})
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			msg := formatModbusError(err)
+			a.logs.Publish("ERR", fmt.Sprintf("Ручной запрос FC %02d: %s", req.FuncCode, msg))
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
 			return
 		}
-		resultBytes, err = a.client.WriteSingleRegister(addr, val)
-		if err == nil {
-			summary = fmt.Sprintf("Записано [0x%04X] = %d (0x%04X)", addr, val, val)
+		values := make([]uint16, 0, len(raw)/2)
+		summaryParts := make([]string, 0, len(raw)/2)
+		for i := 0; i+1 < len(raw); i += 2 {
+			v := binary.BigEndian.Uint16(raw[i : i+2])
+			values = append(values, v)
+			summaryParts = append(summaryParts, fmt.Sprintf("[0x%04X]=%d (0x%04X)", addr+uint16(i/2), v, v))
 		}
+		summary := strings.Join(summaryParts, ", ")
+		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC %02d ОК (%d мс): %s", req.FuncCode, ms, summary))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "values": values, "summary": summary, "latencyMs": ms})
+
+	case 6:
+		v, vErr := parseUint16(req.Value)
+		if vErr != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Значение: " + vErr.Error()})
+			return
+		}
+		_, err = a.client.WriteSingleRegister(addr, v)
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			msg := formatModbusError(err)
+			a.logs.Publish("ERR", "Ручной запрос FC 06: "+msg)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+			return
+		}
+		summary := fmt.Sprintf("Записано [0x%04X] = %d (0x%04X)", addr, v, v)
+		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC 06 ОК (%d мс): %s", ms, summary))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": summary, "latencyMs": ms})
 
 	case 16:
 		tokens := strings.FieldsFunc(req.Value, func(r rune) bool {
@@ -1011,38 +1457,28 @@ func (a *App) handleRawRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		payload := make([]byte, len(tokens)*2)
 		for i, tok := range tokens {
-			v, perr := parseUint16(tok)
-			if perr != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("Элемент #%d: %v", i+1, perr)})
+			v, vErr := parseUint16(tok)
+			if vErr != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("Элемент #%d: %v", i+1, vErr)})
 				return
 			}
-			binary.BigEndian.PutUint16(payload[i*2:], v)
+			binary.BigEndian.PutUint16(payload[i*2:i*2+2], v)
 		}
-		resultBytes, err = a.client.WriteMultipleRegisters(addr, uint16(len(tokens)), payload)
-		if err == nil {
-			summary = fmt.Sprintf("Записано %d рег., начиная с 0x%04X", len(tokens), addr)
+		_, err = a.client.WriteMultipleRegisters(addr, uint16(len(tokens)), payload)
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			msg := formatModbusError(err)
+			a.logs.Publish("ERR", "Ручной запрос FC 16: "+msg)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+			return
 		}
+		summary := fmt.Sprintf("Записано %d рег. начиная с 0x%04X", len(tokens), addr)
+		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC 16 ОК (%d мс): %s", ms, summary))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": summary, "latencyMs": ms})
 
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Поддерживаются функции FC 03, 04, 06, 16"})
-		return
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Поддерживаются функции FC 03, 04, 06 и 16"})
 	}
-
-	ms := time.Since(start).Milliseconds()
-	if err != nil {
-		msg := formatModbusError(err)
-		a.logs.Publish("ERR", fmt.Sprintf("Ручной запрос FC %02d: %s", req.FuncCode, msg))
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
-		return
-	}
-
-	a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC %02d ОК (%d мс): %s", req.FuncCode, ms, summary))
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":        true,
-		"summary":   summary,
-		"hex":       fmt.Sprintf("% X", resultBytes),
-		"latencyMs": ms,
-	})
 }
 
 func (a *App) handleLogsStream(w http.ResponseWriter, r *http.Request) {
@@ -1051,7 +1487,6 @@ func (a *App) handleLogsStream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
 		return
 	}
-
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -1059,25 +1494,24 @@ func (a *App) handleLogsStream(w http.ResponseWriter, r *http.Request) {
 	ch, history := a.logs.Subscribe()
 	defer a.logs.Unsubscribe(ch)
 
-	sendEntry := func(e LogEntry) {
-		b, _ := json.Marshal(e)
+	for _, entry := range history {
+		b, _ := json.Marshal(entry)
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
-		flusher.Flush()
 	}
+	flusher.Flush()
 
-	for _, e := range history {
-		sendEntry(e)
-	}
-
+	ctx := r.Context()
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case entry, open := <-ch:
 			if !open {
 				return
 			}
-			sendEntry(entry)
+			b, _ := json.Marshal(entry)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
+			flusher.Flush()
 		}
 	}
 }
@@ -1091,15 +1525,13 @@ func (a *App) handleLogsClear(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// --- Сканер регистров и Slave ID ---
+// --- Сканер регистров и поиск Slave ID ---
 
 func (a *App) handleScanStatus(w http.ResponseWriter, r *http.Request) {
 	a.scanMu.Lock()
-	stateCopy := a.scanState
-	stateCopy.RegResults = append([]ScanRegItem(nil), a.scanState.RegResults...)
-	stateCopy.SlaveResults = append([]ScanSlaveItem(nil), a.scanState.SlaveResults...)
+	state := a.scanState
 	a.scanMu.Unlock()
-	writeJSON(w, http.StatusOK, stateCopy)
+	writeJSON(w, http.StatusOK, state)
 }
 
 func (a *App) handleScanStop(w http.ResponseWriter, r *http.Request) {
@@ -1118,7 +1550,7 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		FuncCode  int    `json:"funcCode"` // 3 или 4
+		FuncCode  int    `json:"funcCode"`
 		StartAddr string `json:"startAddr"`
 		EndAddr   string `json:"endAddr"`
 	}
@@ -1144,8 +1576,8 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	total := int(endAddr) - int(startAddr) + 1
-	if total > 2048 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "За один проход рекомендуется сканировать не более 2048 регистров"})
+	if total > 512 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 512 регистров за один проход сканера"})
 		return
 	}
 
@@ -1168,12 +1600,12 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 		Progress:     0,
 		Total:        total,
 		CurrentLabel: fmt.Sprintf("0x%04X", startAddr),
-		RegResults:   make([]ScanRegItem, 0, 32),
+		RegResults:   make([]ScanRegItem, 0, total),
 		SlaveResults: a.scanState.SlaveResults,
 	}
 	a.scanMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Сканирование регистров FC %02d: 0x%04X..0x%04X (%d адр.)", req.FuncCode, startAddr, endAddr, total))
+	a.logs.Publish("INFO", fmt.Sprintf("Запуск сканера регистров FC %02d: 0x%04X..0x%04X (%d шт.)", req.FuncCode, startAddr, endAddr, total))
 	go a.runRegisterScan(ctx, req.FuncCode, startAddr, endAddr)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -1182,7 +1614,7 @@ func (a *App) readRegBlock(fc int, addr, qty uint16) ([]byte, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.connected || a.client == nil {
-		return nil, errors.New("COM-порт закрыт")
+		return nil, errors.New("COM-порт не подключен")
 	}
 	if fc == 4 {
 		return a.client.ReadInputRegisters(addr, qty)
@@ -1191,121 +1623,116 @@ func (a *App) readRegBlock(fc int, addr, qty uint16) ([]byte, error) {
 }
 
 func (a *App) runRegisterScan(ctx context.Context, fc int, startAddr, endAddr uint16) {
-	const batchSize = 8
-	newSnap := make(map[uint16]uint16)
-	consecutiveTimeouts := 0
+	const chunkSize uint16 = 8
+	total := int(endAddr) - int(startAddr) + 1
+	newSnap := make(map[uint16]uint16, total)
+	processed := 0
+	var scanErr string
 
-	recordItem := func(addr, val uint16) {
-		newSnap[addr] = val
-		a.scanMu.Lock()
-		var prevPtr *uint16
-		changed := false
-		if prev, had := a.lastRegSnap[addr]; had {
-			p := prev
-			prevPtr = &p
-			changed = (prev != val)
-		}
-		a.scanState.RegResults = append(a.scanState.RegResults, ScanRegItem{
-			Address:   addr,
-			AddrHex:   fmt.Sprintf("0x%04X", addr),
-			FuncCode:  fc,
-			Value:     val,
-			ValueHex:  fmt.Sprintf("0x%04X", val),
-			PrevValue: prevPtr,
-			Changed:   changed,
-		})
-		a.scanMu.Unlock()
-	}
-
-	cur := int(startAddr)
-	end := int(endAddr)
-
-	for cur <= end {
+	for cur := int(startAddr); cur <= int(endAddr); {
 		if ctx.Err() != nil {
 			break
 		}
-		qty := batchSize
-		if cur+qty-1 > end {
-			qty = end - cur + 1
+		remain := int(endAddr) - cur + 1
+		qty := chunkSize
+		if remain < int(qty) {
+			qty = uint16(remain)
 		}
+		addr := uint16(cur)
 
 		a.scanMu.Lock()
-		a.scanState.CurrentLabel = fmt.Sprintf("0x%04X..0x%04X", cur, cur+qty-1)
+		a.scanState.CurrentLabel = fmt.Sprintf("0x%04X..0x%04X", addr, addr+qty-1)
 		a.scanMu.Unlock()
 
-		raw, err := a.readRegBlock(fc, uint16(cur), uint16(qty))
-		if err == nil {
-			consecutiveTimeouts = 0
-			for i := 0; i < qty && i*2+1 < len(raw); i++ {
-				v := binary.BigEndian.Uint16(raw[i*2 : i*2+2])
-				recordItem(uint16(cur+i), v)
-			}
-			cur += qty
+		raw, err := a.readRegBlock(fc, addr, qty)
+		if err == nil && len(raw) >= int(qty)*2 {
+			items := make([]ScanRegItem, 0, qty)
 			a.scanMu.Lock()
-			a.scanState.Progress = cur - int(startAddr)
+			for i := uint16(0); i < qty; i++ {
+				regAddr := addr + i
+				v := binary.BigEndian.Uint16(raw[i*2 : i*2+2])
+				newSnap[regAddr] = v
+				item := ScanRegItem{
+					Address:  regAddr,
+					AddrHex:  fmt.Sprintf("0x%04X", regAddr),
+					FuncCode: fc,
+					Value:    v,
+					ValueHex: fmt.Sprintf("0x%04X", v),
+				}
+				if prev, ok := a.lastRegSnap[regAddr]; ok {
+					p := prev
+					item.PrevValue = &p
+					item.Changed = prev != v
+				}
+				items = append(items, item)
+			}
+			a.scanState.RegResults = append(a.scanState.RegResults, items...)
+			processed += int(qty)
+			a.scanState.Progress = processed
 			a.scanMu.Unlock()
+			cur += int(qty)
 			continue
 		}
 
-		// Если блок не прочитался из-за «дырки» в карте регистров ЧРП — проверяем по одному.
 		var mbErr *modbus.ModbusError
-		isTimeout := strings.Contains(strings.ToLower(err.Error()), "timeout")
-		if qty > 1 && errors.As(err, &mbErr) {
-			for offset := 0; offset < qty; offset++ {
+		if errors.As(err, &mbErr) {
+			for i := uint16(0); i < qty; i++ {
 				if ctx.Err() != nil {
 					break
 				}
-				addr := uint16(cur + offset)
+				regAddr := addr + i
 				a.scanMu.Lock()
-				a.scanState.CurrentLabel = fmt.Sprintf("0x%04X", addr)
+				a.scanState.CurrentLabel = fmt.Sprintf("0x%04X", regAddr)
 				a.scanMu.Unlock()
 
-				sRaw, sErr := a.readRegBlock(fc, addr, 1)
-				if sErr == nil && len(sRaw) >= 2 {
-					consecutiveTimeouts = 0
-					recordItem(addr, binary.BigEndian.Uint16(sRaw[:2]))
-				} else if sErr != nil && strings.Contains(strings.ToLower(sErr.Error()), "timeout") {
-					consecutiveTimeouts++
-					if consecutiveTimeouts >= 3 {
-						a.scanMu.Lock()
-						a.scanState.Error = "Нет ответа от ЧРП (3 таймаута подряд) — сканирование остановлено."
-						a.scanMu.Unlock()
-						goto done
+				single, sErr := a.readRegBlock(fc, regAddr, 1)
+				if sErr == nil && len(single) >= 2 {
+					v := binary.BigEndian.Uint16(single[:2])
+					newSnap[regAddr] = v
+					a.scanMu.Lock()
+					item := ScanRegItem{
+						Address:  regAddr,
+						AddrHex:  fmt.Sprintf("0x%04X", regAddr),
+						FuncCode: fc,
+						Value:    v,
+						ValueHex: fmt.Sprintf("0x%04X", v),
 					}
+					if prev, ok := a.lastRegSnap[regAddr]; ok {
+						p := prev
+						item.PrevValue = &p
+						item.Changed = prev != v
+					}
+					a.scanState.RegResults = append(a.scanState.RegResults, item)
+					a.scanMu.Unlock()
 				}
+				processed++
 				a.scanMu.Lock()
-				a.scanState.Progress = (cur + offset + 1) - int(startAddr)
+				a.scanState.Progress = processed
 				a.scanMu.Unlock()
 			}
-			cur += qty
+			cur += int(qty)
 			continue
 		}
 
-		if isTimeout {
-			consecutiveTimeouts++
-			if consecutiveTimeouts >= 3 {
-				a.scanMu.Lock()
-				a.scanState.Error = "Нет ответа от ЧРП (3 таймаута подряд) — проверьте подключение RS-485 и Slave ID."
-				a.scanMu.Unlock()
-				break
-			}
-		}
-		cur += qty
-		a.scanMu.Lock()
-		a.scanState.Progress = cur - int(startAddr)
-		a.scanMu.Unlock()
+		scanErr = formatModbusError(err)
+		break
 	}
 
-done:
 	a.scanMu.Lock()
 	for k, v := range newSnap {
 		a.lastRegSnap[k] = v
 	}
 	found := len(a.scanState.RegResults)
 	a.scanState.Running = false
+	a.scanState.Error = scanErr
 	a.scanCancel = nil
 	a.scanMu.Unlock()
-	a.logs.Publish("INFO", fmt.Sprintf("Сканирование регистров завершено: найдено %d.", found))
+
+	if scanErr != "" {
+		a.logs.Publish("ERR", "Сканер регистров прерван: "+scanErr)
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Сканирование регистров завершено: найдено %d активных регистров.", found))
+	}
 }
 
 func (a *App) handleScanSlaves(w http.ResponseWriter, r *http.Request) {
@@ -1417,7 +1844,6 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 			})
 			a.scanMu.Unlock()
 		} else if errors.As(err, &mbErr) {
-			// Ответ с кодом исключения также подтверждает наличие живого Modbus-устройства на данном ID.
 			a.scanMu.Lock()
 			a.scanState.SlaveResults = append(a.scanState.SlaveResults, ScanSlaveItem{
 				SlaveID:     byte(id),
@@ -1441,14 +1867,326 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 	a.logs.Publish("INFO", fmt.Sprintf("Поиск Slave ID завершен: найдено устройств — %d.", found))
 }
 
+// --- Массовое чтение / запись параметров ЧРП и бэкап ---
+
+func formatParamCode(addr uint16) string {
+	group := addr >> 8
+	sub := addr & 0x00FF
+	if group <= 0x1F && sub <= 99 {
+		return fmt.Sprintf("P%02d.%02d", group, sub)
+	}
+	return fmt.Sprintf("0x%04X", addr)
+}
+
+func (a *App) handleParamsStatus(w http.ResponseWriter, r *http.Request) {
+	a.paramMu.Lock()
+	state := a.paramState
+	a.paramMu.Unlock()
+	writeJSON(w, http.StatusOK, state)
+}
+
+func (a *App) handleParamsStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	a.stopParamJob()
+	a.logs.Publish("INFO", "Операция с параметрами ЧРП остановлена пользователем.")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		StartAddr string `json:"startAddr"`
+		EndAddr   string `json:"endAddr"`
+		FuncCode  int    `json:"funcCode"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры чтения группы"})
+		return
+	}
+	if req.FuncCode != 3 && req.FuncCode != 4 {
+		req.FuncCode = 3
+	}
+	startAddr, err := parseUint16(req.StartAddr)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Начальный адрес: " + err.Error()})
+		return
+	}
+	endAddr, err := parseUint16(req.EndAddr)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный адрес: " + err.Error()})
+		return
+	}
+	if endAddr < startAddr {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный адрес меньше начального"})
+		return
+	}
+	total := int(endAddr) - int(startAddr) + 1
+	if total > 256 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 параметров за один проход"})
+		return
+	}
+
+	a.mu.Lock()
+	isConn := a.connected && a.client != nil
+	a.mu.Unlock()
+	if !isConn {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+
+	a.stopParamJob()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	a.paramMu.Lock()
+	a.paramCancel = cancel
+	a.paramState = ParamState{
+		Running:      true,
+		Mode:         "read",
+		Progress:     0,
+		Total:        total,
+		CurrentLabel: fmt.Sprintf("0x%04X", startAddr),
+		Items:        make([]ParamItem, 0, total),
+	}
+	a.paramMu.Unlock()
+
+	a.logs.Publish("INFO", fmt.Sprintf("Чтение группы параметров ЧРП: 0x%04X..0x%04X (%d шт.)", startAddr, endAddr, total))
+	go a.runParamsRead(ctx, req.FuncCode, startAddr, endAddr)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *App) runParamsRead(ctx context.Context, fc int, startAddr, endAddr uint16) {
+	var jobErr string
+	processed := 0
+	okCount := 0
+	failCount := 0
+
+	for cur := int(startAddr); cur <= int(endAddr); cur++ {
+		if ctx.Err() != nil {
+			break
+		}
+		regAddr := uint16(cur)
+		a.paramMu.Lock()
+		a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X)", formatParamCode(regAddr), regAddr)
+		a.paramMu.Unlock()
+
+		raw, err := a.readRegBlock(fc, regAddr, 1)
+		if err == nil && len(raw) >= 2 {
+			v := binary.BigEndian.Uint16(raw[:2])
+			okCount++
+			a.paramMu.Lock()
+			a.paramState.Items = append(a.paramState.Items, ParamItem{
+				Address:  regAddr,
+				AddrHex:  fmt.Sprintf("0x%04X", regAddr),
+				Code:     formatParamCode(regAddr),
+				Value:    v,
+				ValueHex: fmt.Sprintf("0x%04X", v),
+				Status:   "ok",
+			})
+			a.paramMu.Unlock()
+		} else {
+			var mbErr *modbus.ModbusError
+			if errors.As(err, &mbErr) {
+				// Недоступный адрес в группе просто пропускаем
+				failCount++
+			} else {
+				jobErr = formatModbusError(err)
+				break
+			}
+		}
+
+		processed++
+		a.paramMu.Lock()
+		a.paramState.Progress = processed
+		a.paramState.SuccessCount = okCount
+		a.paramState.FailCount = failCount
+		a.paramMu.Unlock()
+	}
+
+	a.paramMu.Lock()
+	a.paramState.Running = false
+	a.paramState.Error = jobErr
+	a.paramCancel = nil
+	a.paramMu.Unlock()
+
+	if jobErr != "" {
+		a.logs.Publish("ERR", "Чтение параметров прервано: "+jobErr)
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Чтение параметров завершено: считано %d, пропущено %d.", okCount, failCount))
+	}
+}
+
+func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Address string `json:"address"`
+		Value   string `json:"value"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	addr, err := parseUint16(req.Address)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Адрес: " + err.Error()})
+		return
+	}
+	val, err := parseUint16(req.Value)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Значение: " + err.Error()})
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.connected || a.client == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+
+	start := time.Now()
+	_, err = a.client.WriteSingleRegister(addr, val)
+	ms := time.Since(start).Milliseconds()
+	if err != nil {
+		msg := formatModbusError(err)
+		a.logs.Publish("ERR", fmt.Sprintf("Запись параметра 0x%04X: %s", addr, msg))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
+		return
+	}
+
+	a.logs.Publish("INFO", fmt.Sprintf("Параметр %s (0x%04X) записан: %d (0x%04X), %d мс",
+		formatParamCode(addr), addr, val, val, ms))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "address": addr, "value": val, "latencyMs": ms})
+}
+
+func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Items []struct {
+			Address uint16 `json:"address"`
+			Value   uint16 `json:"value"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Items) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Передайте список параметров для записи"})
+		return
+	}
+	if len(req.Items) > 256 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 параметров за один пакет"})
+		return
+	}
+
+	a.mu.Lock()
+	isConn := a.connected && a.client != nil
+	a.mu.Unlock()
+	if !isConn {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+
+	a.stopParamJob()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	a.paramMu.Lock()
+	a.paramCancel = cancel
+	a.paramState = ParamState{
+		Running:      true,
+		Mode:         "write",
+		Progress:     0,
+		Total:        len(req.Items),
+		CurrentLabel: fmt.Sprintf("0x%04X", req.Items[0].Address),
+		Items:        make([]ParamItem, 0, len(req.Items)),
+	}
+	a.paramMu.Unlock()
+
+	a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись параметров ЧРП: %d шт.", len(req.Items)))
+
+	go func() {
+		okCount := 0
+		failCount := 0
+		var fatalErr string
+		for idx, item := range req.Items {
+			if ctx.Err() != nil {
+				break
+			}
+			a.paramMu.Lock()
+			a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X) = %d", formatParamCode(item.Address), item.Address, item.Value)
+			a.paramMu.Unlock()
+
+			a.mu.Lock()
+			if !a.connected || a.client == nil {
+				a.mu.Unlock()
+				fatalErr = "COM-порт отключен"
+				break
+			}
+			_, err := a.client.WriteSingleRegister(item.Address, item.Value)
+			a.mu.Unlock()
+
+			resItem := ParamItem{
+				Address:  item.Address,
+				AddrHex:  fmt.Sprintf("0x%04X", item.Address),
+				Code:     formatParamCode(item.Address),
+				Value:    item.Value,
+				ValueHex: fmt.Sprintf("0x%04X", item.Value),
+				Status:   "written",
+			}
+			if err != nil {
+				resItem.Status = "error"
+				resItem.Error = formatModbusError(err)
+				failCount++
+				var mbErr *modbus.ModbusError
+				if !errors.As(err, &mbErr) {
+					a.paramMu.Lock()
+					a.paramState.Items = append(a.paramState.Items, resItem)
+					a.paramMu.Unlock()
+					fatalErr = resItem.Error
+					break
+				}
+			} else {
+				okCount++
+			}
+
+			a.paramMu.Lock()
+			a.paramState.Items = append(a.paramState.Items, resItem)
+			a.paramState.Progress = idx + 1
+			a.paramState.SuccessCount = okCount
+			a.paramState.FailCount = failCount
+			a.paramMu.Unlock()
+		}
+
+		a.paramMu.Lock()
+		a.paramState.Running = false
+		a.paramState.Error = fatalErr
+		a.paramCancel = nil
+		a.paramMu.Unlock()
+
+		if fatalErr != "" {
+			a.logs.Publish("ERR", "Пакетная запись прервана: "+fatalErr)
+		} else {
+			a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись завершена: успешно %d, ошибок %d.", okCount, failCount))
+		}
+	}()
+
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func main() {
 	app := newApp()
-	defer app.Shutdown()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(embeddedHTML)
 	})
 	mux.HandleFunc("/api/ports", app.handlePorts)
@@ -1456,9 +2194,10 @@ func main() {
 	mux.HandleFunc("/api/connect", app.handleConnect)
 	mux.HandleFunc("/api/disconnect", app.handleDisconnect)
 	mux.HandleFunc("/api/test", app.handleTestConnection)
-	mux.HandleFunc("/api/freq/read", app.handleReadFrequency)
-	mux.HandleFunc("/api/freq/write", app.handleWriteFrequency)
-	mux.HandleFunc("/api/status/read", app.handleReadStatus)
+	mux.HandleFunc("/api/frequency", app.handleReadFrequency)
+	mux.HandleFunc("/api/telemetry", app.handleReadFrequency)
+	mux.HandleFunc("/api/status", app.handleReadStatus)
+	mux.HandleFunc("/api/frequency/set", app.handleWriteFrequency)
 	mux.HandleFunc("/api/command", app.handleCommand)
 	mux.HandleFunc("/api/raw", app.handleRawRequest)
 	mux.HandleFunc("/api/logs/stream", app.handleLogsStream)
@@ -1467,8 +2206,12 @@ func main() {
 	mux.HandleFunc("/api/scan/slaves", app.handleScanSlaves)
 	mux.HandleFunc("/api/scan/status", app.handleScanStatus)
 	mux.HandleFunc("/api/scan/stop", app.handleScanStop)
+	mux.HandleFunc("/api/params/read", app.handleParamsRead)
+	mux.HandleFunc("/api/params/status", app.handleParamsStatus)
+	mux.HandleFunc("/api/params/stop", app.handleParamsStop)
+	mux.HandleFunc("/api/params/write", app.handleParamWriteSingle)
+	mux.HandleFunc("/api/params/batch-write", app.handleParamsBatchWrite)
 
-	// Локальный сервер только на loopback 127.0.0.1 со случайным свободным портом
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatalf("Не удалось запустить локальный HTTP-сервер: %v", err)
@@ -1486,14 +2229,13 @@ func main() {
 	url := fmt.Sprintf("http://%s/", ln.Addr().String())
 	app.logs.Publish("INFO", "Приложение готово. Выберите COM-порт и нажмите «Подключиться».")
 
-	// IconId: 2 соответствует RT_GROUP_ICON, создаваемому akavel/rsrc для однослойной app.ico.
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		Debug:     false,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
 			Title:  "ONI A650 Modbus Tester",
-			Width:  1024,
-			Height: 720,
+			Width:  1180,
+			Height: 780,
 			IconId: 2,
 			Center: true,
 		},
@@ -1505,7 +2247,6 @@ func main() {
 	w.Navigate(url)
 	w.Run()
 
-	// Корректное завершение при закрытии окна: освобождение WebView2, COM-порта и сервера.
 	w.Destroy()
 	app.Shutdown()
 	os.Exit(0)

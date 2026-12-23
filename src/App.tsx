@@ -12,12 +12,13 @@ import {
   parseUint16,
 } from './lib/modbusSim';
 import { HmiWorkspace } from './components/HmiWorkspace';
+import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { SourceCodeViewer } from './components/SourceCodeViewer';
 
-type ActiveView = 'hmi' | 'scanner' | 'source';
+type ActiveView = 'hmi' | 'params' | 'scanner' | 'source';
 
-const STORAGE_KEY = 'oni_a650_tester_config_v1';
+const STORAGE_KEY = 'oni_a650_tester_config_v2';
 
 function loadSavedConfig(): AppConfig {
   try {
@@ -29,11 +30,16 @@ function loadSavedConfig(): AppConfig {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      stopOnClose: parsed.stopOnClose !== false,
+      maxFreqHz: parsed.maxFreqHz && parsed.maxFreqHz >= 5 && parsed.maxFreqHz <= 400 ? parsed.maxFreqHz : 50,
       registers: {
         cmdFunc: savedRegs.cmdFunc === '05' ? '05' : defs.cmdFunc,
         cmdAddr: savedRegs.cmdAddr?.trim() || defs.cmdAddr,
         cmdStartVal: savedRegs.cmdStartVal?.trim() || defs.cmdStartVal,
+        cmdRevVal: savedRegs.cmdRevVal?.trim() || defs.cmdRevVal,
         cmdStopVal: savedRegs.cmdStopVal?.trim() || defs.cmdStopVal,
+        cmdCoastVal: savedRegs.cmdCoastVal?.trim() || defs.cmdCoastVal,
+        cmdResetVal: savedRegs.cmdResetVal?.trim() || defs.cmdResetVal,
         freqSetAddr: savedRegs.freqSetAddr?.trim() || defs.freqSetAddr,
         freqSetScale: savedRegs.freqSetScale && savedRegs.freqSetScale > 0 ? savedRegs.freqSetScale : defs.freqSetScale,
         freqReadFunc: savedRegs.freqReadFunc === '04' ? '04' : defs.freqReadFunc,
@@ -42,6 +48,16 @@ function loadSavedConfig(): AppConfig {
           savedRegs.freqReadScale && savedRegs.freqReadScale > 0 ? savedRegs.freqReadScale : defs.freqReadScale,
         statusReadFunc: savedRegs.statusReadFunc === '04' ? '04' : defs.statusReadFunc,
         statusReadAddr: savedRegs.statusReadAddr?.trim() || defs.statusReadAddr,
+        faultReadFunc: savedRegs.faultReadFunc === '04' ? '04' : defs.faultReadFunc,
+        faultReadAddr: savedRegs.faultReadAddr?.trim() || defs.faultReadAddr,
+        currReadAddr: savedRegs.currReadAddr?.trim() || defs.currReadAddr,
+        currReadScale: savedRegs.currReadScale && savedRegs.currReadScale > 0 ? savedRegs.currReadScale : defs.currReadScale,
+        voltReadAddr: savedRegs.voltReadAddr?.trim() || defs.voltReadAddr,
+        voltReadScale: savedRegs.voltReadScale && savedRegs.voltReadScale > 0 ? savedRegs.voltReadScale : defs.voltReadScale,
+        dcBusReadAddr: savedRegs.dcBusReadAddr?.trim() || defs.dcBusReadAddr,
+        dcBusReadScale: savedRegs.dcBusReadScale && savedRegs.dcBusReadScale > 0 ? savedRegs.dcBusReadScale : defs.dcBusReadScale,
+        rpmReadAddr: savedRegs.rpmReadAddr?.trim() || defs.rpmReadAddr,
+        rpmReadScale: savedRegs.rpmReadScale && savedRegs.rpmReadScale > 0 ? savedRegs.rpmReadScale : defs.rpmReadScale,
       },
     };
   } catch {
@@ -57,7 +73,7 @@ export default function App() {
   const [vfdRunning, setVfdRunning] = useState(false);
 
   const [diag, setDiag] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
-    text: 'Виртуальный ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Нажмите «ПРОВЕРКА СВЯЗИ» или «СТАРТ».',
+    text: 'Виртуальный ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Покрутите колёсико частоты или нажмите «ПУСК ВПЕРЁД».',
     tone: 'ok',
   });
 
@@ -109,13 +125,22 @@ export default function App() {
 
   const saveConfig = useCallback(
     (nextCfg: AppConfig, notify = true) => {
+      const r = nextCfg.registers;
       const fields: Array<[string, string]> = [
-        ['Адрес команды Пуск/Стоп', nextCfg.registers.cmdAddr],
-        ['Значение ПУСК', nextCfg.registers.cmdStartVal],
-        ['Значение СТОП', nextCfg.registers.cmdStopVal],
-        ['Адрес задания частоты', nextCfg.registers.freqSetAddr],
-        ['Адрес текущей частоты', nextCfg.registers.freqReadAddr],
-        ['Адрес статуса ЧРП', nextCfg.registers.statusReadAddr],
+        ['Адрес команды Пуск/Стоп', r.cmdAddr],
+        ['Значение ПУСК', r.cmdStartVal],
+        ['Значение РЕВЕРС', r.cmdRevVal],
+        ['Значение СТОП', r.cmdStopVal],
+        ['Значение ВЫБЕГ', r.cmdCoastVal],
+        ['Значение СБРОС АВАРИИ', r.cmdResetVal],
+        ['Адрес задания частоты', r.freqSetAddr],
+        ['Адрес текущей частоты', r.freqReadAddr],
+        ['Адрес статуса ЧРП', r.statusReadAddr],
+        ['Адрес кода аварии', r.faultReadAddr],
+        ['Адрес тока', r.currReadAddr],
+        ['Адрес вых. напряжения', r.voltReadAddr],
+        ['Адрес шины DC', r.dcBusReadAddr],
+        ['Адрес оборотов', r.rpmReadAddr],
       ];
       for (const [label, raw] of fields) {
         const res = parseUint16(raw);
@@ -124,14 +149,21 @@ export default function App() {
           return false;
         }
       }
-      if (nextCfg.registers.freqSetScale <= 0 || nextCfg.registers.freqReadScale <= 0) {
-        setDiag({ text: 'Множитель/делитель частоты должен быть больше 0.', tone: 'err' });
+      if (
+        r.freqSetScale <= 0 ||
+        r.freqReadScale <= 0 ||
+        r.currReadScale <= 0 ||
+        r.voltReadScale <= 0 ||
+        r.dcBusReadScale <= 0 ||
+        r.rpmReadScale <= 0
+      ) {
+        setDiag({ text: 'Все множители и делители должны быть больше 0.', tone: 'err' });
         return false;
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCfg));
       if (notify) {
-        setDiag({ text: 'Настройки и карта регистров сохранены (в Windows .exe — в config.json).', tone: 'ok' });
-        pushLogs([{ kind: 'INFO', text: 'Конфигурация и карта регистров сохранены.' }]);
+        setDiag({ text: 'Настройки, профиль и карта регистров сохранены (в Windows .exe — в config.json).', tone: 'ok' });
+        pushLogs([{ kind: 'INFO', text: 'Конфигурация, профиль и карта регистров сохранены.' }]);
       }
       return true;
     },
@@ -179,14 +211,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#090d14] text-slate-100">
-      {/* 3-зонная верхняя навигация */}
       <header className="sticky top-0 z-20 border-b border-[#1d2a3d] bg-[#0d141f]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-8 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-4 py-3 sm:px-6">
           <span className="text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
             Тестирование ЧРП
           </span>
 
-          <nav className="flex items-center gap-6 text-sm font-medium">
+          <nav className="flex items-center gap-5 text-sm font-medium overflow-x-auto">
             <button
               type="button"
               onClick={() => setView('hmi')}
@@ -197,6 +228,17 @@ export default function App() {
               }`}
             >
               HMI-стенд ONI A650
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('params')}
+              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'params'
+                  ? 'border-cyan-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Параметры / Бэкап
             </button>
             <button
               type="button"
@@ -250,6 +292,15 @@ export default function App() {
             diag={diag}
             setDiag={setDiag}
             onSaveConfig={saveConfig}
+          />
+        )}
+        {view === 'params' && (
+          <ParamsBackupWorkspace
+            cfg={cfg}
+            connected={connected}
+            faultMode={faultMode}
+            vfdRef={vfdRef}
+            onPushLogs={pushLogs}
           />
         )}
         {view === 'scanner' && (

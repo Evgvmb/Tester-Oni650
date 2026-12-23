@@ -17,9 +17,12 @@
     --cyan-dim: #0e7490;
     --green: #16a34a;
     --green-hover: #15803d;
+    --teal: #0d9488;
+    --teal-hover: #0f766e;
     --red: #dc2626;
     --red-hover: #b91c1c;
     --amber: #f59e0b;
+    --amber-dark: #b45309;
     --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
     --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
@@ -42,7 +45,6 @@
     height: 100vh;
   }
 
-  /* Верхняя панель состояния */
   .topbar {
     display: flex;
     align-items: center;
@@ -81,7 +83,7 @@
   .top-tabs {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 20px;
   }
 
   .tab-link {
@@ -93,22 +95,481 @@
     font-size: 13px;
     font-weight: 600;
     padding: 12px 2px 10px;
+    cursor: pointer;
   }
   .tab-link:hover { background: transparent; color: var(--text); }
   .tab-link.active { color: #f8fafc; border-bottom-color: var(--cyan); }
 
-  /* Основная двухколоночная сетка */
   .workspace {
     display: grid;
-    grid-template-columns: 315px 1fr;
+    grid-template-columns: 325px 1fr;
     height: 100%;
     overflow: hidden;
   }
 
   .hidden { display: none !important; }
 
-  /* Отдельный экран сканера */
-  .scanner-screen {
+  .sidebar {
+    background: var(--panel-alt);
+    border-right: 1px solid var(--border);
+    padding: 10px 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px;
+    overflow-y: auto;
+    height: 100%;
+  }
+
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+
+  .field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 7px; }
+  .field:last-child { margin-bottom: 0; }
+  label { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  input, select {
+    width: 100%;
+    background: #0a0f17;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--cyan); }
+
+  .port-row { display: grid; grid-template-columns: 1fr 90px; gap: 6px; }
+
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: #1b273a;
+    color: var(--text);
+    border-radius: 5px;
+    padding: 6px 10px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 0.12s, border-color 0.12s, transform 0.05s;
+    white-space: nowrap;
+  }
+  button:hover { background: #24344d; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+  .btn-primary:hover { background: #0369a1; }
+
+  .btn-danger-outline { background: #2a1215; border-color: #7f1d1d; color: #fca5a5; }
+  .btn-danger-outline:hover { background: #3f171c; }
+
+  .btn-small { padding: 4px 8px; font-size: 11px; }
+  .btn-full { width: 100%; padding: 8px; font-size: 12.5px; }
+
+  .check-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 11.5px;
+    color: var(--text);
+    user-select: none;
+  }
+  .check-line input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  /* HMI Главный блок */
+  .hmi-grid {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .readout-box {
+    background: #070b12;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .freq-display {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .freq-main {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .freq-value {
+    font-family: var(--mono);
+    font-size: 40px;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+
+  .freq-unit {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: #7dd3fc;
+  }
+
+  .telem-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .telem-card {
+    background: #0d1522;
+    border: 1px solid #1e2d44;
+    border-radius: 5px;
+    padding: 6px 8px;
+  }
+  .telem-label {
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .telem-val {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+  .telem-val.amber { color: #fbbf24; }
+  .telem-val.cyan { color: #38bdf8; }
+  .telem-val.green { color: #4ade80; }
+  .telem-sub {
+    font-size: 10px;
+    color: #64748b;
+    font-family: var(--mono);
+  }
+
+  .status-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 7px;
+    border-top: 1px solid #1a273a;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .status-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .st-run { color: #4ade80; font-weight: 700; }
+  .st-stop { color: #cbd5e1; font-weight: 700; }
+  .st-fault { color: #f87171; font-weight: 700; }
+  .st-ok { color: #86efac; }
+
+  /* Правая часть HMI: Колёсико + Кнопки + Ползунок */
+  .ctrl-box {
+    background: #0b111c;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 9px;
+  }
+
+  .cmd-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .cmd-grid-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .btn-start {
+    background: var(--green);
+    border-color: #4ade80;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 6px;
+  }
+  .btn-start:hover { background: var(--green-hover); }
+
+  .btn-rev {
+    background: var(--teal);
+    border-color: #2dd4bf;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 6px;
+  }
+  .btn-rev:hover { background: var(--teal-hover); }
+
+  .btn-stop {
+    background: var(--red);
+    border-color: #f87171;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 6px;
+  }
+  .btn-stop:hover { background: var(--red-hover); }
+
+  .btn-coast {
+    background: #422006;
+    border-color: #d97706;
+    color: #fde68a;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .btn-coast:hover { background: #5c2d09; }
+
+  .btn-reset {
+    background: #1f1b2e;
+    border-color: #f97316;
+    color: #fdba74;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .btn-reset:hover { background: #312545; }
+
+  /* Колёсико частоты */
+  .dial-area {
+    display: grid;
+    grid-template-columns: 144px 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .dial-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .dial-svg {
+    width: 138px;
+    height: 138px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .dial-svg:active { cursor: grabbing; }
+
+  .nudge-row {
+    display: flex;
+    gap: 4px;
+  }
+  .nudge-btn {
+    padding: 3px 6px;
+    font-size: 11px;
+    font-family: var(--mono);
+    background: #141f30;
+    border-color: var(--border);
+  }
+
+  .slider-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  input[type="range"] {
+    padding: 0;
+    height: 6px;
+    background: #1a273c;
+    border: none;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  .preset-freq-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .freq-preset-btn {
+    padding: 4px 4px;
+    font-size: 11px;
+    font-family: var(--mono);
+    background: #131e2e;
+    border-color: var(--border);
+    color: #93c5fd;
+  }
+  .freq-preset-btn:hover { background: #1c2d45; color: #e0f2fe; border-color: var(--cyan-dim); }
+
+  .freq-set-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* Живой график */
+  .trend-box {
+    margin-top: 10px;
+    background: #070b12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .trend-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11.5px;
+  }
+  .trend-legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .lg-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+  }
+  #trendCanvas {
+    width: 100%;
+    height: 116px;
+    display: block;
+  }
+
+  .diag-banner {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    border: 1px solid var(--border);
+    background: #0b111b;
+    color: var(--muted);
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+  }
+  .diag-banner.ok { background: #071e15; border-color: #166534; color: #86efac; }
+  .diag-banner.err { background: #260d11; border-color: #991b1b; color: #fca5a5; }
+
+  /* Ручной запрос */
+  .raw-grid {
+    display: grid;
+    grid-template-columns: 165px 110px 1fr auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .raw-result {
+    margin-top: 7px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #93c5fd;
+    background: #080d14;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 8px;
+    word-break: break-word;
+  }
+
+  /* Консоль сниффера */
+  .console-section {
+    display: flex;
+    flex-direction: column;
+    min-height: 190px;
+  }
+  .console-box {
+    height: 175px;
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 10px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .log-line { white-space: pre-wrap; word-break: break-all; }
+  .log-ts { color: #5b6e87; }
+  .log-TX { color: #38bdf8; }
+  .log-RX { color: #4ade80; }
+  .log-ERR { color: #f87171; }
+  .log-INFO { color: #cbd5e1; }
+
+  .divider { border-top: 1px dashed var(--border); margin: 7px 0; }
+  .hint { font-size: 10.5px; color: var(--muted); }
+
+  details.telem-details summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #93c5fd;
+    padding: 4px 0;
+    user-select: none;
+  }
+
+  /* Экраны сканера и параметров */
+  .screen-wrap {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -125,7 +586,6 @@
     padding: 2px;
     gap: 2px;
   }
-
   .seg-btn {
     background: transparent;
     border: none;
@@ -202,6 +662,7 @@
     text-align: left;
     padding: 7px 10px;
     border-bottom: 1px solid var(--border);
+    z-index: 1;
   }
   table.scan-table td {
     padding: 6px 10px;
@@ -219,246 +680,18 @@
     font-size: 12.5px;
   }
 
-  .sidebar {
-    background: var(--panel-alt);
-    border-right: 1px solid var(--border);
-    padding: 12px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .main {
-    display: grid;
-    grid-template-rows: auto auto 1fr;
-    gap: 10px;
-    padding: 12px;
-    overflow: hidden;
-  }
-
-  .section {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 10px 12px;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .section-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: #cbd5e1;
-    letter-spacing: 0.02em;
-  }
-
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .row { display: flex; gap: 6px; align-items: center; }
-
-  label {
-    display: block;
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 3px;
-  }
-
-  input, select {
-    width: 100%;
-    background: #0a0f17;
-    color: var(--text);
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    padding: 5px 7px;
-    font-family: var(--mono);
-    font-size: 12px;
-    outline: none;
-  }
-  input:focus, select:focus {
-    border-color: var(--cyan);
-  }
-
-  button {
-    cursor: pointer;
-    border: 1px solid var(--border-strong);
-    border-radius: 5px;
-    background: #1b283b;
-    color: #f1f5f9;
-    font-family: var(--sans);
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 10px;
-    transition: background 0.12s, border-color 0.12s, transform 0.06s;
-    white-space: nowrap;
-  }
-  button:hover { background: #25364f; border-color: #4b6589; }
-  button:active { transform: translateY(1px); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-  .btn-primary {
-    background: #0284c7;
-    border-color: #0ea5e9;
-    color: #fff;
-  }
-  .btn-primary:hover { background: #0369a1; }
-
-  .btn-danger-outline {
-    background: #2a1215;
-    border-color: #7f1d1d;
-    color: #fecaca;
-  }
-  .btn-danger-outline:hover { background: #450a0a; }
-
-  .btn-start {
-    background: var(--green);
-    border-color: #22c55e;
-    color: #ffffff;
-    font-size: 16px;
-    font-weight: 700;
-    padding: 14px 16px;
-    letter-spacing: 0.04em;
-  }
-  .btn-start:hover { background: var(--green-hover); }
-
-  .btn-stop {
-    background: var(--red);
-    border-color: #ef4444;
-    color: #ffffff;
-    font-size: 16px;
-    font-weight: 700;
-    padding: 14px 16px;
-    letter-spacing: 0.04em;
-  }
-  .btn-stop:hover { background: var(--red-hover); }
-
-  /* Блок HMI управления */
-  .hmi-top {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 10px;
-  }
-
-  .freq-display {
-    background: #070b12;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-
-  .freq-label {
-    font-size: 11px;
-    color: var(--muted);
-  }
-
-  .freq-value {
-    font-family: var(--mono);
-    font-size: 36px;
-    font-weight: 700;
-    color: var(--cyan);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-    margin: 2px 0 6px;
-  }
-  .freq-unit {
-    font-size: 16px;
-    color: #7dd3fc;
-    margin-left: 6px;
-    font-weight: 500;
-  }
-
-  .switch-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--text);
-    user-select: none;
-  }
-  .switch-label input { width: auto; accent-color: #06b6d4; }
-
-  .diag-bar {
+  .confirm-bar {
     margin-top: 8px;
-    padding: 7px 10px;
-    border-radius: 4px;
-    background: #0a0f17;
-    border: 1px solid var(--border);
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--muted);
-    min-height: 32px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid #d97706;
+    background: #271806;
+    color: #fde68a;
     display: flex;
     align-items: center;
-  }
-  .diag-bar.ok { border-color: #166534; background: #071b10; color: #86efac; }
-  .diag-bar.err { border-color: #991b1b; background: #20090b; color: #fca5a5; }
-
-  /* Ручной запрос */
-  .raw-grid {
-    display: grid;
-    grid-template-columns: 165px 120px 1fr auto;
-    gap: 8px;
-    align-items: end;
-  }
-
-  .raw-result {
-    margin-top: 6px;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: #93c5fd;
-    min-height: 18px;
-  }
-  .raw-result.err { color: #fca5a5; }
-
-  /* Сниффер */
-  .sniffer {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    min-height: 150px;
-  }
-
-  .log-box {
-    flex: 1;
-    background: #06090f;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 8px;
-    overflow-y: auto;
-    font-family: var(--mono);
+    justify-content: space-between;
+    gap: 10px;
     font-size: 12px;
-    line-height: 1.5;
-    user-select: text;
-  }
-
-  .log-line { white-space: pre-wrap; word-break: break-all; }
-  .log-ts { color: #64748b; }
-  .log-tx { color: #38bdf8; }
-  .log-rx { color: #4ade80; }
-  .log-err { color: #f87171; background: rgba(127, 29, 29, 0.22); padding: 1px 4px; border-radius: 3px; }
-  .log-info { color: #cbd5e1; }
-
-  .subblock {
-    padding-top: 6px;
-    margin-top: 6px;
-    border-top: 1px dashed var(--border);
-  }
-  .hint {
-    font-size: 10.5px;
-    color: #64748b;
-    margin-top: 4px;
   }
 </style>
 </head>
@@ -467,45 +700,47 @@
   <header class="topbar">
     <div class="brand">ONI A650 Modbus Tester</div>
     <nav class="top-tabs">
-      <button id="tabHmi" class="tab-link active">Управление ЧРП</button>
-      <button id="tabScanner" class="tab-link">Сканер Modbus</button>
+      <button type="button" class="tab-link active" id="tabHmi">Управление ЧРП</button>
+      <button type="button" class="tab-link" id="tabParams">Параметры / Бэкап</button>
+      <button type="button" class="tab-link" id="tabScanner">Сканер Modbus</button>
     </nav>
     <div class="conn-status">
-      <span id="statusDot" class="dot"></span>
-      <span id="statusText" class="status-text">Отключено</span>
+      <span class="dot" id="connDot"></span>
+      <span class="status-text" id="connText">Отключено</span>
     </div>
   </header>
 
-  <div id="screenHmi" class="workspace">
-    <!-- Левая колонка: Настройки COM и Карта регистров -->
+  <!-- Экран 1: HMI Управление ЧРП -->
+  <div class="workspace" id="screenHmi">
     <aside class="sidebar">
+      <!-- Подключение RS-485 -->
       <section class="section">
         <div class="section-head">
-          <span class="section-title">Подключение RS-485 (Modbus RTU)</span>
-          <button id="btnRefreshPorts" title="Обновить список COM-портов">Обновить</button>
+          <div class="section-title">Подключение RS-485</div>
+          <button type="button" class="btn-small" id="btnRefreshPorts">Обновить</button>
         </div>
 
-        <div style="margin-bottom: 7px;">
-          <label for="portSelect">COM-порт (список или ручной ввод)</label>
-          <div class="row">
-            <select id="portSelect" style="flex: 1;"></select>
-            <input id="portManual" type="text" placeholder="COM3" style="width: 92px;" />
+        <div class="field">
+          <label>COM-порт (список или ручной ввод)</label>
+          <div class="port-row">
+            <select id="portSelect"></select>
+            <input type="text" id="portManual" placeholder="COM3" />
           </div>
         </div>
 
-        <div class="grid-2" style="margin-bottom: 7px;">
-          <div>
+        <div class="grid-2">
+          <div class="field">
             <label for="baudRate">Скорость (бод)</label>
             <select id="baudRate">
               <option value="4800">4800</option>
-              <option value="9600" selected>9600</option>
+              <option value="9600">9600</option>
               <option value="19200">19200</option>
               <option value="38400">38400</option>
               <option value="57600">57600</option>
               <option value="115200">115200</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label for="parity">Четность</label>
             <select id="parity">
               <option value="N">None (N)</option>
@@ -515,920 +750,1688 @@
           </div>
         </div>
 
-        <div class="grid-3" style="margin-bottom: 7px;">
-          <div>
+        <div class="grid-3">
+          <div class="field">
             <label for="stopBits">Стоп-бит</label>
             <select id="stopBits">
               <option value="1">1</option>
               <option value="2">2</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label for="dataBits">Биты</label>
             <select id="dataBits">
-              <option value="8" selected>8</option>
+              <option value="8">8</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label for="slaveId">Slave ID</label>
-            <input id="slaveId" type="number" min="1" max="247" value="1" />
+            <input type="number" id="slaveId" min="1" max="247" value="1" />
           </div>
         </div>
 
-        <div style="margin-bottom: 9px;">
-          <label for="timeoutMs">Таймаут ответа (мс)</label>
-          <input id="timeoutMs" type="number" min="50" max="10000" step="50" value="500" />
+        <div class="grid-2">
+          <div class="field">
+            <label for="timeoutMs">Таймаут (мс)</label>
+            <input type="number" id="timeoutMs" min="50" max="10000" step="50" value="500" />
+          </div>
+          <div class="field">
+            <label for="maxFreqHz">Макс. шкала (Гц)</label>
+            <input type="number" id="maxFreqHz" min="5" max="400" step="5" value="50" />
+          </div>
         </div>
 
-        <button id="btnConnect" class="btn-primary" style="width: 100%; padding: 8px;">Подключиться</button>
+        <div class="field" style="margin-top:4px;">
+          <label class="check-line">
+            <input type="checkbox" id="stopOnClose" checked />
+            <span>Авто-СТОП при закрытии окна</span>
+          </label>
+        </div>
+
+        <button type="button" class="btn-primary btn-full" id="btnConnect">Подключиться</button>
       </section>
 
+      <!-- Профиль и Карта регистров -->
       <section class="section">
         <div class="section-head">
-          <span class="section-title">Карта регистров (HEX / DEC)</span>
-          <button id="btnResetRegs" title="Сбросить адреса по умолчанию для ONI A650">Сброс</button>
+          <div class="section-title">Профиль и карта регистров</div>
+          <button type="button" class="btn-small" id="btnResetRegs">Сброс</button>
         </div>
 
-        <div>
-          <label for="cmdFunc">Пуск / Стоп — функция</label>
+        <div class="field">
+          <label for="vfdProfile">Профиль модели ЧРП</label>
+          <select id="vfdProfile">
+            <option value="oni_a650">ONI A650 (по умолчанию)</option>
+            <option value="oni_a400">ONI A400</option>
+            <option value="delta_vfd">Delta VFD-M / E / MS300</option>
+            <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
+            <option value="custom">Пользовательский</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="cmdFunc">Управление — функция</label>
           <select id="cmdFunc">
             <option value="06">FC 0x06 (Write Single Register)</option>
             <option value="05">FC 0x05 (Write Single Coil)</option>
           </select>
         </div>
 
-        <div class="grid-3" style="margin-top: 6px;">
-          <div>
-            <label for="cmdAddr">Адрес</label>
-            <input id="cmdAddr" type="text" value="0x2000" />
-          </div>
-          <div>
-            <label for="cmdStartVal">Пуск</label>
-            <input id="cmdStartVal" type="text" value="0x0001" />
-          </div>
-          <div>
-            <label for="cmdStopVal">Стоп</label>
-            <input id="cmdStopVal" type="text" value="0x0005" />
-          </div>
+        <div class="grid-3">
+          <div class="field"><label for="cmdAddr">Адрес</label><input id="cmdAddr" value="0x2000" /></div>
+          <div class="field"><label for="cmdStartVal">Пуск</label><input id="cmdStartVal" value="0x0001" /></div>
+          <div class="field"><label for="cmdRevVal">Реверс</label><input id="cmdRevVal" value="0x0002" /></div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label for="cmdStopVal">Стоп</label><input id="cmdStopVal" value="0x0005" /></div>
+          <div class="field"><label for="cmdCoastVal">Выбег</label><input id="cmdCoastVal" value="0x0006" /></div>
+          <div class="field"><label for="cmdResetVal">Сброс ав.</label><input id="cmdResetVal" value="0x0007" /></div>
         </div>
 
-        <div class="subblock">
+        <div class="divider"></div>
+
+        <div class="grid-2">
+          <div class="field"><label for="freqSetAddr">Задание (FC06)</label><input id="freqSetAddr" value="0x2001" /></div>
+          <div class="field"><label for="freqSetScale">Множитель</label><input type="number" id="freqSetScale" min="1" value="100" /></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="freqReadFunc">Чтение</label>
+            <select id="freqReadFunc"><option value="03">FC 03</option><option value="04">FC 04</option></select>
+          </div>
+          <div class="field"><label for="freqReadAddr">Частота</label><input id="freqReadAddr" value="0x3000" /></div>
+          <div class="field"><label for="freqReadScale">Делитель</label><input type="number" id="freqReadScale" min="1" value="100" /></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="statusReadFunc">Функция</label>
+            <select id="statusReadFunc"><option value="03">FC 03</option><option value="04">FC 04</option></select>
+          </div>
+          <div class="field"><label for="statusReadAddr">Статус</label><input id="statusReadAddr" value="0x2100" /></div>
+          <div class="field"><label for="faultReadAddr">Авария</label><input id="faultReadAddr" value="0x2101" /></div>
+        </div>
+
+        <details class="telem-details">
+          <summary>Регистры телеметрии (Ток / Напр. / DC / RPM)</summary>
+          <div class="grid-2" style="margin-top:6px;">
+            <div class="field"><label for="currReadAddr">Ток (адрес)</label><input id="currReadAddr" value="0x3004" /></div>
+            <div class="field"><label for="currReadScale">Делитель тока</label><input type="number" id="currReadScale" min="1" value="10" /></div>
+          </div>
           <div class="grid-2">
-            <div>
-              <label for="freqSetAddr">Задание частоты (FC06)</label>
-              <input id="freqSetAddr" type="text" value="0x2001" />
-            </div>
-            <div>
-              <label for="freqSetScale">Множитель</label>
-              <input id="freqSetScale" type="number" min="1" step="1" value="100" />
-            </div>
-          </div>
-        </div>
-
-        <div class="subblock">
-          <div style="margin-bottom: 6px;">
-            <label for="freqReadFunc">Чтение частоты — функция</label>
-            <select id="freqReadFunc">
-              <option value="03">FC 0x03 (Read Holding)</option>
-              <option value="04">FC 0x04 (Read Input)</option>
-            </select>
+            <div class="field"><label for="voltReadAddr">Вых. напр.</label><input id="voltReadAddr" value="0x3003" /></div>
+            <div class="field"><label for="voltReadScale">Делитель напр.</label><input type="number" id="voltReadScale" min="1" value="1" /></div>
           </div>
           <div class="grid-2">
-            <div>
-              <label for="freqReadAddr">Адрес частоты</label>
-              <input id="freqReadAddr" type="text" value="0x3000" />
-            </div>
-            <div>
-              <label for="freqReadScale">Делитель</label>
-              <input id="freqReadScale" type="number" min="1" step="1" value="100" />
-            </div>
+            <div class="field"><label for="dcBusReadAddr">Шина DC</label><input id="dcBusReadAddr" value="0x3002" /></div>
+            <div class="field"><label for="dcBusReadScale">Делитель DC</label><input type="number" id="dcBusReadScale" min="1" value="10" /></div>
           </div>
-        </div>
-
-        <div class="subblock">
           <div class="grid-2">
-            <div>
-              <label for="statusReadFunc">Статус ЧРП — функция</label>
-              <select id="statusReadFunc">
-                <option value="03">FC 0x03 (Holding)</option>
-                <option value="04">FC 0x04 (Input)</option>
-              </select>
-            </div>
-            <div>
-              <label for="statusReadAddr">Адрес статуса</label>
-              <input id="statusReadAddr" type="text" value="0x2100" />
-            </div>
+            <div class="field"><label for="rpmReadAddr">Обороты (RPM)</label><input id="rpmReadAddr" value="0x3005" /></div>
+            <div class="field"><label for="rpmReadScale">Делитель RPM</label><input type="number" id="rpmReadScale" min="1" value="1" /></div>
           </div>
-        </div>
+        </details>
 
-        <button id="btnSaveConfig" style="width: 100%; margin-top: 9px;">Сохранить в config.json</button>
-        <div class="hint">По умолчанию (ONI A650): 0x2000, 0x2001, 0x2100, 0x3000 (в ПЛК: 0x42000..0x43000). Поддерживается HEX/DEC.</div>
+        <button type="button" class="btn-full" style="margin-top:8px;" id="btnSaveConfig">Сохранить в config.json</button>
       </section>
     </aside>
 
-    <!-- Правая область: Основной HMI, Ручной запрос, Сниффер -->
     <main class="main">
+      <!-- Основная HMI-панель управления, телеметрии и графика -->
       <section class="section">
         <div class="section-head">
-          <span class="section-title">Управление и диагностика ЧРП</span>
-          <button id="btnTestConn" class="btn-primary">ПРОВЕРКА СВЯЗИ</button>
+          <div class="section-title">Управление, телеметрия и тренд ЧРП</div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label class="check-line">
+              <input type="checkbox" id="autoPoll" />
+              <span>Автоопрос</span>
+            </label>
+            <select id="pollInterval" style="width:92px;padding:3px 6px;font-size:11px;">
+              <option value="250">250 мс</option>
+              <option value="500">500 мс</option>
+              <option value="1000" selected>1 сек</option>
+            </select>
+            <button type="button" class="btn-primary btn-small" id="btnTestConn">ПРОВЕРКА СВЯЗИ</button>
+          </div>
         </div>
 
-        <div class="hmi-top">
-          <!-- Табло частоты -->
-          <div class="freq-display">
-            <div class="row" style="justify-content: space-between;">
-              <span class="freq-label">Текущая частота</span>
-              <label class="switch-label">
-                <input id="autoPoll" type="checkbox" />
-                <span>Автоопрос (1 сек)</span>
-              </label>
-            </div>
-            <div class="freq-value">
-              <span id="currentFreq">--.--</span><span class="freq-unit">Гц</span>
-            </div>
-            <div class="row" style="justify-content: space-between;">
-              <span id="rawFreqInfo" style="font-family: var(--mono); font-size: 11px; color: var(--muted);">Регистр: —</span>
-              <button id="btnReadFreq">СЧИТАТЬ ЧАСТОТУ</button>
-            </div>
-            <div class="row" style="justify-content: space-between; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);">
-              <span id="statusRegInfo" style="font-family: var(--mono); font-size: 11px; color: var(--muted);">Статус (0x2100): —</span>
-              <button id="btnReadStatus" style="padding: 3px 8px; font-size: 11px;">Считать статус</button>
-            </div>
-          </div>
-
-          <!-- Старт / Стоп и задание частоты -->
-          <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
-            <div class="grid-2">
-              <button id="btnStart" class="btn-start">СТАРТ</button>
-              <button id="btnStop" class="btn-stop">СТОП</button>
-            </div>
-
-            <div class="row" style="align-items: flex-end;">
-              <div style="flex: 1;">
-                <label for="freqInput">Задание частоты (Гц)</label>
-                <input id="freqInput" type="number" min="0" max="400" step="0.1" value="25.00" style="font-size: 15px; padding: 7px 8px;" />
+        <div class="hmi-grid">
+          <!-- Левая часть: Частота, Телеметрия, Статус и Авария -->
+          <div class="readout-box">
+            <div class="freq-display">
+              <div>
+                <div style="font-size:11px;color:var(--muted);">Текущая выходная частота</div>
+                <div class="freq-main">
+                  <span class="freq-value" id="freqValue">--.--</span>
+                  <span class="freq-unit">Гц</span>
+                </div>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--muted);" id="freqRaw">Регистр: —</div>
               </div>
-              <button id="btnWriteFreq" class="btn-primary" style="padding: 9px 12px;">ЗАПИСАТЬ ЧАСТОТУ</button>
+              <button type="button" class="btn-small" id="btnReadFreq">СЧИТАТЬ ВСЁ</button>
+            </div>
+
+            <div class="telem-grid">
+              <div class="telem-card">
+                <div class="telem-label">Выходной ток</div>
+                <div class="telem-val amber" id="valCurrent">--.- А</div>
+                <div class="telem-sub" id="rawCurrent">—</div>
+              </div>
+              <div class="telem-card">
+                <div class="telem-label">Вых. напряж.</div>
+                <div class="telem-val cyan" id="valVoltage">--- В</div>
+                <div class="telem-sub" id="rawVoltage">—</div>
+              </div>
+              <div class="telem-card">
+                <div class="telem-label">Шина DC</div>
+                <div class="telem-val green" id="valDcBus">---.- В</div>
+                <div class="telem-sub" id="rawDcBus">—</div>
+              </div>
+              <div class="telem-card">
+                <div class="telem-label">Обороты</div>
+                <div class="telem-val" id="valRpm">---- об/м</div>
+                <div class="telem-sub" id="rawRpm">—</div>
+              </div>
+            </div>
+
+            <div class="status-panel">
+              <div class="status-line">
+                <div>
+                  <span style="color:var(--muted);">Статус (<span id="statusAddrLabel">0x2100</span>): </span>
+                  <span id="statusValueText">—</span>
+                </div>
+                <button type="button" class="btn-small" id="btnReadStatus">Статус</button>
+              </div>
+              <div class="status-line">
+                <div>
+                  <span style="color:var(--muted);">Авария (<span id="faultAddrLabel">0x2101</span>): </span>
+                  <span id="faultValueText" class="st-ok">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Правая часть: Кнопки + Колёсико частоты + Ползунок + Пресеты -->
+          <div class="ctrl-box">
+            <div class="cmd-grid">
+              <button type="button" class="btn-start" id="btnStart">ПУСК ВПЕРЁД</button>
+              <button type="button" class="btn-rev" id="btnReverse">РЕВЕРС</button>
+              <button type="button" class="btn-stop" id="btnStop">СТОП</button>
+            </div>
+            <div class="cmd-grid-bottom">
+              <button type="button" class="btn-coast" id="btnCoast">Останов выбегом</button>
+              <button type="button" class="btn-reset" id="btnFaultReset">Сброс аварии</button>
+            </div>
+
+            <div class="dial-area">
+              <!-- Интерактивное колёсико частоты -->
+              <div class="dial-wrap" title="Вращайте мышью или крутите колёсико мыши (Shift = ±0.1 Гц, Ctrl = ±2 Гц)">
+                <svg class="dial-svg" id="freqDialSvg" viewBox="0 0 160 160">
+                  <defs>
+                    <radialGradient id="knobGrad" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stop-color="#2a3a52"/>
+                      <stop offset="65%" stop-color="#131c2b"/>
+                      <stop offset="100%" stop-color="#090e17"/>
+                    </radialGradient>
+                  </defs>
+                  <!-- Фоновая дуга 270° -->
+                  <path id="dialTrackBg" fill="none" stroke="#1b293f" stroke-width="10" stroke-linecap="round"/>
+                  <!-- Активная дуга прогресса -->
+                  <path id="dialTrackActive" fill="none" stroke="#22d3ee" stroke-width="10" stroke-linecap="round"/>
+                  <!-- Шкала рисок -->
+                  <g id="dialTicks"></g>
+                  <!-- Корпус колёсика -->
+                  <circle cx="80" cy="80" r="46" fill="url(#knobGrad)" stroke="#334a6b" stroke-width="2"/>
+                  <circle cx="80" cy="80" r="39" fill="none" stroke="#1e2d44" stroke-width="1" stroke-dasharray="3 3"/>
+                  <!-- Стрелка-указатель на ободе -->
+                  <line id="dialPointer" x1="80" y1="80" x2="80" y2="38" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round"/>
+                  <circle cx="80" cy="80" r="24" fill="#070c14" stroke="#22354f" stroke-width="1.5"/>
+                  <text id="dialCenterVal" x="80" y="79" text-anchor="middle" fill="#e2f8ff" font-family="Consolas, monospace" font-size="14" font-weight="700">25.0</text>
+                  <text x="80" y="93" text-anchor="middle" fill="#7dd3fc" font-family="Consolas, monospace" font-size="9">Гц</text>
+                </svg>
+                <div class="nudge-row">
+                  <button type="button" class="nudge-btn" data-nudge="-1">-1</button>
+                  <button type="button" class="nudge-btn" data-nudge="-0.1">-0.1</button>
+                  <button type="button" class="nudge-btn" data-nudge="0.1">+0.1</button>
+                  <button type="button" class="nudge-btn" data-nudge="1">+1</button>
+                </div>
+              </div>
+
+              <!-- Ползунок, пресеты и кнопка записи -->
+              <div class="slider-panel">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label for="freqSlider">Задание частоты (колёсико / ползунок)</label>
+                  <label class="check-line" style="font-size:11px;color:#93c5fd;">
+                    <input type="checkbox" id="liveDialApply" />
+                    <span>Сразу в ЧРП</span>
+                  </label>
+                </div>
+                <input type="range" id="freqSlider" min="0" max="50" step="0.1" value="25.0" />
+                <div class="preset-freq-row">
+                  <button type="button" class="freq-preset-btn" data-preset-hz="10">10 Гц</button>
+                  <button type="button" class="freq-preset-btn" data-preset-hz="25">25 Гц</button>
+                  <button type="button" class="freq-preset-btn" data-preset-hz="40">40 Гц</button>
+                  <button type="button" class="freq-preset-btn" data-preset-hz="50">50 Гц</button>
+                </div>
+                <div class="freq-set-row">
+                  <input type="number" id="freqSetpoint" min="0" max="400" step="0.1" value="25.00" />
+                  <button type="button" class="btn-primary" id="btnSetFreq">ЗАПИСАТЬ</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div id="diagBar" class="diag-bar">Ожидание подключения к COM-порту...</div>
+        <!-- Живой график (тренд частоты и тока) -->
+        <div class="trend-box">
+          <div class="trend-head">
+            <div class="trend-legend">
+              <span><span class="lg-dot" style="background:#22d3ee;"></span>Частота (Гц): <strong id="trendFreqNow" style="color:#22d3ee;">—</strong></span>
+              <span><span class="lg-dot" style="background:#f59e0b;"></span>Ток (А): <strong id="trendCurrNow" style="color:#fbbf24;">—</strong></span>
+              <span style="color:var(--muted);" id="trendPointsInfo">Точек: 0</span>
+            </div>
+            <button type="button" class="btn-small" id="btnClearTrend">Очистить график</button>
+          </div>
+          <canvas id="trendCanvas" width="900" height="116"></canvas>
+        </div>
+
+        <div class="diag-banner" id="diagBanner">Готов к подключению. Выберите COM-порт слева и нажмите «Подключиться».</div>
       </section>
 
-      <!-- Ручная отправка произвольного запроса -->
+      <!-- Ручной запрос Modbus RTU -->
       <section class="section">
         <div class="section-head">
-          <span class="section-title">Ручной запрос Modbus RTU (Отладка)</span>
+          <div class="section-title">Ручной запрос Modbus RTU (Отладка)</div>
         </div>
         <div class="raw-grid">
-          <div>
+          <div class="field">
             <label for="rawFunc">Функция</label>
             <select id="rawFunc">
               <option value="3">FC 03 — Read Holding</option>
               <option value="4">FC 04 — Read Input</option>
-              <option value="6">FC 06 — Write Single Reg</option>
-              <option value="16">FC 16 — Write Multi Regs</option>
+              <option value="6">FC 06 — Write Single</option>
+              <option value="16">FC 16 — Write Multiple</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label for="rawAddr">Адрес (HEX/DEC)</label>
-            <input id="rawAddr" type="text" value="0x3000" />
+            <input id="rawAddr" value="0x3000" />
           </div>
-          <div>
-            <label id="rawValLabel" for="rawValue">Количество регистров</label>
-            <input id="rawValue" type="text" value="1" />
+          <div class="field">
+            <label for="rawValue" id="rawValueLabel">Количество регистров</label>
+            <input id="rawValue" value="1" />
           </div>
-          <button id="btnSendRaw" class="btn-primary" style="padding: 6px 14px;">Отправить</button>
+          <button type="button" class="btn-primary" id="btnSendRaw">Отправить</button>
         </div>
-        <div id="rawResult" class="raw-result"></div>
+        <div class="raw-result" id="rawResult" style="display:none;"></div>
       </section>
 
-      <!-- Сниффер -->
-      <section class="section sniffer">
+      <!-- Консоль сниффера -->
+      <section class="section console-section">
         <div class="section-head">
-          <span class="section-title">Консоль пакетов Modbus RTU (HEX Sniffer)</span>
-          <div class="row">
-            <button id="btnCopyLog">Копировать лог</button>
-            <button id="btnClearLog">Очистить лог</button>
+          <div class="section-title">Консоль пакетов Modbus RTU (HEX Sniffer)</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-small" id="btnExportLog">Экспорт .txt</button>
+            <button type="button" class="btn-small" id="btnCopyLog">Копировать</button>
+            <button type="button" class="btn-small" id="btnClearLog">Очистить</button>
           </div>
         </div>
-        <div id="logBox" class="log-box"></div>
+        <div class="console-box" id="consoleBox"></div>
       </section>
     </main>
   </div>
 
-  <!-- Отдельный лёгкий экран сканера Modbus -->
-  <div id="screenScanner" class="scanner-screen hidden">
+  <!-- Экран 2: Параметры ЧРП и Бэкап настроек -->
+  <div class="screen-wrap hidden" id="screenParams">
     <section class="section">
       <div class="section-head">
-        <div class="seg-group">
-          <button id="modeRegs" class="seg-btn active">Поиск регистров</button>
-          <button id="modeSlaves" class="seg-btn">Поиск Slave ID</button>
+        <div class="section-title">Чтение/запись группы параметров ЧРП и бэкап (JSON / CSV)</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-small" id="btnExportParamsJson">Экспорт JSON (бэкап)</button>
+          <button type="button" class="btn-small" id="btnExportParamsCsv">Экспорт CSV (протокол)</button>
+          <button type="button" class="btn-small" id="btnImportParamsJson">Загрузить JSON</button>
+          <button type="button" class="btn-primary btn-small" id="btnWriteAllParams" disabled>Записать всё в ЧРП</button>
+          <input type="file" id="paramFileInput" accept=".json" class="hidden" />
         </div>
-        <span id="scanMeta" style="font-family: var(--mono); font-size: 11.5px; color: var(--muted);">
-          Адаптивное чтение блоками по 8 регистров
-        </span>
       </div>
 
-      <!-- Панель поиска регистров -->
-      <div id="panelScanRegs">
+      <div class="scan-bar">
+        <div class="field">
+          <label for="paramFunc">Функция чтения</label>
+          <select id="paramFunc">
+            <option value="3">FC 03 — Holding</option>
+            <option value="4">FC 04 — Input</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="paramStart">Начальный адрес</label>
+          <input id="paramStart" value="0x0000" />
+        </div>
+        <div class="field">
+          <label for="paramEnd">Конечный адрес</label>
+          <input id="paramEnd" value="0x0015" />
+        </div>
+        <div class="field">
+          <label>Подсказка</label>
+          <div class="hint" style="padding:6px 0;">Считайте группу, сохраните JSON для клонирования на другой ЧРП или CSV-протокол.</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-primary" id="btnReadParams">Считать группу</button>
+          <button type="button" class="btn-danger-outline hidden" id="btnStopParams">Стоп</button>
+        </div>
+      </div>
+
+      <div class="preset-row">
+        <span class="hint">Группы ONI A650:</span>
+        <button type="button" class="preset-btn" data-pstart="0x0000" data-pend="0x0015">P00 Основные (0x0000–0x0015)</button>
+        <button type="button" class="preset-btn" data-pstart="0x0100" data-pend="0x0115">P01 Пуск/Останов (0x0100–0x0115)</button>
+        <button type="button" class="preset-btn" data-pstart="0x0200" data-pend="0x0210">P02 Двигатель (0x0200–0x0210)</button>
+        <button type="button" class="preset-btn" data-pstart="0x0500" data-pend="0x0510">P05 Входы/выходы (0x0500–0x0510)</button>
+        <button type="button" class="preset-btn" data-pstart="0x0E00" data-pend="0x0E08">P14 Modbus (0x0E00–0x0E08)</button>
+        <button type="button" class="preset-btn" data-pstart="0x3000" data-pend="0x3010">Монитор (0x3000–0x3010)</button>
+      </div>
+
+      <div class="confirm-bar hidden" id="batchWriteConfirm">
+        <span id="batchWriteConfirmText">Записать все параметры из таблицы в подключённый ЧРП? Убедитесь, что двигатель остановлен.</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-primary btn-small" id="btnConfirmBatchWrite">Подтвердить запись</button>
+          <button type="button" class="btn-small" id="btnCancelBatchWrite">Отмена</button>
+        </div>
+      </div>
+
+      <div class="progress-wrap"><div class="progress-fill" id="paramProgressFill"></div></div>
+      <div class="diag-banner" id="paramStatusBanner">Выберите группу параметров и нажмите «Считать группу» или загрузите ранее сохранённый бэкап JSON.</div>
+    </section>
+
+    <div class="table-wrap">
+      <table class="scan-table">
+        <thead>
+          <tr>
+            <th>Параметр</th>
+            <th>Адрес (HEX)</th>
+            <th>Адрес (DEC)</th>
+            <th>Считано (DEC)</th>
+            <th>HEX</th>
+            <th>Новое значение</th>
+            <th>Статус</th>
+            <th style="text-align:right;">Действие</th>
+          </tr>
+        </thead>
+        <tbody id="paramTbody">
+          <tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Экран 3: Сканер Modbus -->
+  <div class="screen-wrap hidden" id="screenScanner">
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">Сканер регистров и поиск Slave ID на шине RS-485</div>
+        <div class="seg-group">
+          <button type="button" class="seg-btn active" id="btnModeRegs">Диапазон регистров</button>
+          <button type="button" class="seg-btn" id="btnModeSlaves">Поиск Slave ID (1..247)</button>
+        </div>
+      </div>
+
+      <div id="panelRegScan">
         <div class="scan-bar">
-          <div>
+          <div class="field">
             <label for="scanFunc">Функция</label>
             <select id="scanFunc">
               <option value="3">FC 03 — Holding</option>
               <option value="4">FC 04 — Input</option>
             </select>
           </div>
-          <div>
-            <label for="scanStart">От адреса</label>
-            <input id="scanStart" type="text" value="0x3000" />
+          <div class="field"><label for="scanStart">Начальный адрес</label><input id="scanStart" value="0x3000" /></div>
+          <div class="field"><label for="scanEnd">Конечный адрес</label><input id="scanEnd" value="0x301F" /></div>
+          <div class="field">
+            <label>Фильтр</label>
+            <label class="check-line" style="padding:5px 0;"><input type="checkbox" id="scanOnlyNonZero" /><span>Скрывать нули (= 0)</span></label>
           </div>
-          <div>
-            <label for="scanEnd">До адреса</label>
-            <input id="scanEnd" type="text" value="0x301F" />
-          </div>
-          <div>
-            <label style="visibility: hidden;">Фильтр</label>
-            <label class="switch-label" style="height: 28px;">
-              <input id="scanNonZero" type="checkbox" />
-              <span>Только ненулевые</span>
-            </label>
-          </div>
-          <div class="row">
-            <button id="btnStartRegScan" class="btn-primary" style="padding: 6px 16px;">Сканировать</button>
-            <button id="btnStopScan" class="btn-danger-outline hidden">Стоп</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-primary" id="btnStartRegScan">Сканировать</button>
+            <button type="button" class="btn-danger-outline hidden" id="btnStopScan">Стоп</button>
           </div>
         </div>
-
         <div class="preset-row">
-          <span style="font-size: 11px; color: var(--muted);">Пресеты ONI A650:</span>
-          <button class="preset-btn" data-s="0x3000" data-e="0x301F">Монитор (0x3000–0x301F)</button>
-          <button class="preset-btn" data-s="0x2100" data-e="0x210F">Статус (0x2100–0x210F)</button>
-          <button class="preset-btn" data-s="0x2000" data-e="0x200F">Управление (0x2000–0x200F)</button>
-          <button class="preset-btn" data-s="0x0000" data-e="0x002F">Базовые P0 (0x0000–0x002F)</button>
-          <span style="font-size: 11px; color: #64748b; margin-left: auto;">Повторный скан подсветит изменившиеся значения</span>
+          <span class="hint">Пресеты ONI A650:</span>
+          <button type="button" class="preset-btn" data-start="0x3000" data-end="0x301F">Монитор (0x3000–0x301F)</button>
+          <button type="button" class="preset-btn" data-start="0x2100" data-end="0x210F">Статус/Авария (0x2100–0x210F)</button>
+          <button type="button" class="preset-btn" data-start="0x2000" data-end="0x200F">Управление (0x2000–0x200F)</button>
+          <button type="button" class="preset-btn" data-start="0x0000" data-end="0x001F">Базовые P00 (0x0000–0x001F)</button>
         </div>
       </div>
 
-      <!-- Панель поиска Slave ID -->
-      <div id="panelScanSlaves" class="hidden">
-        <div class="scan-bar" style="grid-template-columns: 110px 110px 150px 1fr auto;">
-          <div>
-            <label for="slaveStart">Slave ID от</label>
-            <input id="slaveStart" type="number" min="1" max="247" value="1" />
+      <div id="panelSlaveScan" class="hidden">
+        <div class="scan-bar">
+          <div class="field">
+            <label for="slaveFunc">Функция пробы</label>
+            <select id="slaveFunc"><option value="3">FC 03 — Holding</option><option value="4">FC 04 — Input</option></select>
           </div>
-          <div>
-            <label for="slaveEnd">Slave ID до</label>
-            <input id="slaveEnd" type="number" min="1" max="247" value="32" />
-          </div>
-          <div>
-            <label for="slaveTestAddr">Пробный адрес</label>
-            <input id="slaveTestAddr" type="text" value="0x3000" />
-          </div>
-          <div style="font-size: 11.5px; color: var(--muted); padding-bottom: 5px;">
-            Устройство фиксируется даже при ответе с Exception (значит, ID живой).
-          </div>
-          <div class="row">
-            <button id="btnStartSlaveScan" class="btn-primary" style="padding: 6px 16px;">Найти ЧРП</button>
-            <button id="btnStopSlaveScan" class="btn-danger-outline hidden">Стоп</button>
+          <div class="field"><label for="slaveStart">Начальный ID</label><input type="number" id="slaveStart" min="1" max="247" value="1" /></div>
+          <div class="field"><label for="slaveEnd">Конечный ID</label><input type="number" id="slaveEnd" min="1" max="247" value="16" /></div>
+          <div class="field"><label for="slaveTestAddr">Тестовый адрес</label><input id="slaveTestAddr" value="0x3000" /></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-primary" id="btnStartSlaveScan">Найти устройства</button>
+            <button type="button" class="btn-danger-outline hidden" id="btnStopScan2">Стоп</button>
           </div>
         </div>
       </div>
 
-      <div class="progress-wrap">
-        <div id="scanProgressFill" class="progress-fill"></div>
-      </div>
-      <div id="scanStatusLine" style="margin-top: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--muted);">
-        Готов к сканированию.
-      </div>
+      <div class="progress-wrap"><div class="progress-fill" id="scanProgressFill"></div></div>
+      <div class="diag-banner" id="scanStatusBanner">Готов к сканированию. При повторном проходе изменившиеся регистры подсвечиваются желтым.</div>
     </section>
 
-    <!-- Таблица результатов сканирования -->
-    <section class="section" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-      <div class="section-head">
-        <span id="scanTableTitle" class="section-title">Найденные регистры</span>
-        <span id="scanCountInfo" style="font-family: var(--mono); font-size: 11.5px; color: var(--muted);">0 записей</span>
-      </div>
-      <div id="scanTableWrap" class="table-wrap">
-        <div class="empty-state">Нажмите «Сканировать», чтобы найти отвечающие регистры ЧРП.</div>
-      </div>
-    </section>
+    <div class="table-wrap" id="regTableWrap">
+      <table class="scan-table">
+        <thead>
+          <tr><th>Адрес (HEX)</th><th>Адрес (DEC)</th><th>Функция</th><th>Значение (DEC)</th><th>HEX</th><th>Δ / Было</th><th style="text-align:right;">Действие</th></tr>
+        </thead>
+        <tbody id="regScanTbody">
+          <tr><td colspan="7" class="empty-state">Нажмите «Сканировать», чтобы опросить диапазон регистров ЧРП.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap hidden" id="slaveTableWrap">
+      <table class="scan-table">
+        <thead>
+          <tr><th>Slave ID</th><th>Статус ответа</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Действие</th></tr>
+        </thead>
+        <tbody id="slaveScanTbody">
+          <tr><td colspan="5" class="empty-state">Нажмите «Найти устройства», чтобы обнаружить активные Slave ID на линии RS-485.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
 <script>
-(function () {
   const $ = (id) => document.getElementById(id);
 
-  let connected = false;
+  // Профили популярных моделей ЧРП
+  const VFD_PROFILES = {
+    oni_a650: {
+      name: 'ONI A650',
+      maxFreqHz: 50,
+      registers: {
+        cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0001', cmdRevVal: '0x0002',
+        cmdStopVal: '0x0005', cmdCoastVal: '0x0006', cmdResetVal: '0x0007',
+        freqSetAddr: '0x2001', freqSetScale: 100,
+        freqReadFunc: '03', freqReadAddr: '0x3000', freqReadScale: 100,
+        statusReadFunc: '03', statusReadAddr: '0x2100',
+        faultReadFunc: '03', faultReadAddr: '0x2101',
+        currReadAddr: '0x3004', currReadScale: 10,
+        voltReadAddr: '0x3003', voltReadScale: 1,
+        dcBusReadAddr: '0x3002', dcBusReadScale: 10,
+        rpmReadAddr: '0x3005', rpmReadScale: 1,
+      },
+    },
+    oni_a400: {
+      name: 'ONI A400',
+      maxFreqHz: 50,
+      registers: {
+        cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0001', cmdRevVal: '0x0002',
+        cmdStopVal: '0x0005', cmdCoastVal: '0x0006', cmdResetVal: '0x0007',
+        freqSetAddr: '0x2001', freqSetScale: 100,
+        freqReadFunc: '03', freqReadAddr: '0x3000', freqReadScale: 100,
+        statusReadFunc: '03', statusReadAddr: '0x2100',
+        faultReadFunc: '03', faultReadAddr: '0x2101',
+        currReadAddr: '0x3004', currReadScale: 10,
+        voltReadAddr: '0x3003', voltReadScale: 1,
+        dcBusReadAddr: '0x3002', dcBusReadScale: 10,
+        rpmReadAddr: '0x3005', rpmReadScale: 1,
+      },
+    },
+    delta_vfd: {
+      name: 'Delta VFD-M / E / MS300',
+      maxFreqHz: 50,
+      registers: {
+        cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0012', cmdRevVal: '0x0022',
+        cmdStopVal: '0x0001', cmdCoastVal: '0x0001', cmdResetVal: '0x0002',
+        freqSetAddr: '0x2001', freqSetScale: 100,
+        freqReadFunc: '03', freqReadAddr: '0x2103', freqReadScale: 100,
+        statusReadFunc: '03', statusReadAddr: '0x2101',
+        faultReadFunc: '03', faultReadAddr: '0x2100',
+        currReadAddr: '0x2104', currReadScale: 10,
+        voltReadAddr: '0x2106', voltReadScale: 10,
+        dcBusReadAddr: '0x2105', dcBusReadScale: 10,
+        rpmReadAddr: '0x2107', rpmReadScale: 1,
+      },
+    },
+    vesper_e2: {
+      name: 'Веспер E2-8300 / EI-7011',
+      maxFreqHz: 50,
+      registers: {
+        cmdFunc: '06', cmdAddr: '0x0001', cmdStartVal: '0x0001', cmdRevVal: '0x0003',
+        cmdStopVal: '0x0000', cmdCoastVal: '0x0004', cmdResetVal: '0x0008',
+        freqSetAddr: '0x0002', freqSetScale: 100,
+        freqReadFunc: '03', freqReadAddr: '0x0011', freqReadScale: 100,
+        statusReadFunc: '03', statusReadAddr: '0x0010',
+        faultReadFunc: '03', faultReadAddr: '0x0016',
+        currReadAddr: '0x0012', currReadScale: 10,
+        voltReadAddr: '0x0013', voltReadScale: 1,
+        dcBusReadAddr: '0x0014', dcBusReadScale: 1,
+        rpmReadAddr: '0x0015', rpmReadScale: 1,
+      },
+    },
+  };
+
+  let isConnected = false;
   let pollTimer = null;
   let pollBusy = false;
-  const logLines = [];
+  let logEntries = [];
+  let trendPoints = [];
+  let maxFreqHz = 50;
+  let setpointHz = 25.0;
+  let dialDebounce = null;
+  let paramItems = [];
+  let paramPollTimer = null;
 
-  function setDiag(text, mode) {
-    const bar = $("diagBar");
-    bar.textContent = text;
-    bar.className = "diag-bar" + (mode ? " " + mode : "");
+  async function api(url, opts = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    return await res.json();
   }
 
-  function updateConnectionUI(isConn, cfg) {
-    connected = isConn;
-    const dot = $("statusDot");
-    const txt = $("statusText");
-    const btn = $("btnConnect");
-    if (isConn) {
-      dot.className = "dot on";
-      txt.className = "status-text on";
-      txt.textContent = "Подключено: " + cfg.port + " · " + cfg.baudRate + " " + cfg.dataBits + cfg.parity + cfg.stopBits + " · ID " + cfg.slaveId;
-      btn.textContent = "Отключиться";
-      btn.className = "btn-danger-outline";
+  function setDiag(text, type = '') {
+    const el = $('diagBanner');
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
+  }
+
+  function updateConnUI(connected, cfg) {
+    isConnected = connected;
+    $('connDot').classList.toggle('on', connected);
+    $('connText').classList.toggle('on', connected);
+    const btn = $('btnConnect');
+    if (connected && cfg) {
+      $('connText').textContent = `Подключено: ${cfg.port} · ${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits} · ID ${cfg.slaveId}`;
+      btn.textContent = 'Отключиться';
+      btn.className = 'btn-danger-outline btn-full';
     } else {
-      dot.className = "dot";
-      txt.className = "status-text";
-      txt.textContent = "Отключено";
-      btn.textContent = "Подключиться";
-      btn.className = "btn-primary";
+      $('connText').textContent = 'Отключено';
+      btn.textContent = 'Подключиться';
+      btn.className = 'btn-primary btn-full';
       stopAutoPoll();
     }
   }
 
-  function collectConfig() {
-    const manualPort = $("portManual").value.trim();
-    const port = manualPort || $("portSelect").value || "COM1";
+  function applyConfigToForm(cfg) {
+    if (!cfg) return;
+    $('vfdProfile').value = cfg.profile || 'oni_a650';
+    $('portManual').value = cfg.port || 'COM1';
+    $('baudRate').value = String(cfg.baudRate || 9600);
+    $('parity').value = cfg.parity || 'N';
+    $('stopBits').value = String(cfg.stopBits || 1);
+    $('dataBits').value = String(cfg.dataBits || 8);
+    $('slaveId').value = String(cfg.slaveId || 1);
+    $('timeoutMs').value = String(cfg.timeoutMs || 500);
+    $('stopOnClose').checked = cfg.stopOnClose !== false;
+    maxFreqHz = Math.max(5, Math.min(400, Number(cfg.maxFreqHz) || 50));
+    $('maxFreqHz').value = String(maxFreqHz);
+    $('freqSlider').max = String(maxFreqHz);
+
+    const r = cfg.registers || {};
+    $('cmdFunc').value = r.cmdFunc || '06';
+    $('cmdAddr').value = r.cmdAddr || '0x2000';
+    $('cmdStartVal').value = r.cmdStartVal || '0x0001';
+    $('cmdRevVal').value = r.cmdRevVal || '0x0002';
+    $('cmdStopVal').value = r.cmdStopVal || '0x0005';
+    $('cmdCoastVal').value = r.cmdCoastVal || '0x0006';
+    $('cmdResetVal').value = r.cmdResetVal || '0x0007';
+    $('freqSetAddr').value = r.freqSetAddr || '0x2001';
+    $('freqSetScale').value = String(r.freqSetScale || 100);
+    $('freqReadFunc').value = r.freqReadFunc || '03';
+    $('freqReadAddr').value = r.freqReadAddr || '0x3000';
+    $('freqReadScale').value = String(r.freqReadScale || 100);
+    $('statusReadFunc').value = r.statusReadFunc || '03';
+    $('statusReadAddr').value = r.statusReadAddr || '0x2100';
+    $('faultReadAddr').value = r.faultReadAddr || '0x2101';
+    $('currReadAddr').value = r.currReadAddr || '0x3004';
+    $('currReadScale').value = String(r.currReadScale || 10);
+    $('voltReadAddr').value = r.voltReadAddr || '0x3003';
+    $('voltReadScale').value = String(r.voltReadScale || 1);
+    $('dcBusReadAddr').value = r.dcBusReadAddr || '0x3002';
+    $('dcBusReadScale').value = String(r.dcBusReadScale || 10);
+    $('rpmReadAddr').value = r.rpmReadAddr || '0x3005';
+    $('rpmReadScale').value = String(r.rpmReadScale || 1);
+
+    $('statusAddrLabel').textContent = $('statusReadAddr').value.trim() || '0x2100';
+    $('faultAddrLabel').textContent = $('faultReadAddr').value.trim() || '0x2101';
+    syncPortSelect();
+    setSetpoint(Math.min(setpointHz, maxFreqHz), false);
+    drawDial();
+  }
+
+  function readConfigFromForm() {
+    const port = $('portManual').value.trim() || $('portSelect').value;
     return {
-      port: port,
-      baudRate: parseInt($("baudRate").value, 10) || 9600,
-      dataBits: parseInt($("dataBits").value, 10) || 8,
-      parity: $("parity").value || "N",
-      stopBits: parseInt($("stopBits").value, 10) || 1,
-      slaveId: Math.min(247, Math.max(1, parseInt($("slaveId").value, 10) || 1)),
-      timeoutMs: Math.max(50, parseInt($("timeoutMs").value, 10) || 500),
+      profile: $('vfdProfile').value,
+      port,
+      baudRate: parseInt($('baudRate').value, 10) || 9600,
+      dataBits: parseInt($('dataBits').value, 10) || 8,
+      parity: $('parity').value || 'N',
+      stopBits: parseInt($('stopBits').value, 10) || 1,
+      slaveId: Math.max(1, Math.min(247, parseInt($('slaveId').value, 10) || 1)),
+      timeoutMs: Math.max(50, parseInt($('timeoutMs').value, 10) || 500),
+      stopOnClose: $('stopOnClose').checked,
+      maxFreqHz: Math.max(5, Math.min(400, parseFloat($('maxFreqHz').value) || 50)),
       registers: {
-        cmdFunc: $("cmdFunc").value,
-        cmdAddr: $("cmdAddr").value.trim(),
-        cmdStartVal: $("cmdStartVal").value.trim(),
-        cmdStopVal: $("cmdStopVal").value.trim(),
-        freqSetAddr: $("freqSetAddr").value.trim(),
-        freqSetScale: parseFloat($("freqSetScale").value) || 100,
-        freqReadFunc: $("freqReadFunc").value,
-        freqReadAddr: $("freqReadAddr").value.trim(),
-        freqReadScale: parseFloat($("freqReadScale").value) || 100,
-        statusReadFunc: $("statusReadFunc").value,
-        statusReadAddr: $("statusReadAddr").value.trim()
-      }
+        cmdFunc: $('cmdFunc').value,
+        cmdAddr: $('cmdAddr').value.trim(),
+        cmdStartVal: $('cmdStartVal').value.trim(),
+        cmdRevVal: $('cmdRevVal').value.trim(),
+        cmdStopVal: $('cmdStopVal').value.trim(),
+        cmdCoastVal: $('cmdCoastVal').value.trim(),
+        cmdResetVal: $('cmdResetVal').value.trim(),
+        freqSetAddr: $('freqSetAddr').value.trim(),
+        freqSetScale: parseFloat($('freqSetScale').value) || 100,
+        freqReadFunc: $('freqReadFunc').value,
+        freqReadAddr: $('freqReadAddr').value.trim(),
+        freqReadScale: parseFloat($('freqReadScale').value) || 100,
+        statusReadFunc: $('statusReadFunc').value,
+        statusReadAddr: $('statusReadAddr').value.trim(),
+        faultReadFunc: $('statusReadFunc').value,
+        faultReadAddr: $('faultReadAddr').value.trim(),
+        currReadAddr: $('currReadAddr').value.trim(),
+        currReadScale: parseFloat($('currReadScale').value) || 10,
+        voltReadAddr: $('voltReadAddr').value.trim(),
+        voltReadScale: parseFloat($('voltReadScale').value) || 1,
+        dcBusReadAddr: $('dcBusReadAddr').value.trim(),
+        dcBusReadScale: parseFloat($('dcBusReadScale').value) || 10,
+        rpmReadAddr: $('rpmReadAddr').value.trim(),
+        rpmReadScale: parseFloat($('rpmReadScale').value) || 1,
+      },
     };
   }
 
-  function applyConfig(cfg) {
-    if (!cfg) return;
-    $("portManual").value = cfg.port || "COM1";
-    $("baudRate").value = String(cfg.baudRate || 9600);
-    $("dataBits").value = String(cfg.dataBits || 8);
-    $("parity").value = cfg.parity || "N";
-    $("stopBits").value = String(cfg.stopBits || 1);
-    $("slaveId").value = String(cfg.slaveId || 1);
-    $("timeoutMs").value = String(cfg.timeoutMs || 500);
-    if (cfg.registers) {
-      $("cmdFunc").value = cfg.registers.cmdFunc || "06";
-      $("cmdAddr").value = cfg.registers.cmdAddr || "0x2000";
-      $("cmdStartVal").value = cfg.registers.cmdStartVal || "0x0001";
-      $("cmdStopVal").value = cfg.registers.cmdStopVal || "0x0005";
-      $("freqSetAddr").value = cfg.registers.freqSetAddr || "0x2001";
-      $("freqSetScale").value = String(cfg.registers.freqSetScale || 100);
-      $("freqReadFunc").value = cfg.registers.freqReadFunc || "03";
-      $("freqReadAddr").value = cfg.registers.freqReadAddr || "0x3000";
-      $("freqReadScale").value = String(cfg.registers.freqReadScale || 100);
-      $("statusReadFunc").value = cfg.registers.statusReadFunc || "03";
-      $("statusReadAddr").value = cfg.registers.statusReadAddr || "0x2100";
-      $("statusRegInfo").textContent = "Статус (" + (cfg.registers.statusReadAddr || "0x2100") + "): —";
+  function syncPortSelect() {
+    const manual = $('portManual').value.trim().toUpperCase();
+    const sel = $('portSelect');
+    for (const opt of sel.options) {
+      if (opt.value.toUpperCase() === manual) {
+        sel.value = opt.value;
+        return;
+      }
     }
-  }
-
-  async function api(path, method, body) {
-    const opts = { method: method || "GET", headers: {} };
-    if (body !== undefined) {
-      opts.headers["Content-Type"] = "application/json";
-      opts.body = JSON.stringify(body);
-    }
-    const res = await fetch(path, opts);
-    return res.json();
   }
 
   async function refreshPorts() {
-    try {
-      const data = await api("/api/ports");
-      const sel = $("portSelect");
-      const current = $("portManual").value.trim();
-      sel.innerHTML = "";
-      const ports = data.ports || [];
-      if (ports.length === 0) {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = "(порты не найдены)";
+    const data = await api('/api/ports');
+    const sel = $('portSelect');
+    const current = $('portManual').value.trim();
+    sel.innerHTML = '';
+    const ports = data.ports || [];
+    if (ports.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Порты не найдены';
+      sel.appendChild(opt);
+    } else {
+      for (const p of ports) {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p;
         sel.appendChild(opt);
-      } else {
-        ports.forEach((p) => {
-          const opt = document.createElement("option");
-          opt.value = p;
-          opt.textContent = p;
-          if (p === current) opt.selected = true;
-          sel.appendChild(opt);
-        });
-        if (!current && ports.length > 0) {
-          $("portManual").value = ports[0];
-        }
       }
-    } catch (e) {
-      setDiag("Ошибка обновления портов: " + e.message, "err");
+      if (!current) $('portManual').value = ports[0];
+      syncPortSelect();
     }
   }
 
-  $("portSelect").addEventListener("change", () => {
-    if ($("portSelect").value) {
-      $("portManual").value = $("portSelect").value;
+  // --- Колёсико частоты (SVG Rotary Dial) ---
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function describeArc(cx, cy, r, startAngle, endAngle) {
+    const start = polarToCartesian(cx, cy, r, endAngle);
+    const end = polarToCartesian(cx, cy, r, startAngle);
+    const largeArcFlag = Math.abs(endAngle - startAngle) <= 180 ? '0' : '1';
+    return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }
+
+  function initDialTicks() {
+    const g = $('dialTicks');
+    g.innerHTML = '';
+    for (let i = 0; i <= 10; i++) {
+      const deg = -135 + i * 27;
+      const major = i % 2 === 0;
+      const p1 = polarToCartesian(80, 80, major ? 69 : 66, deg);
+      const p2 = polarToCartesian(80, 80, 74, deg);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', p1.x.toFixed(1));
+      line.setAttribute('y1', p1.y.toFixed(1));
+      line.setAttribute('x2', p2.x.toFixed(1));
+      line.setAttribute('y2', p2.y.toFixed(1));
+      line.setAttribute('stroke', major ? '#64748b' : '#334155');
+      line.setAttribute('stroke-width', major ? '1.8' : '1.2');
+      g.appendChild(line);
     }
-  });
+    $('dialTrackBg').setAttribute('d', describeArc(80, 80, 58, -135, 135));
+  }
 
-  $("btnRefreshPorts").addEventListener("click", refreshPorts);
+  function drawDial() {
+    const ratio = Math.max(0, Math.min(1, setpointHz / (maxFreqHz || 50)));
+    const angle = -135 + ratio * 270;
+    if (ratio > 0.002) {
+      $('dialTrackActive').setAttribute('d', describeArc(80, 80, 58, -135, angle));
+    } else {
+      $('dialTrackActive').setAttribute('d', '');
+    }
+    const pStart = polarToCartesian(80, 80, 26, angle);
+    const pEnd = polarToCartesian(80, 80, 42, angle);
+    const ptr = $('dialPointer');
+    ptr.setAttribute('x1', pStart.x.toFixed(1));
+    ptr.setAttribute('y1', pStart.y.toFixed(1));
+    ptr.setAttribute('x2', pEnd.x.toFixed(1));
+    ptr.setAttribute('y2', pEnd.y.toFixed(1));
+    $('dialCenterVal').textContent = setpointHz.toFixed(1);
+  }
 
-  $("btnConnect").addEventListener("click", async () => {
-    if (connected) {
-      await api("/api/disconnect", "POST");
-      updateConnectionUI(false, collectConfig());
-      setDiag("Порт отключен.", "");
+  function setSetpoint(val, triggerLive = true) {
+    const clamped = Math.max(0, Math.min(maxFreqHz, Math.round(val * 100) / 100));
+    setpointHz = clamped;
+    $('freqSlider').value = String(clamped);
+    $('freqSetpoint').value = clamped.toFixed(2);
+    drawDial();
+    if (triggerLive && $('liveDialApply').checked && isConnected) {
+      clearTimeout(dialDebounce);
+      dialDebounce = setTimeout(() => { writeFrequencyToVfd(setpointHz); }, 180);
+    }
+  }
+
+  function setupDialInteraction() {
+    const svg = $('freqDialSvg');
+    let dragging = false;
+
+    const updateFromPointer = (clientX, clientY) => {
+      const rect = svg.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let deg = Math.atan2(clientY - cy, clientX - cx) * 180 / Math.PI + 90;
+      if (deg > 180) deg -= 360;
+      if (deg < -135 && deg > -180) deg = -135;
+      if (deg > 135) deg = 135;
+      const ratio = (deg + 135) / 270;
+      const rawHz = ratio * maxFreqHz;
+      const snapped = Math.round(rawHz * 10) / 10;
+      setSetpoint(snapped, true);
+    };
+
+    svg.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      svg.setPointerCapture(e.pointerId);
+      updateFromPointer(e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      updateFromPointer(e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerup', (e) => {
+      dragging = false;
+      try { svg.releasePointerCapture(e.pointerId); } catch {}
+    });
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const step = e.shiftKey ? 0.1 : (e.ctrlKey ? 2.0 : 0.5);
+      const dir = e.deltaY < 0 ? 1 : -1;
+      setSetpoint(setpointHz + dir * step, true);
+    }, { passive: false });
+  }
+
+  // --- Живой график (Canvas Trend) ---
+  function drawTrendChart() {
+    const canvas = $('trendCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 38, padR = 38, padT = 10, padB = 16;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.fillStyle = '#060a10';
+    ctx.fillRect(padL, padT, plotW, plotH);
+
+    // Сетка
+    ctx.strokeStyle = '#152236';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= 6; i++) {
+      const x = padL + (plotW * i) / 6;
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + plotH);
+      ctx.stroke();
+    }
+
+    const maxF = Math.max(maxFreqHz || 50, ...trendPoints.map(p => p.freq || 0));
+    const maxC = Math.max(5, ...trendPoints.map(p => (p.curr || 0) * 1.2));
+
+    // Оси Y (слева Гц, справа А)
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'right';
+    ctx.fillText(maxF.toFixed(0), padL - 4, padT + 8);
+    ctx.fillText((maxF / 2).toFixed(0), padL - 4, padT + plotH / 2 + 3);
+    ctx.fillText('0', padL - 4, padT + plotH);
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.textAlign = 'left';
+    ctx.fillText(maxC.toFixed(1), padL + plotW + 4, padT + 8);
+    ctx.fillText((maxC / 2).toFixed(1), padL + plotW + 4, padT + plotH / 2 + 3);
+    ctx.fillText('0.0', padL + plotW + 4, padT + plotH);
+
+    if (trendPoints.length < 2) {
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.font = '11px Segoe UI, sans-serif';
+      ctx.fillText('Включите автоопрос или нажмите «СЧИТАТЬ ВСЁ» для построения графика частоты и тока', padL + plotW / 2, padT + plotH / 2 + 4);
       return;
     }
-    const cfg = collectConfig();
-    const res = await api("/api/connect", "POST", cfg);
-    if (res.connected) {
-      updateConnectionUI(true, res.config || cfg);
-      setDiag("Порт " + cfg.port + " открыт. Выполните «ПРОВЕРКА СВЯЗИ».", "ok");
-    } else {
-      setDiag(res.error || "Ошибка подключения", "err");
-    }
-  });
 
-  $("btnSaveConfig").addEventListener("click", async () => {
-    const res = await api("/api/config", "POST", collectConfig());
-    if (res.ok) {
-      setDiag("Настройки и карта регистров сохранены в config.json.", "ok");
-    } else {
-      setDiag(res.error || "Ошибка сохранения", "err");
-    }
-  });
+    const stepX = plotW / Math.max(1, trendPoints.length - 1);
 
-  $("btnResetRegs").addEventListener("click", () => {
-    $("cmdFunc").value = "06";
-    $("cmdAddr").value = "0x2000";
-    $("cmdStartVal").value = "0x0001";
-    $("cmdStopVal").value = "0x0005";
-    $("freqSetAddr").value = "0x2001";
-    $("freqSetScale").value = "100";
-    $("freqReadFunc").value = "03";
-    $("freqReadAddr").value = "0x3000";
-    $("freqReadScale").value = "100";
-    $("statusReadFunc").value = "03";
-    $("statusReadAddr").value = "0x2100";
-    $("statusRegInfo").textContent = "Статус (0x2100): —";
-    setDiag("Восстановлена стандартная карта регистров ONI A650 (0x2000, 0x2001, 0x2100, 0x3000). Нажмите «Сохранить».", "");
-  });
+    // Кривая частоты + заливка
+    ctx.beginPath();
+    trendPoints.forEach((pt, idx) => {
+      const x = padL + idx * stepX;
+      const y = padT + plotH - (Math.max(0, pt.freq) / maxF) * plotH;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  function updateStatusUI(statusVal, statusText) {
-    const addr = $("statusReadAddr").value.trim() || "0x2100";
-    const hex = "0x" + Number(statusVal).toString(16).toUpperCase().padStart(4, "0");
-    const el = $("statusRegInfo");
-    el.textContent = "Статус (" + addr + "): " + statusText + " (" + hex + ")";
-    if (statusVal === 1 || statusVal === 2) {
-      el.style.color = "#4ade80";
-    } else if (statusVal === 4 || statusVal === 5) {
-      el.style.color = "#f87171";
-    } else {
-      el.style.color = "#cbd5e1";
+    ctx.lineTo(padL + (trendPoints.length - 1) * stepX, padT + plotH);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.10)';
+    ctx.fill();
+
+    // Кривая тока
+    const hasCurr = trendPoints.some(p => p.curr !== null && p.curr !== undefined);
+    if (hasCurr) {
+      ctx.beginPath();
+      let started = false;
+      trendPoints.forEach((pt, idx) => {
+        if (pt.curr === null || pt.curr === undefined) return;
+        const x = padL + idx * stepX;
+        const y = padT + plotH - (Math.max(0, pt.curr) / maxC) * plotH;
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
     }
   }
 
-  $("btnTestConn").addEventListener("click", async () => {
-    setDiag("Выполняется проверка связи...", "");
-    const res = await api("/api/test", "POST");
-    if (res.ok) {
-      $("currentFreq").textContent = Number(res.frequency).toFixed(2);
-      $("rawFreqInfo").textContent = "Регистр " + ($("freqReadAddr").value.trim() || "0x3000") + ": " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
-      let stPart = "";
-      if (res.statusOk) {
-        updateStatusUI(res.statusValue, res.statusText);
-        stPart = ", статус: " + res.statusText;
-      }
-      setDiag("Связь ОК (время ответа: " + res.latencyMs + " мс, частота: " + Number(res.frequency).toFixed(2) + " Гц" + stPart + ")", "ok");
-    } else {
-      setDiag("Ошибка связи: " + (res.error || "нет ответа"), "err");
-    }
-  });
+  function pushTrendSample(freq, curr) {
+    trendPoints.push({ freq, curr });
+    if (trendPoints.length > 120) trendPoints.shift();
+    $('trendFreqNow').textContent = `${freq.toFixed(2)} Гц`;
+    $('trendCurrNow').textContent = (curr !== null && curr !== undefined) ? `${curr.toFixed(1)} А` : '—';
+    $('trendPointsInfo').textContent = `Точек: ${trendPoints.length}`;
+    drawTrendChart();
+  }
 
-  async function readFrequencyOnce(silentOk) {
+  // --- Применение телеметрии к UI ---
+  function renderTelemetry(data) {
+    const hex4 = (v) => '0x' + Number(v || 0).toString(16).toUpperCase().padStart(4, '0');
+    $('freqValue').textContent = Number(data.frequency).toFixed(2);
+    $('freqRaw').textContent = `Регистр ${$('freqReadAddr').value.trim()}: ${data.rawValue} (${hex4(data.rawValue)})`;
+
+    if (data.currentA !== undefined && data.currentA !== null) {
+      $('valCurrent').textContent = `${Number(data.currentA).toFixed(1)} А`;
+      $('rawCurrent').textContent = `${$('currReadAddr').value.trim()}: ${data.currentRaw}`;
+    } else {
+      $('valCurrent').textContent = '—';
+      $('rawCurrent').textContent = '—';
+    }
+
+    if (data.voltageV !== undefined && data.voltageV !== null) {
+      $('valVoltage').textContent = `${Number(data.voltageV).toFixed(0)} В`;
+      $('rawVoltage').textContent = `${$('voltReadAddr').value.trim()}: ${data.voltageRaw}`;
+    } else {
+      $('valVoltage').textContent = '—';
+      $('rawVoltage').textContent = '—';
+    }
+
+    if (data.dcBusV !== undefined && data.dcBusV !== null) {
+      $('valDcBus').textContent = `${Number(data.dcBusV).toFixed(1)} В`;
+      $('rawDcBus').textContent = `${$('dcBusReadAddr').value.trim()}: ${data.dcBusRaw}`;
+    } else {
+      $('valDcBus').textContent = '—';
+      $('rawDcBus').textContent = '—';
+    }
+
+    if (data.rpm !== undefined && data.rpm !== null) {
+      $('valRpm').textContent = `${Number(data.rpm).toFixed(0)} об/м`;
+      $('rawRpm').textContent = `${$('rpmReadAddr').value.trim()}: ${data.rpmRaw}`;
+    } else {
+      $('valRpm').textContent = '—';
+      $('rawRpm').textContent = '—';
+    }
+
+    $('statusAddrLabel').textContent = $('statusReadAddr').value.trim() || '0x2100';
+    $('faultAddrLabel').textContent = $('faultReadAddr').value.trim() || '0x2101';
+
+    if (data.statusOk) {
+      const el = $('statusValueText');
+      el.textContent = `${data.statusText} (${hex4(data.statusValue)})`;
+      el.className = data.statusTone === 'run' ? 'st-run' : (data.statusTone === 'fault' ? 'st-fault' : 'st-stop');
+    }
+    if (data.faultOk) {
+      const fl = $('faultValueText');
+      fl.textContent = `${data.faultText} (${hex4(data.faultValue)})`;
+      fl.className = data.faultValue > 0 ? 'st-fault' : 'st-ok';
+    }
+
+    pushTrendSample(Number(data.frequency) || 0, data.currentA);
+  }
+
+  async function readTelemetry(silent = false) {
+    if (!isConnected) {
+      if (!silent) setDiag('COM-порт не подключен.', 'err');
+      return;
+    }
     if (pollBusy) return;
     pollBusy = true;
     try {
-      const res = await api("/api/freq/read", "GET");
-      if (res.ok) {
-        $("currentFreq").textContent = Number(res.frequency).toFixed(2);
-        $("rawFreqInfo").textContent = "Регистр " + ($("freqReadAddr").value.trim() || "0x3000") + ": " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
-        let stPart = "";
-        if (res.statusOk) {
-          updateStatusUI(res.statusValue, res.statusText);
-          stPart = ", статус: " + res.statusText;
+      const data = await api('/api/telemetry');
+      if (data.ok) {
+        renderTelemetry(data);
+        if (!silent) {
+          const stInfo = data.statusOk ? `, статус: ${data.statusText}` : '';
+          setDiag(`Телеметрия считана: ${Number(data.frequency).toFixed(2)} Гц${stInfo} (${data.latencyMs} мс)`, 'ok');
         }
-        if (!silentOk) {
-          setDiag("Частота считана: " + Number(res.frequency).toFixed(2) + " Гц" + stPart + " (" + res.latencyMs + " мс)", "ok");
-        }
-      } else {
-        setDiag("Ошибка чтения частоты: " + (res.error || ""), "err");
+      } else if (!silent) {
+        setDiag(data.error || 'Ошибка чтения телеметрии', 'err');
       }
     } finally {
       pollBusy = false;
     }
   }
 
-  $("btnReadFreq").addEventListener("click", () => readFrequencyOnce(false));
-
-  $("btnReadStatus").addEventListener("click", async () => {
-    const res = await api("/api/status/read", "GET");
-    if (res.ok) {
-      updateStatusUI(res.statusValue, res.statusText);
-      const hex = "0x" + Number(res.statusValue).toString(16).toUpperCase().padStart(4, "0");
-      setDiag("Статус ЧРП (" + ($("statusReadAddr").value.trim() || "0x2100") + "): " + res.statusText + " (" + hex + ", " + res.latencyMs + " мс)", res.statusValue === 4 || res.statusValue === 5 ? "err" : "ok");
+  async function writeFrequencyToVfd(hz) {
+    if (!isConnected) {
+      setDiag('COM-порт не подключен.', 'err');
+      return;
+    }
+    if (isNaN(hz) || hz < 0) {
+      setDiag('Введите корректную частоту >= 0 Гц.', 'err');
+      return;
+    }
+    const data = await api('/api/frequency/set', {
+      method: 'POST',
+      body: JSON.stringify({ frequency: hz }),
+    });
+    if (data.ok) {
+      setDiag(`Задана частота ${hz.toFixed(2)} Гц (raw=${data.rawValue}, ответ ${data.latencyMs} мс)`, 'ok');
     } else {
-      setDiag("Ошибка чтения статуса: " + (res.error || ""), "err");
+      setDiag(data.error || 'Ошибка записи частоты', 'err');
+    }
+  }
+
+  function stopAutoPoll() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    $('autoPoll').checked = false;
+  }
+
+  function startAutoPoll() {
+    if (pollTimer) clearInterval(pollTimer);
+    const ms = Math.max(250, parseInt($('pollInterval').value, 10) || 1000);
+    readTelemetry(true);
+    pollTimer = setInterval(() => readTelemetry(true), ms);
+  }
+
+  // --- Сниффер SSE ---
+  function appendLog(entry) {
+    logEntries.push(entry);
+    if (logEntries.length > 600) logEntries.shift();
+    const box = $('consoleBox');
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    const prefix = entry.kind === 'TX' ? 'TX -> ' : entry.kind === 'RX' ? 'RX <- ' : entry.kind === 'ERR' ? 'ERR ! ' : 'INF : ';
+    const ts = document.createElement('span');
+    ts.className = 'log-ts';
+    ts.textContent = `[${entry.timestamp}] `;
+    const msg = document.createElement('span');
+    msg.className = 'log-' + entry.kind;
+    msg.textContent = prefix + entry.text;
+    div.appendChild(ts);
+    div.appendChild(msg);
+    box.appendChild(div);
+    while (box.childNodes.length > 600) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function startLogStream() {
+    const es = new EventSource('/api/logs/stream');
+    es.onmessage = (ev) => {
+      try { appendLog(JSON.parse(ev.data)); } catch {}
+    };
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // --- Переключение вкладок ---
+  function switchTab(tab) {
+    $('tabHmi').classList.toggle('active', tab === 'hmi');
+    $('tabParams').classList.toggle('active', tab === 'params');
+    $('tabScanner').classList.toggle('active', tab === 'scanner');
+    $('screenHmi').classList.toggle('hidden', tab !== 'hmi');
+    $('screenParams').classList.toggle('hidden', tab !== 'params');
+    $('screenScanner').classList.toggle('hidden', tab !== 'scanner');
+  }
+  $('tabHmi').addEventListener('click', () => switchTab('hmi'));
+  $('tabParams').addEventListener('click', () => switchTab('params'));
+  $('tabScanner').addEventListener('click', () => switchTab('scanner'));
+
+  // --- События HMI ---
+  $('portSelect').addEventListener('change', () => {
+    if ($('portSelect').value) $('portManual').value = $('portSelect').value;
+  });
+  $('btnRefreshPorts').addEventListener('click', refreshPorts);
+
+  $('vfdProfile').addEventListener('change', () => {
+    const prof = VFD_PROFILES[$('vfdProfile').value];
+    if (!prof) return;
+    const cur = readConfigFromForm();
+    cur.profile = $('vfdProfile').value;
+    cur.maxFreqHz = prof.maxFreqHz;
+    cur.registers = { ...prof.registers };
+    applyConfigToForm(cur);
+    setDiag(`Выбран профиль «${prof.name}». Нажмите «Сохранить в config.json» для закрепления.`, '');
+  });
+
+  $('maxFreqHz').addEventListener('change', () => {
+    maxFreqHz = Math.max(5, Math.min(400, parseFloat($('maxFreqHz').value) || 50));
+    $('freqSlider').max = String(maxFreqHz);
+    setSetpoint(Math.min(setpointHz, maxFreqHz), false);
+  });
+
+  $('btnConnect').addEventListener('click', async () => {
+    if (isConnected) {
+      await api('/api/disconnect', { method: 'POST' });
+      updateConnUI(false);
+      setDiag('COM-порт отключен.', '');
+      return;
+    }
+    const cfg = readConfigFromForm();
+    const data = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
+    if (data.connected) {
+      updateConnUI(true, data.config);
+      setDiag(`Подключено к ${data.config.port} (${data.config.baudRate} ${data.config.dataBits}${data.config.parity}${data.config.stopBits}, ID=${data.config.slaveId}).`, 'ok');
+    } else {
+      updateConnUI(false);
+      setDiag(data.error || 'Не удалось подключиться к COM-порту.', 'err');
     }
   });
 
-  function stopAutoPoll() {
-    if (pollTimer) {
-      clearInterval(pollTimer);
-      pollTimer = null;
+  $('btnSaveConfig').addEventListener('click', async () => {
+    const cfg = readConfigFromForm();
+    const data = await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+    if (data.ok) {
+      applyConfigToForm(data.config);
+      if (isConnected) updateConnUI(true, data.config);
+      setDiag('Настройки и профиль сохранены в config.json.', 'ok');
+    } else {
+      setDiag(data.error || 'Ошибка сохранения конфигурации.', 'err');
     }
-    $("autoPoll").checked = false;
-  }
+  });
 
-  $("autoPoll").addEventListener("change", () => {
-    if ($("autoPoll").checked) {
-      if (!connected) {
-        $("autoPoll").checked = false;
-        setDiag("Сначала подключитесь к COM-порту.", "err");
+  $('btnResetRegs').addEventListener('click', () => {
+    $('vfdProfile').value = 'oni_a650';
+    $('vfdProfile').dispatchEvent(new Event('change'));
+  });
+
+  $('btnTestConn').addEventListener('click', async () => {
+    if (!isConnected) { setDiag('Сначала подключитесь к COM-порту.', 'err'); return; }
+    setDiag('Выполняется проверка связи и опрос телеметрии...', '');
+    const data = await api('/api/test', { method: 'POST' });
+    if (data.ok) {
+      renderTelemetry(data);
+      const stInfo = data.statusOk ? `, статус: ${data.statusText}` : '';
+      setDiag(`Связь ОК (время: ${data.latencyMs} мс, частота: ${Number(data.frequency).toFixed(2)} Гц${stInfo})`, 'ok');
+    } else {
+      setDiag(data.error || 'Нет ответа от ЧРП.', 'err');
+    }
+  });
+
+  $('btnReadFreq').addEventListener('click', () => readTelemetry(false));
+
+  $('btnReadStatus').addEventListener('click', async () => {
+    if (!isConnected) { setDiag('COM-порт не подключен.', 'err'); return; }
+    const data = await api('/api/status');
+    const hex4 = (v) => '0x' + Number(v || 0).toString(16).toUpperCase().padStart(4, '0');
+    if (data.ok) {
+      const el = $('statusValueText');
+      el.textContent = `${data.statusText} (${hex4(data.statusValue)})`;
+      el.className = data.statusTone === 'run' ? 'st-run' : (data.statusTone === 'fault' ? 'st-fault' : 'st-stop');
+      if (data.faultOk) {
+        const fl = $('faultValueText');
+        fl.textContent = `${data.faultText} (${hex4(data.faultValue)})`;
+        fl.className = data.faultValue > 0 ? 'st-fault' : 'st-ok';
+      }
+      setDiag(`Статус: ${data.statusText} (${hex4(data.statusValue)}), авария: ${data.faultText || '—'} (${data.latencyMs} мс)`, data.statusTone === 'fault' ? 'err' : 'ok');
+    } else {
+      setDiag(data.error || 'Ошибка чтения статуса', 'err');
+    }
+  });
+
+  $('autoPoll').addEventListener('change', () => {
+    if ($('autoPoll').checked) {
+      if (!isConnected) {
+        $('autoPoll').checked = false;
+        setDiag('Подключитесь к COM-порту перед запуском автоопроса.', 'err');
         return;
       }
-      readFrequencyOnce(true);
-      pollTimer = setInterval(() => {
-        if (connected) readFrequencyOnce(true);
-      }, 1000);
+      startAutoPoll();
     } else {
       stopAutoPoll();
     }
   });
 
-  $("btnStart").addEventListener("click", async () => {
-    const res = await api("/api/command", "POST", { action: "start" });
-    if (res.ok) {
-      setDiag("Команда СТАРТ (ПУСК ВПЕРЕД) отправлена (" + res.latencyMs + " мс).", "ok");
+  $('pollInterval').addEventListener('change', () => {
+    if ($('autoPoll').checked && isConnected) startAutoPoll();
+  });
+
+  async function sendCmd(action, title) {
+    if (!isConnected) { setDiag('COM-порт не подключен.', 'err'); return; }
+    const data = await api('/api/command', { method: 'POST', body: JSON.stringify({ action }) });
+    if (data.ok) {
+      setDiag(`Команда ${title} принята ЧРП (${data.latencyMs} мс).`, 'ok');
     } else {
-      setDiag("Ошибка команды СТАРТ: " + (res.error || ""), "err");
+      setDiag(data.error || `Ошибка команды ${title}`, 'err');
+    }
+  }
+
+  $('btnStart').addEventListener('click', () => sendCmd('start', 'ПУСК ВПЕРЁД'));
+  $('btnReverse').addEventListener('click', () => sendCmd('reverse', 'РЕВЕРС'));
+  $('btnStop').addEventListener('click', () => sendCmd('stop', 'СТОП'));
+  $('btnCoast').addEventListener('click', () => sendCmd('coast', 'ОСТАНОВ ВЫБЕГОМ'));
+  $('btnFaultReset').addEventListener('click', () => sendCmd('reset', 'СБРОС АВАРИИ'));
+
+  $('freqSlider').addEventListener('input', () => setSetpoint(parseFloat($('freqSlider').value) || 0, true));
+  $('freqSetpoint').addEventListener('change', () => setSetpoint(parseFloat($('freqSetpoint').value) || 0, false));
+  $('btnSetFreq').addEventListener('click', () => writeFrequencyToVfd(parseFloat($('freqSetpoint').value)));
+
+  document.querySelectorAll('[data-preset-hz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const hz = parseFloat(btn.getAttribute('data-preset-hz'));
+      setSetpoint(hz, false);
+      writeFrequencyToVfd(hz);
+    });
+  });
+
+  document.querySelectorAll('[data-nudge]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = parseFloat(btn.getAttribute('data-nudge'));
+      setSetpoint(setpointHz + delta, true);
+    });
+  });
+
+  $('btnClearTrend').addEventListener('click', () => {
+    trendPoints = [];
+    $('trendFreqNow').textContent = '—';
+    $('trendCurrNow').textContent = '—';
+    $('trendPointsInfo').textContent = 'Точек: 0';
+    drawTrendChart();
+  });
+
+  // Ручной запрос
+  $('rawFunc').addEventListener('change', () => {
+    const fc = parseInt($('rawFunc').value, 10);
+    if (fc === 3 || fc === 4) { $('rawValueLabel').textContent = 'Количество регистров'; $('rawValue').value = '1'; }
+    else if (fc === 6) { $('rawValueLabel').textContent = 'Значение (HEX/DEC)'; $('rawValue').value = '0x0001'; }
+    else { $('rawValueLabel').textContent = 'Значения через запятую'; $('rawValue').value = '0x0001, 2500'; }
+  });
+
+  $('btnSendRaw').addEventListener('click', async () => {
+    if (!isConnected) { setDiag('COM-порт не подключен.', 'err'); return; }
+    const data = await api('/api/raw', {
+      method: 'POST',
+      body: JSON.stringify({
+        funcCode: parseInt($('rawFunc').value, 10),
+        address: $('rawAddr').value.trim(),
+        value: $('rawValue').value.trim(),
+      }),
+    });
+    const out = $('rawResult');
+    out.style.display = 'block';
+    if (data.ok) {
+      out.style.color = '#86efac';
+      out.textContent = `Ответ (${data.latencyMs} мс): ${data.summary}`;
+    } else {
+      out.style.color = '#fca5a5';
+      out.textContent = data.error || 'Ошибка запроса';
     }
   });
 
-  $("btnStop").addEventListener("click", async () => {
-    const res = await api("/api/command", "POST", { action: "stop" });
-    if (res.ok) {
-      setDiag("Команда СТОП отправлена (" + res.latencyMs + " мс).", "ok");
-    } else {
-      setDiag("Ошибка команды СТОП: " + (res.error || ""), "err");
-    }
+  $('btnCopyLog').addEventListener('click', async () => {
+    const text = logEntries.map((e) => {
+      const p = e.kind === 'TX' ? 'TX -> ' : e.kind === 'RX' ? 'RX <- ' : e.kind === 'ERR' ? 'ERR ! ' : 'INF : ';
+      return `[${e.timestamp}] ${p}${e.text}`;
+    }).join('\n');
+    if (text && navigator.clipboard) await navigator.clipboard.writeText(text);
   });
 
-  $("btnWriteFreq").addEventListener("click", async () => {
-    const freq = parseFloat($("freqInput").value);
-    if (isNaN(freq) || freq < 0) {
-      setDiag("Введите корректную частоту >= 0 Гц.", "err");
+  $('btnExportLog').addEventListener('click', () => {
+    const text = logEntries.map((e) => {
+      const p = e.kind === 'TX' ? 'TX -> ' : e.kind === 'RX' ? 'RX <- ' : e.kind === 'ERR' ? 'ERR ! ' : 'INF : ';
+      return `[${e.timestamp}] ${p}${e.text}`;
+    }).join('\r\n');
+    downloadFile(`modbus-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`, text, 'text/plain;charset=utf-8');
+  });
+
+  $('btnClearLog').addEventListener('click', async () => {
+    await api('/api/logs/clear', { method: 'POST' });
+    logEntries = [];
+    $('consoleBox').innerHTML = '';
+  });
+
+  // --- Модуль 2: Параметры ЧРП и Бэкап ---
+  function setParamBanner(text, type = '') {
+    const el = $('paramStatusBanner');
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
+  }
+
+  function renderParamTable() {
+    const tbody = $('paramTbody');
+    $('btnWriteAllParams').disabled = paramItems.length === 0;
+    if (paramItems.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап.</td></tr>';
       return;
     }
-    const res = await api("/api/freq/write", "POST", { frequency: freq });
-    if (res.ok) {
-      setDiag("Задана частота " + freq.toFixed(2) + " Гц (raw=" + res.rawValue + ", " + res.latencyMs + " мс).", "ok");
-    } else {
-      setDiag("Ошибка записи частоты: " + (res.error || ""), "err");
+    tbody.innerHTML = '';
+    for (const item of paramItems) {
+      const tr = document.createElement('tr');
+      const statusTxt = item.status === 'written' ? 'Записан' : (item.status === 'error' ? (item.error || 'Ошибка') : 'Считан');
+      const statusCls = item.status === 'error' ? 'st-fault' : (item.status === 'written' ? 'st-run' : 'st-ok');
+      tr.innerHTML = `
+        <td style="color:#93c5fd;font-weight:600;">${item.code}</td>
+        <td>${item.addrHex}</td>
+        <td style="color:var(--muted);">${item.address}</td>
+        <td style="font-weight:600;">${item.value}</td>
+        <td style="color:var(--muted);">${item.valueHex}</td>
+        <td><input type="text" class="param-edit-inp" value="${item.newValue ?? item.value}" style="width:95px;padding:3px 6px;" /></td>
+        <td class="${statusCls}">${statusTxt}</td>
+        <td style="text-align:right;"><button type="button" class="btn-small">Записать</button></td>
+      `;
+      const inp = tr.querySelector('.param-edit-inp');
+      inp.addEventListener('input', () => { item.newValue = inp.value; });
+      tr.querySelector('button').addEventListener('click', async () => {
+        if (!isConnected) { setParamBanner('COM-порт не подключен.', 'err'); return; }
+        const valToWrite = String(inp.value).trim();
+        const res = await api('/api/params/write', {
+          method: 'POST',
+          body: JSON.stringify({ address: item.addrHex, value: valToWrite }),
+        });
+        if (res.ok) {
+          item.value = res.value;
+          item.valueHex = '0x' + Number(res.value).toString(16).toUpperCase().padStart(4, '0');
+          item.newValue = String(res.value);
+          item.status = 'written';
+          renderParamTable();
+          setParamBanner(`Параметр ${item.code} (${item.addrHex}) записан: ${res.value} (${res.latencyMs} мс).`, 'ok');
+        } else {
+          item.status = 'error';
+          item.error = res.error;
+          renderParamTable();
+          setParamBanner(res.error || 'Ошибка записи параметра.', 'err');
+        }
+      });
+      tbody.appendChild(tr);
     }
-  });
-
-  $("rawFunc").addEventListener("change", () => {
-    const fc = $("rawFunc").value;
-    const lbl = $("rawValLabel");
-    const inp = $("rawValue");
-    if (fc === "3" || fc === "4") {
-      lbl.textContent = "Количество регистров (1..125)";
-      inp.value = "1";
-    } else if (fc === "6") {
-      lbl.textContent = "Значение регистра (HEX/DEC)";
-      inp.value = "0x0001";
-    } else {
-      lbl.textContent = "Значения через запятую (HEX/DEC)";
-      inp.value = "0x0001, 2500";
-    }
-  });
-
-  $("btnSendRaw").addEventListener("click", async () => {
-    const out = $("rawResult");
-    out.className = "raw-result";
-    out.textContent = "Отправка...";
-    const res = await api("/api/raw", "POST", {
-      funcCode: parseInt($("rawFunc").value, 10),
-      address: $("rawAddr").value.trim(),
-      value: $("rawValue").value.trim()
-    });
-    if (res.ok) {
-      out.textContent = "Ответ (" + res.latencyMs + " мс): " + res.summary;
-    } else {
-      out.className = "raw-result err";
-      out.textContent = res.error || "Ошибка запроса";
-    }
-  });
-
-  // Сниффер SSE
-  function appendLog(entry) {
-    const box = $("logBox");
-    const div = document.createElement("div");
-    div.className = "log-line";
-
-    let prefix = "";
-    let cls = "log-info";
-    if (entry.kind === "TX") { prefix = "TX -> "; cls = "log-tx"; }
-    else if (entry.kind === "RX") { prefix = "RX <- "; cls = "log-rx"; }
-    else if (entry.kind === "ERR") { prefix = "ERR ! "; cls = "log-err"; }
-    else { prefix = "INF : "; cls = "log-info"; }
-
-    const plain = "[" + entry.timestamp + "] " + prefix + entry.text;
-    logLines.push(plain);
-    if (logLines.length > 600) logLines.shift();
-
-    const tsSpan = document.createElement("span");
-    tsSpan.className = "log-ts";
-    tsSpan.textContent = "[" + entry.timestamp + "] ";
-
-    const msgSpan = document.createElement("span");
-    msgSpan.className = cls;
-    msgSpan.textContent = prefix + entry.text;
-
-    div.appendChild(tsSpan);
-    div.appendChild(msgSpan);
-    box.appendChild(div);
-
-    while (box.childNodes.length > 600) {
-      box.removeChild(box.firstChild);
-    }
-    box.scrollTop = box.scrollHeight;
   }
 
-  function startLogStream() {
-    const es = new EventSource("/api/logs/stream");
-    es.onmessage = (ev) => {
-      try {
-        appendLog(JSON.parse(ev.data));
-      } catch (_) {}
+  async function pollParamStatus() {
+    const st = await api('/api/params/status');
+    const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+    $('paramProgressFill').style.width = pct + '%';
+    $('btnReadParams').disabled = st.running;
+    $('btnStopParams').classList.toggle('hidden', !st.running);
+
+    if (st.items && st.items.length > 0) {
+      paramItems = st.items.map((x) => ({ ...x, newValue: String(x.value) }));
+      renderParamTable();
+    }
+
+    if (st.running) {
+      const verb = st.mode === 'write' ? 'Запись' : 'Чтение';
+      setParamBanner(`${verb}: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
+    } else {
+      clearInterval(paramPollTimer);
+      paramPollTimer = null;
+      if (st.error) {
+        setParamBanner(st.error, 'err');
+      } else if (st.mode === 'write') {
+        setParamBanner(`Пакетная запись завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
+      } else {
+        setParamBanner(`Чтение завершено: считано ${st.successCount} параметров (пропущено ${st.failCount}).`, 'ok');
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-pstart]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('paramStart').value = btn.getAttribute('data-pstart');
+      $('paramEnd').value = btn.getAttribute('data-pend');
+    });
+  });
+
+  $('btnReadParams').addEventListener('click', async () => {
+    if (!isConnected) { setParamBanner('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    stopAutoPoll();
+    const res = await api('/api/params/read', {
+      method: 'POST',
+      body: JSON.stringify({
+        funcCode: parseInt($('paramFunc').value, 10),
+        startAddr: $('paramStart').value.trim(),
+        endAddr: $('paramEnd').value.trim(),
+      }),
+    });
+    if (!res.ok) { setParamBanner(res.error || 'Не удалось начать чтение.', 'err'); return; }
+    paramItems = [];
+    renderParamTable();
+    clearInterval(paramPollTimer);
+    paramPollTimer = setInterval(pollParamStatus, 180);
+    pollParamStatus();
+  });
+
+  $('btnStopParams').addEventListener('click', async () => {
+    await api('/api/params/stop', { method: 'POST' });
+    pollParamStatus();
+  });
+
+  $('btnExportParamsJson').addEventListener('click', () => {
+    if (paramItems.length === 0) { setParamBanner('Нет параметров для экспорта.', 'err'); return; }
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      profile: $('vfdProfile').value,
+      slaveId: parseInt($('slaveId').value, 10) || 1,
+      parameters: paramItems.map((it) => ({
+        code: it.code,
+        address: it.address,
+        addrHex: it.addrHex,
+        value: parseInt(it.newValue, 10) >= 0 ? parseInt(it.newValue, 10) : it.value,
+      })),
     };
-  }
-
-  $("btnClearLog").addEventListener("click", async () => {
-    await api("/api/logs/clear", "POST");
-    $("logBox").innerHTML = "";
-    logLines.length = 0;
+    downloadFile(`vfd-backup-${$('vfdProfile').value}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    setParamBanner(`Бэкап сохранён в JSON (${paramItems.length} параметров).`, 'ok');
   });
 
-  $("btnCopyLog").addEventListener("click", async () => {
-    const text = logLines.join("\n");
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (_) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    const btn = $("btnCopyLog");
-    const prev = btn.textContent;
-    btn.textContent = "Скопировано";
-    setTimeout(() => { btn.textContent = prev; }, 1200);
+  $('btnExportParamsCsv').addEventListener('click', () => {
+    if (paramItems.length === 0) { setParamBanner('Нет параметров для экспорта.', 'err'); return; }
+    const header = 'Параметр;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
+    const rows = paramItems.map((it) => `${it.code};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
+    downloadFile(`vfd-protocol-${$('vfdProfile').value}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
+    setParamBanner(`Протокол пусконаладки экспортирован в CSV (${paramItems.length} строк).`, 'ok');
   });
 
-  // --- Переключение экранов и логика сканера Modbus ---
-  let scanMode = "registers";
+  $('btnImportParamsJson').addEventListener('click', () => $('paramFileInput').click());
+  $('paramFileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const list = Array.isArray(parsed.parameters) ? parsed.parameters : [];
+        if (list.length === 0) { setParamBanner('В JSON-файле нет массива parameters.', 'err'); return; }
+        paramItems = list.map((p) => {
+          const addr = Number(p.address) || 0;
+          const val = Number(p.value) || 0;
+          return {
+            address: addr,
+            addrHex: p.addrHex || ('0x' + addr.toString(16).toUpperCase().padStart(4, '0')),
+            code: p.code || ('0x' + addr.toString(16).toUpperCase().padStart(4, '0')),
+            value: val,
+            valueHex: '0x' + val.toString(16).toUpperCase().padStart(4, '0'),
+            newValue: String(val),
+            status: 'ok',
+          };
+        });
+        renderParamTable();
+        setParamBanner(`Загружен бэкап из «${file.name}» (${paramItems.length} параметров). Нажмите «Записать всё в ЧРП» для клонирования.`, 'ok');
+      } catch (err) {
+        setParamBanner('Ошибка чтения JSON: ' + err.message, 'err');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  $('btnWriteAllParams').addEventListener('click', () => {
+    if (!isConnected) { setParamBanner('COM-порт не подключен.', 'err'); return; }
+    if (paramItems.length === 0) return;
+    $('batchWriteConfirmText').textContent = `Записать ${paramItems.length} параметров в ЧРП (Slave ID ${$('slaveId').value})? Убедитесь, что двигатель остановлен.`;
+    $('batchWriteConfirm').classList.remove('hidden');
+  });
+  $('btnCancelBatchWrite').addEventListener('click', () => $('batchWriteConfirm').classList.add('hidden'));
+  $('btnConfirmBatchWrite').addEventListener('click', async () => {
+    $('batchWriteConfirm').classList.add('hidden');
+    stopAutoPoll();
+    const items = paramItems.map((it) => ({
+      address: it.address,
+      value: Math.max(0, Math.min(65535, parseInt(it.newValue, 10) || 0)),
+    }));
+    const res = await api('/api/params/batch-write', {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+    if (!res.ok) { setParamBanner(res.error || 'Не удалось запустить пакетную запись.', 'err'); return; }
+    clearInterval(paramPollTimer);
+    paramPollTimer = setInterval(pollParamStatus, 180);
+    pollParamStatus();
+  });
+
+  // --- Модуль 3: Сканер Modbus ---
+  let scanMode = 'registers';
   let scanPollTimer = null;
-  let lastScanState = { regResults: [], slaveResults: [] };
+  let lastScanState = null;
 
-  function switchScreen(name) {
-    const isHmi = name === "hmi";
-    $("screenHmi").classList.toggle("hidden", !isHmi);
-    $("screenScanner").classList.toggle("hidden", isHmi);
-    $("tabHmi").classList.toggle("active", isHmi);
-    $("tabScanner").classList.toggle("active", !isHmi);
+  function setScanBanner(text, type = '') {
+    const el = $('scanStatusBanner');
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
-  $("tabHmi").addEventListener("click", () => switchScreen("hmi"));
-  $("tabScanner").addEventListener("click", () => switchScreen("scanner"));
-
-  function setScanMode(mode) {
+  function switchScanMode(mode) {
     scanMode = mode;
-    const isRegs = mode === "registers";
-    $("modeRegs").classList.toggle("active", isRegs);
-    $("modeSlaves").classList.toggle("active", !isRegs);
-    $("panelScanRegs").classList.toggle("hidden", !isRegs);
-    $("panelScanSlaves").classList.toggle("hidden", isRegs);
-    $("scanMeta").textContent = isRegs
-      ? "Адаптивное чтение блоками по 8 регистров"
-      : "Быстрый опрос шины RS-485 (таймаут до 180 мс)";
-    $("scanTableTitle").textContent = isRegs ? "Найденные регистры" : "Найденные устройства (Slave ID)";
-    renderScanTable(lastScanState);
+    $('btnModeRegs').classList.toggle('active', mode === 'registers');
+    $('btnModeSlaves').classList.toggle('active', mode === 'slaves');
+    $('panelRegScan').classList.toggle('hidden', mode !== 'registers');
+    $('panelSlaveScan').classList.toggle('hidden', mode !== 'slaves');
+    $('regTableWrap').classList.toggle('hidden', mode !== 'registers');
+    $('slaveTableWrap').classList.toggle('hidden', mode !== 'slaves');
   }
+  $('btnModeRegs').addEventListener('click', () => switchScanMode('registers'));
+  $('btnModeSlaves').addEventListener('click', () => switchScanMode('slaves'));
 
-  $("modeRegs").addEventListener("click", () => setScanMode("registers"));
-  $("modeSlaves").addEventListener("click", () => setScanMode("slaves"));
-
-  document.querySelectorAll(".preset-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      $("scanStart").value = btn.getAttribute("data-s");
-      $("scanEnd").value = btn.getAttribute("data-e");
+  document.querySelectorAll('[data-start]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('scanStart').value = btn.getAttribute('data-start');
+      $('scanEnd').value = btn.getAttribute('data-end');
     });
   });
 
-  $("scanNonZero").addEventListener("change", () => renderScanTable(lastScanState));
-
-  function updateScanButtons(running) {
-    $("btnStartRegScan").classList.toggle("hidden", running);
-    $("btnStopScan").classList.toggle("hidden", !running);
-    $("btnStartSlaveScan").classList.toggle("hidden", running);
-    $("btnStopSlaveScan").classList.toggle("hidden", !running);
-  }
-
-  function renderScanTable(state) {
-    const wrap = $("scanTableWrap");
-    if (scanMode === "registers") {
-      const onlyNonZero = $("scanNonZero").checked;
-      const all = state.regResults || [];
-      const rows = onlyNonZero ? all.filter((r) => r.value !== 0) : all;
-      $("scanCountInfo").textContent = rows.length + " из " + all.length + " рег.";
-      if (rows.length === 0) {
-        wrap.innerHTML = '<div class="empty-state">' + (all.length > 0 ? "Все найденные регистры равны 0 (снимите фильтр «Только ненулевые»)." : "Нет данных. Нажмите «Сканировать».") + "</div>";
-        return;
-      }
-      let html = '<table class="scan-table"><thead><tr><th>Адрес (HEX / DEC)</th><th>Значение DEC</th><th>HEX</th><th>÷100 (Гц/В/А)</th><th>Изменение</th><th style="text-align:right;">Действие</th></tr></thead><tbody>';
-      rows.forEach((r) => {
-        const diff = r.changed && r.prevValue !== undefined
-          ? '<span class="diff-val">' + r.prevValue + " → " + r.value + "</span>"
-          : (r.prevValue !== undefined ? "без изм." : "—");
-        html += '<tr class="' + (r.changed ? "changed" : "") + '">' +
-          "<td><strong>" + r.addrHex + '</strong> <span style="color:#64748b">(' + r.address + ")</span></td>" +
-          "<td>" + r.value + "</td>" +
-          '<td style="color:#94a3b8">' + r.valueHex + "</td>" +
-          '<td style="color:#22d3ee">' + (r.value / 100).toFixed(2) + "</td>" +
-          "<td>" + diff + "</td>" +
-          '<td style="text-align:right;"><button class="use-reg-btn" data-addr="' + r.addrHex + '" data-fc="' + r.funcCode + '" style="padding:3px 8px;font-size:11px;">В чтение частоты</button></td>' +
-          "</tr>";
+  function renderRegResults(items) {
+    const tbody = $('regScanTbody');
+    const hideZero = $('scanOnlyNonZero').checked;
+    const filtered = (items || []).filter((it) => !hideZero || it.value !== 0);
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Нет отображаемых регистров.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    for (const it of filtered) {
+      const tr = document.createElement('tr');
+      if (it.changed) tr.className = 'changed';
+      const diffHtml = it.changed ? `<span class="diff-val">было ${it.prevValue}</span>` : (it.prevValue !== undefined ? 'без изм.' : '—');
+      tr.innerHTML = `
+        <td style="color:#7dd3fc;font-weight:600;">${it.addrHex}</td>
+        <td style="color:var(--muted);">${it.address}</td>
+        <td>FC 0${it.funcCode}</td>
+        <td style="font-weight:600;">${it.value}</td>
+        <td style="color:var(--muted);">${it.valueHex}</td>
+        <td>${diffHtml}</td>
+        <td style="text-align:right;"><button type="button" class="btn-small">В «Частоту»</button></td>
+      `;
+      tr.querySelector('button').addEventListener('click', async () => {
+        $('freqReadAddr').value = it.addrHex;
+        $('freqReadFunc').value = it.funcCode === 4 ? '04' : '03';
+        await api('/api/config', { method: 'POST', body: JSON.stringify(readConfigFromForm()) });
+        switchTab('hmi');
+        setDiag(`Адрес ${it.addrHex} (FC 0${it.funcCode}) подставлен в чтение текущей частоты и сохранён.`, 'ok');
       });
-      html += "</tbody></table>";
-      wrap.innerHTML = html;
-      wrap.querySelectorAll(".use-reg-btn").forEach((b) => {
-        b.addEventListener("click", async () => {
-          $("freqReadAddr").value = b.getAttribute("data-addr");
-          $("freqReadFunc").value = b.getAttribute("data-fc") === "4" ? "04" : "03";
-          await api("/api/config", "POST", collectConfig());
-          switchScreen("hmi");
-          setDiag("Адрес " + b.getAttribute("data-addr") + " подставлен в чтение текущей частоты и сохранён.", "ok");
-        });
-      });
-    } else {
-      const rows = state.slaveResults || [];
-      $("scanCountInfo").textContent = "Найдено: " + rows.length;
-      if (rows.length === 0) {
-        wrap.innerHTML = '<div class="empty-state">Нажмите «Найти ЧРП», чтобы просканировать адреса Slave ID на линии RS-485.</div>';
-        return;
-      }
-      let html = '<table class="scan-table"><thead><tr><th>Slave ID</th><th>Статус ответа</th><th>Время</th><th>Пробный регистр</th><th style="text-align:right;">Действие</th></tr></thead><tbody>';
-      rows.forEach((s) => {
-        html += "<tr>" +
-          '<td><strong style="color:#22d3ee">ID ' + s.slaveId + "</strong></td>" +
-          "<td>" + s.status + "</td>" +
-          "<td>" + s.latencyMs + " мс</td>" +
-          "<td>" + s.sampleValue + "</td>" +
-          '<td style="text-align:right;"><button class="use-slave-btn" data-id="' + s.slaveId + '" style="padding:3px 8px;font-size:11px;">Выбрать ID</button></td>' +
-          "</tr>";
-      });
-      html += "</tbody></table>";
-      wrap.innerHTML = html;
-      wrap.querySelectorAll(".use-slave-btn").forEach((b) => {
-        b.addEventListener("click", async () => {
-          $("slaveId").value = b.getAttribute("data-id");
-          await api("/api/config", "POST", collectConfig());
-          updateConnectionUI(connected, collectConfig());
-          switchScreen("hmi");
-          setDiag("Выбран Slave ID " + b.getAttribute("data-id") + " и сохранён в config.json.", "ok");
-        });
-      });
+      tbody.appendChild(tr);
     }
   }
+
+  function renderSlaveResults(items) {
+    const tbody = $('slaveScanTbody');
+    if (!items || items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Активных устройств пока не найдено.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    for (const it of items) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:#4ade80;font-weight:700;">ID ${it.slaveId}</td>
+        <td>${it.status}</td>
+        <td>${it.sampleValue}</td>
+        <td>${it.latencyMs} мс</td>
+        <td style="text-align:right;"><button type="button" class="btn-small">Выбрать ID</button></td>
+      `;
+      tr.querySelector('button').addEventListener('click', async () => {
+        $('slaveId').value = String(it.slaveId);
+        const res = await api('/api/config', { method: 'POST', body: JSON.stringify(readConfigFromForm()) });
+        if (res.ok && isConnected) updateConnUI(true, res.config);
+        switchTab('hmi');
+        setDiag(`Выбран Slave ID ${it.slaveId} и сохранен в config.json.`, 'ok');
+      });
+      tbody.appendChild(tr);
+    }
+  }
+
+  $('scanOnlyNonZero').addEventListener('change', () => {
+    if (lastScanState) renderRegResults(lastScanState.regResults);
+  });
 
   async function pollScanStatus() {
-    try {
-      const st = await api("/api/scan/status");
-      lastScanState = st;
-      const pct = st.total > 0 ? Math.min(100, Math.round((st.progress / st.total) * 100)) : 0;
-      $("scanProgressFill").style.width = pct + "%";
+    const st = await api('/api/scan/status');
+    lastScanState = st;
+    const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+    $('scanProgressFill').style.width = pct + '%';
+    $('btnStartRegScan').disabled = st.running;
+    $('btnStartSlaveScan').disabled = st.running;
+    $('btnStopScan').classList.toggle('hidden', !st.running);
+    $('btnStopScan2').classList.toggle('hidden', !st.running);
+
+    if (st.mode === 'registers') renderRegResults(st.regResults);
+    if (st.mode === 'slaves') renderSlaveResults(st.slaveResults);
+
+    if (st.running) {
+      setScanBanner(`Сканирование: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
+    } else {
+      clearInterval(scanPollTimer);
+      scanPollTimer = null;
       if (st.error) {
-        $("scanStatusLine").style.color = "#f87171";
-        $("scanStatusLine").textContent = st.error;
-      } else if (st.running) {
-        $("scanStatusLine").style.color = "#38bdf8";
-        $("scanStatusLine").textContent = "Сканирование: " + st.currentLabel + " (" + st.progress + " / " + st.total + ", " + pct + "%)";
-      } else {
-        $("scanStatusLine").style.color = "#86efac";
-        $("scanStatusLine").textContent = "Завершено (" + st.progress + " / " + st.total + ").";
+        setScanBanner(st.error, 'err');
+      } else if (st.mode === 'registers') {
+        const changed = (st.regResults || []).filter((r) => r.changed).length;
+        const diffInfo = changed > 0 ? `, изменилось: ${changed}` : '';
+        setScanBanner(`Готово: найдено ${(st.regResults || []).length} активных регистров${diffInfo}.`, 'ok');
+      } else if (st.mode === 'slaves') {
+        setScanBanner(`Готово: найдено устройств — ${(st.slaveResults || []).length}.`, 'ok');
       }
-      renderScanTable(st);
-      if (!st.running) {
-        updateScanButtons(false);
-        if (scanPollTimer) {
-          clearInterval(scanPollTimer);
-          scanPollTimer = null;
-        }
-      }
-    } catch (_) {}
-  }
-
-  function startScanPolling() {
-    updateScanButtons(true);
-    if (scanPollTimer) clearInterval(scanPollTimer);
-    pollScanStatus();
-    scanPollTimer = setInterval(pollScanStatus, 200);
-  }
-
-  $("btnStartRegScan").addEventListener("click", async () => {
-    if (!connected) {
-      $("scanStatusLine").style.color = "#f87171";
-      $("scanStatusLine").textContent = "Сначала подключитесь к COM-порту на экране «Управление ЧРП».";
-      return;
     }
-    const res = await api("/api/scan/registers", "POST", {
-      funcCode: parseInt($("scanFunc").value, 10),
-      startAddr: $("scanStart").value.trim(),
-      endAddr: $("scanEnd").value.trim()
+  }
+
+  $('btnStartRegScan').addEventListener('click', async () => {
+    if (!isConnected) { setScanBanner('Сначала подключитесь к COM-порту на экране «Управление ЧРП».', 'err'); return; }
+    stopAutoPoll();
+    const res = await api('/api/scan/registers', {
+      method: 'POST',
+      body: JSON.stringify({
+        funcCode: parseInt($('scanFunc').value, 10),
+        startAddr: $('scanStart').value.trim(),
+        endAddr: $('scanEnd').value.trim(),
+      }),
     });
-    if (res.ok) {
-      startScanPolling();
-    } else {
-      $("scanStatusLine").style.color = "#f87171";
-      $("scanStatusLine").textContent = res.error || "Не удалось запустить сканирование";
-    }
+    if (!res.ok) { setScanBanner(res.error || 'Не удалось запустить сканер.', 'err'); return; }
+    clearInterval(scanPollTimer);
+    scanPollTimer = setInterval(pollScanStatus, 180);
+    pollScanStatus();
   });
 
-  $("btnStartSlaveScan").addEventListener("click", async () => {
-    if (!connected) {
-      $("scanStatusLine").style.color = "#f87171";
-      $("scanStatusLine").textContent = "Сначала подключитесь к COM-порту на экране «Управление ЧРП».";
-      return;
-    }
-    const res = await api("/api/scan/slaves", "POST", {
-      startId: parseInt($("slaveStart").value, 10) || 1,
-      endId: parseInt($("slaveEnd").value, 10) || 32,
-      funcCode: 3,
-      testAddr: $("slaveTestAddr").value.trim() || "0x3000"
+  $('btnStartSlaveScan').addEventListener('click', async () => {
+    if (!isConnected) { setScanBanner('Сначала подключитесь к COM-порту на экране «Управление ЧРП».', 'err'); return; }
+    stopAutoPoll();
+    const res = await api('/api/scan/slaves', {
+      method: 'POST',
+      body: JSON.stringify({
+        funcCode: parseInt($('slaveFunc').value, 10),
+        startId: parseInt($('slaveStart').value, 10) || 1,
+        endId: parseInt($('slaveEnd').value, 10) || 16,
+        testAddr: $('slaveTestAddr').value.trim(),
+      }),
     });
-    if (res.ok) {
-      startScanPolling();
-    } else {
-      $("scanStatusLine").style.color = "#f87171";
-      $("scanStatusLine").textContent = res.error || "Не удалось запустить поиск Slave ID";
-    }
+    if (!res.ok) { setScanBanner(res.error || 'Не удалось запустить поиск Slave ID.', 'err'); return; }
+    clearInterval(scanPollTimer);
+    scanPollTimer = setInterval(pollScanStatus, 180);
+    pollScanStatus();
   });
 
-  async function stopAnyScan() {
-    await api("/api/scan/stop", "POST");
+  const stopScanNow = async () => {
+    await api('/api/scan/stop', { method: 'POST' });
     pollScanStatus();
-  }
-  $("btnStopScan").addEventListener("click", stopAnyScan);
-  $("btnStopSlaveScan").addEventListener("click", stopAnyScan);
+  };
+  $('btnStopScan').addEventListener('click', stopScanNow);
+  $('btnStopScan2').addEventListener('click', stopScanNow);
 
   // Инициализация
   (async function init() {
+    initDialTicks();
+    setupDialInteraction();
+    drawDial();
+    drawTrendChart();
     startLogStream();
     await refreshPorts();
-    try {
-      const state = await api("/api/config");
-      applyConfig(state.config);
-      updateConnectionUI(!!state.connected, state.config);
-    } catch (_) {}
+    const state = await api('/api/config');
+    applyConfigToForm(state.config);
+    updateConnUI(Boolean(state.connected), state.config);
   })();
-})();
 </script>
 </body>
 </html>

@@ -5,18 +5,22 @@ import { buildZipBlob } from './lib/zipBuilder';
 import {
   AppConfig,
   DEFAULT_CONFIG,
+  DEFAULT_SENSOR_CONFIG,
   FaultMode,
   SnifferEntry,
   createInitialVfdState,
+  createInitialVirtualSensors,
   formatTimestamp,
   parseUint16,
 } from './lib/modbusSim';
+import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { HmiWorkspace } from './components/HmiWorkspace';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
+import { SensorsWorkspace } from './components/SensorsWorkspace';
 import { SourceCodeViewer } from './components/SourceCodeViewer';
 
-type ActiveView = 'hmi' | 'params' | 'scanner' | 'source';
+type ActiveView = 'hmi' | 'params' | 'scanner' | 'sensors' | 'source';
 
 const STORAGE_KEY = 'oni_a650_tester_config_v2';
 
@@ -59,6 +63,28 @@ function loadSavedConfig(): AppConfig {
         rpmReadAddr: savedRegs.rpmReadAddr?.trim() || defs.rpmReadAddr,
         rpmReadScale: savedRegs.rpmReadScale && savedRegs.rpmReadScale > 0 ? savedRegs.rpmReadScale : defs.rpmReadScale,
       },
+      sensor:
+        parsed.sensor && Array.isArray(parsed.sensor.channels) && parsed.sensor.channels.length > 0
+          ? (parsed.sensor.preset as string) === 'pressure_rs485'
+            ? {
+                ...DEFAULT_SENSOR_CONFIG,
+                channels: DEFAULT_SENSOR_CONFIG.channels.map((c) => ({ ...c })),
+              }
+            : {
+                preset: parsed.sensor.preset || DEFAULT_SENSOR_CONFIG.preset,
+                coriolisModel: parsed.sensor.coriolisModel || DEFAULT_SENSOR_CONFIG.coriolisModel,
+                slaveId:
+                  parsed.sensor.slaveId >= 1 && parsed.sensor.slaveId <= 247
+                    ? parsed.sensor.slaveId
+                    : DEFAULT_SENSOR_CONFIG.slaveId,
+                gaugeMax: parsed.sensor.gaugeMax > 0 ? parsed.sensor.gaugeMax : DEFAULT_SENSOR_CONFIG.gaugeMax,
+                idRegAddr: parsed.sensor.idRegAddr?.trim() || DEFAULT_SENSOR_CONFIG.idRegAddr,
+                channels: parsed.sensor.channels,
+              }
+          : {
+              ...DEFAULT_SENSOR_CONFIG,
+              channels: DEFAULT_SENSOR_CONFIG.channels.map((c) => ({ ...c })),
+            },
     };
   } catch {
     return DEFAULT_CONFIG;
@@ -88,6 +114,7 @@ export default function App() {
 
   const nextLogId = useRef(2);
   const vfdRef = useRef(createInitialVfdState());
+  const sensorsRef = useRef(createInitialVirtualSensors());
 
   const pushLogs = useCallback((items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => {
     const ts = formatTimestamp();
@@ -213,7 +240,8 @@ export default function App() {
     <div className="min-h-screen bg-[#090d14] text-slate-100">
       <header className="sticky top-0 z-20 border-b border-[#1d2a3d] bg-[#0d141f]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-4 py-3 sm:px-6">
-          <span className="text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
+          <span className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
+            <BrandVfdIcon className="h-7 w-7 shrink-0" />
             Тестирование ЧРП
           </span>
 
@@ -250,6 +278,17 @@ export default function App() {
               }`}
             >
               Сканер Modbus
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('sensors')}
+              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'sensors'
+                  ? 'border-cyan-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Датчики Modbus
             </button>
             <button
               type="button"
@@ -313,6 +352,19 @@ export default function App() {
             onApplyFreqRegister={handleApplyFreqRegister}
             onApplySlaveId={handleApplySlaveId}
             onGoToHmi={() => setView('hmi')}
+          />
+        )}
+        {view === 'sensors' && (
+          <SensorsWorkspace
+            cfg={cfg}
+            setCfg={setCfg}
+            connected={connected}
+            faultMode={faultMode}
+            sensorsRef={sensorsRef}
+            logs={logs}
+            onPushLogs={pushLogs}
+            onClearLogs={() => setLogs([])}
+            onSaveConfig={saveConfig}
           />
         )}
         {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}

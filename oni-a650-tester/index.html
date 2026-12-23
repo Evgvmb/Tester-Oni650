@@ -55,10 +55,18 @@
   }
 
   .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.01em;
     color: #f8fafc;
+  }
+  .brand-icon {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
   }
 
   .conn-status {
@@ -693,16 +701,272 @@
     gap: 10px;
     font-size: 12px;
   }
+
+  /* Живой частотник на экране HMI */
+  .vfd-live-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .vfd-mini-svg {
+    width: 82px;
+    height: 106px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+  }
+  @keyframes faultBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+  .led-fault-blink {
+    animation: faultBlink 0.7s infinite;
+  }
+
+  /* Экран 4: Датчики Modbus */
+  .sensor-hero-grid {
+    display: grid;
+    grid-template-columns: 235px 1fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .gauge-stage {
+    background: radial-gradient(circle at 50% 35%, #111c2d 0%, #070b12 80%);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .sensor-svg {
+    width: 210px;
+    height: 248px;
+    display: block;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+  }
+  .sensor-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    align-content: start;
+  }
+  .sensor-card {
+    background: #070b12;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 92px;
+  }
+  .sensor-card.err {
+    border-color: #7f1d1d;
+    background: #1b0c10;
+  }
+  .sensor-card.beacon {
+    border-color: rgba(217, 119, 6, 0.72);
+    background: #12161c;
+  }
+  .coriolis-subbox {
+    margin-top: 8px;
+    padding: 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(14, 116, 144, 0.55);
+    background: #0b1322;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .seg-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    background: #070b12;
+    border: 1px solid #22324a;
+    border-radius: 4px;
+    padding: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 2px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: #0891b2;
+    color: #020617;
+  }
+  .coriolis-unit-bar {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #1d2e47;
+    background: #0a121f;
+  }
+  .coriolis-unit-hint {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #162235;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .lft-meta-bar {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #182436;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #94a3b8;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .sensor-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sensor-card-val {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--cyan);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    margin: 4px 0 2px;
+  }
+  .sensor-card-unit {
+    font-size: 13px;
+    font-weight: 500;
+    color: #7dd3fc;
+    margin-left: 4px;
+  }
+  .sensor-card-raw {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #64748b;
+  }
+  .sensor-ch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sensor-ch-item {
+    background: #0a1019;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sensor-ch-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .decoder-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .decoder-cell {
+    background: #070b12;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 8px;
+  }
+  .decoder-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .decoder-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: #e2e8f0;
+    font-variant-numeric: tabular-nums;
+    word-break: break-all;
+  }
+  .mini-scan-list {
+    margin-top: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #070b12;
+  }
+  .mini-scan-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 7px;
+    border-bottom: 1px solid #131c2b;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .mini-scan-row:last-child { border-bottom: none; }
+  .sensor-metrics-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  #sensorTrendCanvas {
+    width: 100%;
+    height: 110px;
+    display: block;
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">ONI A650 Modbus Tester</div>
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="brandBody" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#2b3d57"/>
+            <stop offset="100%" stop-color="#0f1726"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="2" width="28" height="32" rx="4" fill="url(#brandBody)" stroke="#38bdf8" stroke-width="1.5"/>
+        <rect x="8" y="6" width="20" height="9" rx="1.5" fill="#060c14" stroke="#1e3a5f" stroke-width="1"/>
+        <text x="18" y="13" text-anchor="middle" fill="#22d3ee" font-family="Consolas, monospace" font-size="6.8" font-weight="700">50.0</text>
+        <circle cx="10.5" cy="19" r="1.6" fill="#22c55e"/>
+        <circle cx="15.5" cy="19" r="1.6" fill="#38bdf8"/>
+        <circle cx="20.5" cy="19" r="1.6" fill="#475569"/>
+        <circle cx="25.5" cy="19" r="2.2" fill="#1e293b" stroke="#38bdf8" stroke-width="0.9"/>
+        <line x1="9" y1="24.5" x2="27" y2="24.5" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="9" y1="27.5" x2="27" y2="27.5" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="9" y1="30.5" x2="27" y2="30.5" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>ONI A650 Modbus Tester</span>
+    </div>
     <nav class="top-tabs">
       <button type="button" class="tab-link active" id="tabHmi">Управление ЧРП</button>
       <button type="button" class="tab-link" id="tabParams">Параметры / Бэкап</button>
       <button type="button" class="tab-link" id="tabScanner">Сканер Modbus</button>
+      <button type="button" class="tab-link" id="tabSensors">Датчики Modbus</button>
     </nav>
     <div class="conn-status">
       <span class="dot" id="connDot"></span>
@@ -901,14 +1165,71 @@
         <div class="hmi-grid">
           <!-- Левая часть: Частота, Телеметрия, Статус и Авария -->
           <div class="readout-box">
-            <div class="freq-display">
-              <div>
-                <div style="font-size:11px;color:var(--muted);">Текущая выходная частота</div>
-                <div class="freq-main">
-                  <span class="freq-value" id="freqValue">--.--</span>
-                  <span class="freq-unit">Гц</span>
+            <div class="freq-display" style="align-items:center;">
+              <div class="vfd-live-wrap">
+                <!-- Живой анимированный частотник ONI -->
+                <svg class="vfd-mini-svg" id="vfdLiveSvg" viewBox="0 0 92 120" aria-label="Живая модель ЧРП">
+                  <defs>
+                    <linearGradient id="vfdChassis" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#27364d"/>
+                      <stop offset="55%" stop-color="#141e2e"/>
+                      <stop offset="100%" stop-color="#0b111c"/>
+                    </linearGradient>
+                    <linearGradient id="vfdBezel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#1c293d"/>
+                      <stop offset="100%" stop-color="#0c131f"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Крепёжные ушки -->
+                  <rect x="18" y="1" width="12" height="5" rx="1.5" fill="#334155"/>
+                  <rect x="62" y="1" width="12" height="5" rx="1.5" fill="#334155"/>
+                  <rect x="18" y="114" width="12" height="5" rx="1.5" fill="#334155"/>
+                  <rect x="62" y="114" width="12" height="5" rx="1.5" fill="#334155"/>
+                  <!-- Корпус ЧРП -->
+                  <rect x="6" y="5" width="80" height="110" rx="6" fill="url(#vfdChassis)" stroke="#3b5274" stroke-width="1.4"/>
+                  <!-- Верхний шильдик -->
+                  <text x="14" y="16" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="7.5" font-weight="800">ONI</text>
+                  <text x="78" y="16" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="6.5">A650</text>
+                  <!-- Панель оператора (пульт) -->
+                  <rect x="12" y="20" width="68" height="44" rx="3.5" fill="url(#vfdBezel)" stroke="#293b56" stroke-width="1"/>
+                  <!-- Цифровой LED-экран -->
+                  <rect x="16" y="24" width="60" height="18" rx="2" fill="#05080f" stroke="#1e293b" stroke-width="1"/>
+                  <text id="vfdScreenHz" x="72" y="37" text-anchor="end" fill="#22d3ee" font-family="Consolas, monospace" font-size="12.5" font-weight="700">0.00</text>
+                  <!-- Светодиоды RUN / REV / FLT -->
+                  <circle id="vfdLedRun" cx="21" cy="49" r="2.6" fill="#1e293b"/>
+                  <text x="26" y="51.2" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="5.5">RUN</text>
+                  <circle id="vfdLedRev" cx="43" cy="49" r="2.6" fill="#1e293b"/>
+                  <text x="48" y="51.2" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="5.5">REV</text>
+                  <circle id="vfdLedFault" cx="64" cy="49" r="2.6" fill="#1e293b"/>
+                  <text x="69" y="51.2" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="5.5">FLT</text>
+                  <!-- Декоративные кнопки пульта -->
+                  <rect x="17" y="55" width="14" height="5" rx="1" fill="#14532d" stroke="#22c55e" stroke-width="0.6"/>
+                  <rect x="35" y="55" width="14" height="5" rx="1" fill="#1e293b" stroke="#475569" stroke-width="0.6"/>
+                  <rect x="53" y="55" width="22" height="5" rx="1" fill="#7f1d1d" stroke="#ef4444" stroke-width="0.6"/>
+                  <!-- Секция вентилятора / ротора -->
+                  <rect x="12" y="68" width="68" height="41" rx="3.5" fill="#090f19" stroke="#1f2e44" stroke-width="1"/>
+                  <circle cx="46" cy="88.5" r="16.5" fill="#060a12" stroke="#263852" stroke-width="1.2"/>
+                  <!-- Вращающаяся крыльчатка -->
+                  <g id="vfdFanRotor" transform="rotate(0 46 88.5)">
+                    <path d="M46 88.5 C46 78 52 74 55 78 C57 81 51 86 46 88.5 Z" fill="#38bdf8" opacity="0.88"/>
+                    <path d="M46 88.5 C56.5 88.5 60.5 94.5 56.5 97.5 C53.5 99.5 48.5 93.5 46 88.5 Z" fill="#0ea5e9" opacity="0.88"/>
+                    <path d="M46 88.5 C46 99 40 103 37 99 C35 96 41 91 46 88.5 Z" fill="#38bdf8" opacity="0.88"/>
+                    <path d="M46 88.5 C35.5 88.5 31.5 82.5 35.5 79.5 C38.5 77.5 43.5 83.5 46 88.5 Z" fill="#0ea5e9" opacity="0.88"/>
+                    <circle cx="46" cy="88.5" r="4" fill="#1e293b" stroke="#7dd3fc" stroke-width="1.2"/>
+                  </g>
+                  <!-- Защитная решётка поверх вентилятора -->
+                  <circle cx="46" cy="88.5" r="11" fill="none" stroke="#1e2d44" stroke-width="0.7" opacity="0.7"/>
+                  <circle cx="46" cy="88.5" r="16.5" fill="none" stroke="#334a6b" stroke-width="1"/>
+                </svg>
+
+                <div>
+                  <div style="font-size:11px;color:var(--muted);">Текущая выходная частота</div>
+                  <div class="freq-main">
+                    <span class="freq-value" id="freqValue">--.--</span>
+                    <span class="freq-unit">Гц</span>
+                  </div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);" id="freqRaw">Регистр: —</div>
                 </div>
-                <div style="font-family:var(--mono);font-size:11px;color:var(--muted);" id="freqRaw">Регистр: —</div>
               </div>
               <button type="button" class="btn-small" id="btnReadFreq">СЧИТАТЬ ВСЁ</button>
             </div>
@@ -1248,6 +1569,421 @@
       </table>
     </div>
   </div>
+
+  <!-- Экран 4: Проверка Modbus-датчиков -->
+  <div class="workspace hidden" id="screenSensors">
+    <aside class="sidebar">
+      <!-- Подключение и пресет датчика -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Настройки датчика Modbus</div>
+          <button type="button" class="btn-small" id="btnSaveSensorCfg">Сохранить</button>
+        </div>
+
+        <div class="hint" id="sensorPortHint" style="margin-bottom:7px;">Используется общий COM-порт с экрана «Управление ЧРП».</div>
+
+        <div class="field">
+          <label for="sensorPreset">Тип датчика (пресет карты регистров)</label>
+          <select id="sensorPreset">
+            <option value="pressure_lft2800">Датчик давления LFT2800 (по умолчанию)</option>
+            <option value="coriolis">Кориолисовый расходомер (Кориолис)</option>
+            <option value="temp_hum_xy">Температура / Влажность (XY-MD02 / SHT20)</option>
+            <option value="oven_mv110">Модуль входов (ОВЕН МВ110, Float32 CDAB)</option>
+            <option value="sdm_meter">Счётчик / Анализатор сети (SDM, Float32)</option>
+            <option value="custom">Пользовательский</option>
+          </select>
+        </div>
+
+        <!-- Подменю выбора модели Кориолиса (по принципу ЧРП) -->
+        <div class="coriolis-subbox hidden" id="coriolisSubBox">
+          <div class="field" style="margin-bottom:0;">
+            <label for="coriolisModel" style="color:#7dd3fc;">Модель Кориолиса (карта регистров)</label>
+            <select id="coriolisModel">
+              <option value="sure_smf">Sure / SMF (FT-01, по умолчанию)</option>
+              <option value="krohne_optimass">KROHNE OPTIMASS (MFC 300 / 400)</option>
+              <option value="emerson_micromotion">Emerson Micro Motion (1700 / 2700)</option>
+              <option value="eh_promass">Endress+Hauser Promass (83 / 100 / 300)</option>
+              <option value="emis_mass260">ЭМИС-МАСС 260</option>
+              <option value="custom_coriolis">Пользовательский Кориолис</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:0;">
+              <label>Порядок байт Float32</label>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" id="btnCorOrderAbcd">ABCD</button>
+                <button type="button" class="seg-btn" id="btnCorOrderCdab">CDAB</button>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Функция Modbus</label>
+              <div class="seg-group">
+                <button type="button" class="seg-btn" id="btnCorFc03">03 (4x)</button>
+                <button type="button" class="seg-btn active" id="btnCorFc04">04 (3x)</button>
+              </div>
+            </div>
+          </div>
+          <div class="hint" id="coriolisStartInfo" style="font-family:var(--mono);font-size:10.5px;">Старт: 0x00A7 (30168–30175 · 4 × Float32 ABCD)</div>
+        </div>
+
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label for="sensorSlaveId">Slave ID датчика</label>
+            <input type="number" id="sensorSlaveId" min="1" max="247" value="1" />
+          </div>
+          <div class="field">
+            <label for="sensorGaugeMax" id="sensorGaugeMaxLbl">Шкала прибора (макс.)</label>
+            <input type="number" id="sensorGaugeMax" min="0.1" step="any" value="100" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Быстрый поиск датчика на шине -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Быстрый поиск датчика (FC 03/04)</div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label for="sensorScanStart">От ID</label><input type="number" id="sensorScanStart" min="1" max="247" value="1" /></div>
+          <div class="field"><label for="sensorScanEnd">До ID</label><input type="number" id="sensorScanEnd" min="1" max="247" value="32" /></div>
+          <div class="field"><label for="sensorScanAddr">Регистр</label><input id="sensorScanAddr" value="0x0000" /></div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <button type="button" class="btn-primary btn-full" id="btnSensorScanStart">Найти датчик</button>
+          <button type="button" class="btn-danger-outline hidden" id="btnSensorScanStop">Стоп</button>
+        </div>
+        <div class="progress-wrap"><div class="progress-fill" id="sensorScanFill"></div></div>
+        <div class="hint" id="sensorScanInfo" style="margin-top:5px;">Сканирует ID и пробует FC 03 и FC 04 автоматически.</div>
+        <div class="mini-scan-list hidden" id="sensorScanList"></div>
+      </section>
+
+      <!-- Редактор каналов опроса -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Каналы опроса (до 6)</div>
+          <button type="button" class="btn-small" id="btnAddSensorCh">+ Канал</button>
+        </div>
+        <div class="sensor-ch-list" id="sensorChEditor"></div>
+      </section>
+
+      <!-- Сервис: Смена Slave ID датчика -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Смена Slave ID датчика (FC 06)</div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="sensorIdRegAddr">Регистр адреса</label><input id="sensorIdRegAddr" value="0x0005" /></div>
+          <div class="field"><label for="sensorNewSlaveId">Новый Slave ID</label><input type="number" id="sensorNewSlaveId" min="1" max="247" value="2" /></div>
+        </div>
+        <button type="button" class="btn-full" style="margin-top:4px;" id="btnSensorSetId">Записать новый Slave ID</button>
+        <button type="button" class="btn-full" style="margin-top:6px;border-color:#92400e;color:#fde68a;background:rgba(120,53,15,0.22);" id="btnLftBroadcastReset">Сброс неизвестного ID → 1 (Broadcast)</button>
+        <div class="confirm-bar hidden" id="sensorSetIdConfirm" style="flex-direction:column;align-items:stretch;">
+          <span id="sensorSetIdConfirmText">Сменить адрес датчика?</span>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn-primary btn-small" id="btnConfirmSensorSetId">Подтвердить</button>
+            <button type="button" class="btn-small" id="btnCancelSensorSetId">Отмена</button>
+          </div>
+        </div>
+        <div class="confirm-bar hidden" id="lftBroadcastConfirm" style="flex-direction:column;align-items:stretch;">
+          <span>Отправить широковещательный сброс LFT2800 (00 06 00 05 00 01 59 DA)? На линии должен быть только этот датчик!</span>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn-primary btn-small" id="btnConfirmLftBroadcast">Отправить сброс</button>
+            <button type="button" class="btn-small" id="btnCancelLftBroadcast">Отмена</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <!-- Главная панель: Живой прибор (Манометр или Кориолис) + карточки каналов -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title" id="sensorMonitorTitle">Мониторинг датчика давления LFT2800 (эталонный)</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="sensor-metrics-bar">
+              <span>Отклик: <strong id="sensorLatencyTxt" style="color:#7dd3fc;">—</strong></span>
+              <span>Ошибок: <strong id="sensorErrCountTxt" style="color:#86efac;">0</strong></span>
+            </div>
+            <label class="check-line">
+              <input type="checkbox" id="sensorAutoPoll" />
+              <span>Автоопрос</span>
+            </label>
+            <select id="sensorPollInterval" style="width:86px;padding:3px 6px;font-size:11px;">
+              <option value="500">500 мс</option>
+              <option value="1000" selected>1 сек</option>
+              <option value="2000">2 сек</option>
+            </select>
+            <button type="button" class="btn-primary btn-small" id="btnSensorReadNow">ОПРОСИТЬ ДАТЧИК</button>
+          </div>
+        </div>
+
+        <!-- Панель пересчёта единиц Кориолиса -->
+        <div class="coriolis-unit-bar hidden" id="coriolisUnitBar">
+          <div class="grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="corMassUnitSel">Ед. масс. расхода</label>
+              <select id="corMassUnitSel">
+                <option value="kg_s">кг/с (×1)</option>
+                <option value="kg_min" selected>кг/мин (×60 — Sure)</option>
+                <option value="kg_h">кг/ч (×3600)</option>
+                <option value="kg_min_raw">кг/мин (×1, прямое)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="corDensUnitSel">Ед. плотности</label>
+              <select id="corDensUnitSel">
+                <option value="g_cm3">г/см³ (×1)</option>
+                <option value="kg_m3_1000" selected>кг/м³ (×1000)</option>
+                <option value="kg_m3_raw">кг/м³ (×1, прямое)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="corVolUnitSel">Ед. объёмн. расхода</label>
+              <select id="corVolUnitSel">
+                <option value="m3_h" selected>м³/ч (×1)</option>
+                <option value="l_min">л/мин (×16.667)</option>
+              </select>
+            </div>
+          </div>
+          <div class="coriolis-unit-hint">
+            <span>Подсказка: сверьте <strong style="color:#fcd34d;">Температуру (°C)</strong> с дисплеем расходомера для проверки порядка байт ABCD / CDAB.</span>
+            <span id="corModeSummary" style="font-family:var(--mono);color:#64748b;">FC04 · Float32 ABCD</span>
+          </div>
+        </div>
+
+        <!-- Паспортная памятка LFT2800 -->
+        <div class="lft-meta-bar" id="lftMetaBar">
+          <span style="color:#7dd3fc;">T2800 / LFT2800 V1.3</span>
+          <span>·</span><span>9600 8-N-1 · FC 03</span>
+          <span>·</span><span>ID: 0x0005</span>
+          <span>·</span><span>Скорость: 0x0004</span>
+          <span>·</span><span>Знаки: 0x0007</span>
+          <span>·</span><span>Ед.: 0x0009 (3=кПа, 1=Бар)</span>
+          <span>·</span><span>Float Swap: 0x000E</span>
+        </div>
+
+        <div class="sensor-hero-grid">
+          <!-- Живой прибор: Манометр ИЛИ Кориолисовый расходомер -->
+          <div class="gauge-stage">
+            <svg class="sensor-svg" id="pressureSensorSvg" viewBox="0 0 220 262" aria-label="Живой датчик давления Modbus">
+              <defs>
+                <linearGradient id="steelBody" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#334155"/>
+                  <stop offset="28%" stop-color="#94a3b8"/>
+                  <stop offset="52%" stop-color="#cbd5e1"/>
+                  <stop offset="78%" stop-color="#64748b"/>
+                  <stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="brassNut" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#475569"/>
+                  <stop offset="30%" stop-color="#cbd5e1"/>
+                  <stop offset="60%" stop-color="#94a3b8"/>
+                  <stop offset="100%" stop-color="#334155"/>
+                </linearGradient>
+                <linearGradient id="bezelRing" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#94a3b8"/>
+                  <stop offset="45%" stop-color="#334155"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+                <radialGradient id="dialFace" cx="50%" cy="42%" r="60%">
+                  <stop offset="0%" stop-color="#111d30"/>
+                  <stop offset="85%" stop-color="#070c15"/>
+                  <stop offset="100%" stop-color="#04070d"/>
+                </radialGradient>
+                <linearGradient id="arcGrad" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#22d3ee"/>
+                  <stop offset="45%" stop-color="#22c55e"/>
+                  <stop offset="78%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#ef4444"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Кабель RS-485 и гермоввод M12 сверху -->
+              <rect x="104" y="0" width="12" height="14" rx="2" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+              <rect x="97" y="12" width="26" height="12" rx="2" fill="url(#steelBody)" stroke="#1e293b" stroke-width="1"/>
+              <rect x="92" y="23" width="36" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+              <!-- Светодиод активности RS-485 -->
+              <circle id="sensorCommLed" cx="110" cy="28" r="3" fill="#334155"/>
+
+              <!-- Корпус манометра (нержавеющая сталь) -->
+              <circle cx="110" cy="112" r="78" fill="url(#bezelRing)" stroke="#475569" stroke-width="1.5"/>
+              <circle cx="110" cy="112" r="70" fill="url(#dialFace)" stroke="#1e304a" stroke-width="1.5"/>
+
+              <!-- Фоновая дуга и активная цветная дуга давления -->
+              <path id="sensorArcBg" fill="none" stroke="#182538" stroke-width="9" stroke-linecap="round"/>
+              <path id="sensorArcVal" fill="none" stroke="url(#arcGrad)" stroke-width="9" stroke-linecap="round"/>
+
+              <!-- Риски и подписи шкалы -->
+              <g id="sensorGaugeTicks"></g>
+              <text id="sensorScaleMin" x="62" y="160" text-anchor="middle" fill="#64748b" font-family="Consolas, monospace" font-size="8.5">0</text>
+              <text id="sensorScaleMid" x="110" y="61" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="8.5">5</text>
+              <text id="sensorScaleMax" x="158" y="160" text-anchor="middle" fill="#f87171" font-family="Consolas, monospace" font-size="8.5">10</text>
+
+              <!-- Встроенный цифровой OLED-индикатор -->
+              <rect x="66" y="128" width="88" height="32" rx="4" fill="#04080f" stroke="#1f3552" stroke-width="1.2"/>
+              <text id="sensorGaugeVal" x="110" y="144" text-anchor="middle" fill="#22d3ee" font-family="Consolas, monospace" font-size="14" font-weight="700">--.--</text>
+              <text id="sensorGaugeUnit" x="110" y="155" text-anchor="middle" fill="#7dd3fc" font-family="Segoe UI, sans-serif" font-size="8.5">бар</text>
+
+              <!-- Подпись канала над центром -->
+              <text id="sensorGaugeTitle" x="110" y="88" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="8.5" font-weight="600">ДАВЛЕНИЕ</text>
+
+              <!-- Живая стрелка прибора -->
+              <g id="sensorNeedleGroup" transform="rotate(-135 110 112)">
+                <polygon points="107.5,118 112.5,118 111.2,54 108.8,54" fill="#f97316"/>
+                <polygon points="108.8,54 111.2,54 110,48" fill="#fb923c"/>
+              </g>
+              <circle cx="110" cy="112" r="8" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/>
+              <circle cx="110" cy="112" r="3" fill="#38bdf8"/>
+
+              <!-- Шейка, шестигранник под ключ и резьбовой штуцер G1/2 -->
+              <rect x="96" y="188" width="28" height="13" fill="url(#steelBody)" stroke="#1e293b" stroke-width="1"/>
+              <polygon points="84,201 136,201 139,216 81,216" fill="url(#brassNut)" stroke="#1e293b" stroke-width="1.2"/>
+              <line x1="97" y1="201" x2="96" y2="216" stroke="#334155" stroke-width="1"/>
+              <line x1="123" y1="201" x2="124" y2="216" stroke="#334155" stroke-width="1"/>
+              <!-- Резьба G1/2 -->
+              <rect x="94" y="216" width="32" height="34" rx="2" fill="url(#steelBody)" stroke="#1e293b" stroke-width="1"/>
+              <line x1="94" y1="222" x2="126" y2="224" stroke="#1e293b" stroke-width="1.4"/>
+              <line x1="94" y1="228" x2="126" y2="230" stroke="#1e293b" stroke-width="1.4"/>
+              <line x1="94" y1="234" x2="126" y2="236" stroke="#1e293b" stroke-width="1.4"/>
+              <line x1="94" y1="240" x2="126" y2="242" stroke="#1e293b" stroke-width="1.4"/>
+              <line x1="94" y1="246" x2="126" y2="248" stroke="#1e293b" stroke-width="1.4"/>
+              <rect x="98" y="250" width="24" height="6" rx="1.5" fill="#1e293b"/>
+            </svg>
+
+            <!-- Живой кориолисовый массовый расходомер SVG -->
+            <svg class="sensor-svg hidden" id="coriolisSensorSvg" viewBox="0 0 240 262" aria-label="Живой кориолисовый расходомер Modbus">
+              <defs>
+                <linearGradient id="goCorSteelVert" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#cbd5e1"/><stop offset="28%" stop-color="#94a3b8"/>
+                  <stop offset="68%" stop-color="#475569"/><stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="goCorSteelHoriz" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#334155"/><stop offset="25%" stop-color="#94a3b8"/>
+                  <stop offset="52%" stop-color="#e2e8f0"/><stop offset="78%" stop-color="#64748b"/><stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="goCorFlange" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#e2e8f0"/><stop offset="45%" stop-color="#64748b"/><stop offset="100%" stop-color="#1e293b"/>
+                </linearGradient>
+                <linearGradient id="goCorBlueBezel" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#3b82f6"/><stop offset="42%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#172554"/>
+                </linearGradient>
+                <radialGradient id="goCorHeadInner" cx="46%" cy="38%" r="62%">
+                  <stop offset="0%" stop-color="#1e3a8a"/><stop offset="72%" stop-color="#0f1f4b"/><stop offset="100%" stop-color="#09132e"/>
+                </radialGradient>
+              </defs>
+              <g>
+                <rect x="44" y="34" width="14" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+                <rect x="57" y="32" width="12" height="14" rx="1.5" fill="url(#goCorSteelVert)" stroke="#334155" stroke-width="1"/>
+                <rect x="44" y="64" width="14" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+                <rect x="57" y="62" width="12" height="14" rx="1.5" fill="url(#goCorSteelVert)" stroke="#334155" stroke-width="1"/>
+              </g>
+              <path d="M 68 25 L 122 18 L 122 92 L 68 85 Q 64 55 68 25 Z" fill="url(#goCorSteelVert)" stroke="#334155" stroke-width="1.2"/>
+              <ellipse cx="152" cy="56" rx="34" ry="39" fill="#1e3a8a" stroke="#1e40af" stroke-width="1.2"/>
+              <circle cx="134" cy="56" r="42" fill="url(#goCorBlueBezel)" stroke="#60a5fa" stroke-width="1.2" stroke-opacity="0.55"/>
+              <circle cx="101" cy="36" r="2.2" fill="#0f172a"/><circle cx="167" cy="36" r="2.2" fill="#0f172a"/>
+              <circle cx="101" cy="76" r="2.2" fill="#0f172a"/><circle cx="167" cy="76" r="2.2" fill="#0f172a"/>
+              <circle cx="134" cy="56" r="33" fill="url(#goCorHeadInner)" stroke="#3b82f6" stroke-width="1" stroke-opacity="0.6"/>
+              <circle id="corCommLed" cx="134" cy="29" r="2.6" fill="#334155"/>
+              <rect x="108" y="35" width="52" height="30" rx="3" fill="#061221" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.65"/>
+              <text id="corLcdMass" x="134" y="48.5" text-anchor="middle" fill="#22d3ee" font-family="Consolas, monospace" font-size="11.5" font-weight="700">--.--</text>
+              <text id="corLcdSub" x="134" y="57.5" text-anchor="middle" fill="#93c5fd" font-family="Consolas, monospace" font-size="6.6">кг/мин · --.-°C</text>
+              <rect x="112" y="60.5" width="44" height="2.4" rx="1" fill="#0f2540"/>
+              <rect id="corLcdBar" x="112" y="60.5" width="0" height="2.4" rx="1" fill="#22d3ee"/>
+              <circle cx="120.5" cy="72.5" r="2.8" fill="#1e293b" stroke="#93c5fd" stroke-width="0.8"/>
+              <circle cx="129.5" cy="72.5" r="2.8" fill="#1e293b" stroke="#93c5fd" stroke-width="0.8"/>
+              <circle cx="138.5" cy="72.5" r="2.8" fill="#1e293b" stroke="#93c5fd" stroke-width="0.8"/>
+              <circle cx="147.5" cy="72.5" r="2.8" fill="#1e293b" stroke="#93c5fd" stroke-width="0.8"/>
+              <rect x="111" y="96" width="24" height="7" rx="1.5" fill="url(#goCorSteelHoriz)" stroke="#1e293b" stroke-width="1"/>
+              <rect x="114" y="103" width="18" height="40" fill="url(#goCorSteelHoriz)" stroke="#1e293b" stroke-width="1"/>
+              <path d="M 114 139 Q 112 149 98 152 L 148 152 Q 134 149 132 139 Z" fill="url(#goCorSteelVert)" stroke="#1e293b" stroke-width="1"/>
+              <rect x="24" y="152" width="192" height="22" fill="url(#goCorSteelVert)" stroke="#1e293b" stroke-width="1.2"/>
+              <path d="M 48 172 C 56 226, 90 248, 123 248 C 156 248, 190 226, 198 172 Z" fill="url(#goCorSteelVert)" stroke="#1e293b" stroke-width="1.4"/>
+              <path d="M 28 163 L 58 163 C 66 210, 94 228, 123 228 C 152 228, 180 210, 188 163 L 212 163" fill="none" stroke="#0c4a6e" stroke-width="4.5" stroke-opacity="0.55"/>
+              <path id="corFlowDash" d="M 28 163 L 58 163 C 66 210, 94 228, 123 228 C 152 228, 180 210, 188 163 L 212 163" fill="none" stroke="#22d3ee" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="10 14" stroke-opacity="0.25"/>
+              <polygon points="118,159 128,163 118,167" fill="#38bdf8"/>
+              <rect x="83" y="186" width="80" height="20" rx="3" fill="#0b1526" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.65"/>
+              <text id="corModelTag" x="123" y="199" text-anchor="middle" fill="#e0f2fe" font-family="Consolas, monospace" font-size="8.2" font-weight="700">SURE SMF</text>
+              <text id="corDensLabel" x="123" y="218" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="7.4">ρ: ---- кг/м³</text>
+              <rect x="10" y="137" width="15" height="52" rx="3" fill="url(#goCorFlange)" stroke="#1e293b" stroke-width="1.2"/>
+              <ellipse cx="17.5" cy="144" rx="2.6" ry="2.2" fill="#090d14"/><ellipse cx="17.5" cy="182" rx="2.6" ry="2.2" fill="#090d14"/>
+              <rect x="25" y="147" width="7" height="32" rx="1" fill="url(#goCorSteelVert)" stroke="#1e293b" stroke-width="1"/>
+              <rect x="215" y="137" width="15" height="52" rx="3" fill="url(#goCorFlange)" stroke="#1e293b" stroke-width="1.2"/>
+              <ellipse cx="222.5" cy="144" rx="2.6" ry="2.2" fill="#090d14"/><ellipse cx="222.5" cy="182" rx="2.6" ry="2.2" fill="#090d14"/>
+              <rect x="208" y="147" width="7" height="32" rx="1" fill="url(#goCorSteelVert)" stroke="#1e293b" stroke-width="1"/>
+            </svg>
+          </div>
+
+          <!-- Крупные карточки показаний каналов датчика -->
+          <div class="sensor-cards-grid" id="sensorCardsGrid"></div>
+        </div>
+
+        <div class="diag-banner" id="sensorDiagBanner">Подключите COM-порт на вкладке «Управление ЧРП», выберите тип датчика и нажмите «ОПРОСИТЬ ДАТЧИК».</div>
+      </section>
+
+      <!-- Живой декодер регистров (UINT16 / INT16 / UINT32 / INT32 / FLOAT32 ABCD & CDAB) -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Живой декодер регистров датчика (2 регистра сразу во всех форматах)</div>
+        </div>
+        <div class="raw-grid" style="grid-template-columns:160px 130px 1fr auto;">
+          <div class="field">
+            <label for="decFunc">Функция</label>
+            <select id="decFunc">
+              <option value="03">FC 03 — Holding</option>
+              <option value="04">FC 04 — Input</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="decAddr">Адрес (HEX/DEC)</label>
+            <input id="decAddr" value="0x0000" />
+          </div>
+          <div class="field">
+            <label>Подсказка</label>
+            <div class="hint" style="padding:5px 0;">Помогает мгновенно определить порядок байтов (ABCD/CDAB) и знак без даташита.</div>
+          </div>
+          <button type="button" class="btn-primary" id="btnDecodeNow">Декодировать</button>
+        </div>
+
+        <div class="decoder-grid">
+          <div class="decoder-cell"><div class="decoder-lbl">RAW HEX (Reg0 Reg1)</div><div class="decoder-val" id="decRawHex" style="color:#7dd3fc;">—</div></div>
+          <div class="decoder-cell"><div class="decoder-lbl">UINT16 / INT16 (Reg0)</div><div class="decoder-val" id="dec16">—</div></div>
+          <div class="decoder-cell"><div class="decoder-lbl">UINT32 (ABCD / CDAB)</div><div class="decoder-val" id="decU32">—</div></div>
+          <div class="decoder-cell"><div class="decoder-lbl">INT32 (ABCD / CDAB)</div><div class="decoder-val" id="decI32">—</div></div>
+          <div class="decoder-cell"><div class="decoder-lbl">FLOAT32 (ABCD Big-End.)</div><div class="decoder-val" id="decF32Abcd" style="color:#4ade80;">—</div></div>
+          <div class="decoder-cell"><div class="decoder-lbl">FLOAT32 (CDAB Word-Swap)</div><div class="decoder-val" id="decF32Cdab" style="color:#fbbf24;">—</div></div>
+        </div>
+      </section>
+
+      <!-- Живой график датчика и экспорт CSV -->
+      <section class="section">
+        <div class="trend-head">
+          <div class="trend-legend">
+            <span><span class="lg-dot" style="background:#22d3ee;"></span><span id="sensorTrendLbl1">Канал 1</span>: <strong id="sensorTrendVal1" style="color:#22d3ee;">—</strong></span>
+            <span><span class="lg-dot" style="background:#4ade80;"></span><span id="sensorTrendLbl2">Канал 2</span>: <strong id="sensorTrendVal2" style="color:#4ade80;">—</strong></span>
+            <span style="color:var(--muted);" id="sensorTrendCount">Точек: 0</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-small" id="btnSensorExportCsv">Экспорт CSV</button>
+            <button type="button" class="btn-small" id="btnSensorClearTrend">Очистить график</button>
+          </div>
+        </div>
+        <canvas id="sensorTrendCanvas" width="900" height="110"></canvas>
+      </section>
+
+      <!-- Общий HEX-сниффер Modbus RTU -->
+      <section class="section console-section">
+        <div class="section-head">
+          <div class="section-title">Консоль пакетов Modbus RTU (HEX Sniffer)</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-small" id="btnExportLog2">Экспорт .txt</button>
+            <button type="button" class="btn-small" id="btnCopyLog2">Копировать</button>
+            <button type="button" class="btn-small" id="btnClearLog2">Очистить</button>
+          </div>
+        </div>
+        <div class="console-box" id="sensorConsoleBox"></div>
+      </section>
+    </main>
+  </div>
 </div>
 
 <script>
@@ -1332,6 +2068,169 @@
   let paramItems = [];
   let paramPollTimer = null;
 
+  // Состояние живой анимации ЧРП
+  let vfdLiveState = { hz: 0, running: false, rev: false, fault: false };
+  let vfdFanAngle = 0;
+
+  // Модели Кориолиса (подменю)
+  const CORIOLIS_MODELS = {
+    sure_smf: {
+      name: 'Sure / SMF (FT-01, по умолчанию)',
+      shortTag: 'SURE SMF',
+      defaultSlaveId: 1,
+      funcCode: '04',
+      byteOrder: 'ABCD',
+      startInfo: '0x00A7 (30168–30175 · 4 × Float32 ABCD)',
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: [
+        { id: 'cor_mass', name: 'Массовый расход', funcCode: '04', addr: '0x00A7', modbusLabel: '30168–30169', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 60, rawUnit: 'кг/с', unit: 'кг/мин', enabled: true },
+        { id: 'cor_dens', name: 'Плотность среды', funcCode: '04', addr: '0x00A9', modbusLabel: '30170–30171', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1000, rawUnit: 'г/см³', unit: 'кг/м³', enabled: true },
+        { id: 'cor_temp', name: 'Температура среды', funcCode: '04', addr: '0x00AB', modbusLabel: '30172–30173', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: '°C', unit: '°C', enabled: true, beacon: true },
+        { id: 'cor_vol', name: 'Объёмный расход', funcCode: '04', addr: '0x00AD', modbusLabel: '30174–30175', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'м³/ч', unit: 'м³/ч', enabled: true },
+      ],
+    },
+    krohne_optimass: {
+      name: 'KROHNE OPTIMASS (MFC 300 / 400)',
+      shortTag: 'KROHNE',
+      defaultSlaveId: 1,
+      funcCode: '04',
+      byteOrder: 'ABCD',
+      startInfo: '0x7530 (330001–330008 · Float32 ABCD)',
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: [
+        { id: 'cor_mass', name: 'Массовый расход', funcCode: '04', addr: '0x7530', modbusLabel: '330001–330002', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 60, rawUnit: 'кг/с', unit: 'кг/мин', enabled: true },
+        { id: 'cor_dens', name: 'Плотность среды', funcCode: '04', addr: '0x7532', modbusLabel: '330003–330004', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'кг/м³', unit: 'кг/м³', enabled: true },
+        { id: 'cor_temp', name: 'Температура среды', funcCode: '04', addr: '0x7534', modbusLabel: '330005–330006', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: '°C', unit: '°C', enabled: true, beacon: true },
+        { id: 'cor_vol', name: 'Объёмный расход', funcCode: '04', addr: '0x7536', modbusLabel: '330007–330008', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'м³/ч', unit: 'м³/ч', enabled: true },
+      ],
+    },
+    emerson_micromotion: {
+      name: 'Emerson Micro Motion (1700 / 2700)',
+      shortTag: 'MICRO MOTION',
+      defaultSlaveId: 1,
+      funcCode: '03',
+      byteOrder: 'ABCD',
+      startInfo: '0x00F6 (40247–40254 · Float32 ABCD)',
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: [
+        { id: 'cor_mass', name: 'Массовый расход', funcCode: '03', addr: '0x00F6', modbusLabel: '40247–40248', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'кг/мин', unit: 'кг/мин', enabled: true },
+        { id: 'cor_dens', name: 'Плотность среды', funcCode: '03', addr: '0x00F8', modbusLabel: '40249–40250', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1000, rawUnit: 'г/см³', unit: 'кг/м³', enabled: true },
+        { id: 'cor_temp', name: 'Температура среды', funcCode: '03', addr: '0x00FA', modbusLabel: '40251–40252', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: '°C', unit: '°C', enabled: true, beacon: true },
+        { id: 'cor_vol', name: 'Объёмный расход', funcCode: '03', addr: '0x00FC', modbusLabel: '40253–40254', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'м³/ч', unit: 'м³/ч', enabled: true },
+      ],
+    },
+    eh_promass: {
+      name: 'Endress+Hauser Promass (83 / 100 / 300)',
+      shortTag: 'E+H PROMASS',
+      defaultSlaveId: 1,
+      funcCode: '03',
+      byteOrder: 'ABCD',
+      startInfo: '0x07D6 (42007–42022 · Float32 ABCD)',
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: [
+        { id: 'cor_mass', name: 'Массовый расход', funcCode: '03', addr: '0x07D6', modbusLabel: '42007–42008', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'кг/мин', unit: 'кг/мин', enabled: true },
+        { id: 'cor_dens', name: 'Плотность среды', funcCode: '03', addr: '0x07DE', modbusLabel: '42015–42016', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'кг/м³', unit: 'кг/м³', enabled: true },
+        { id: 'cor_temp', name: 'Температура среды', funcCode: '03', addr: '0x07E4', modbusLabel: '42021–42022', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: '°C', unit: '°C', enabled: true, beacon: true },
+        { id: 'cor_vol', name: 'Объёмный расход', funcCode: '03', addr: '0x07D8', modbusLabel: '42009–42010', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, rawUnit: 'м³/ч', unit: 'м³/ч', enabled: true },
+      ],
+    },
+    emis_mass260: {
+      name: 'ЭМИС-МАСС 260',
+      shortTag: 'ЭМИС-260',
+      defaultSlaveId: 1,
+      funcCode: '04',
+      byteOrder: 'CDAB',
+      startInfo: '0x0000 (30001–30008 · Float32 CDAB)',
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: [
+        { id: 'cor_mass', name: 'Массовый расход', funcCode: '04', addr: '0x0000', modbusLabel: '30001–30002', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, rawUnit: 'кг/мин', unit: 'кг/мин', enabled: true },
+        { id: 'cor_dens', name: 'Плотность среды', funcCode: '04', addr: '0x0004', modbusLabel: '30005–30006', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, rawUnit: 'кг/м³', unit: 'кг/м³', enabled: true },
+        { id: 'cor_temp', name: 'Температура среды', funcCode: '04', addr: '0x0006', modbusLabel: '30007–30008', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, rawUnit: '°C', unit: '°C', enabled: true, beacon: true },
+        { id: 'cor_vol', name: 'Объёмный расход', funcCode: '04', addr: '0x0002', modbusLabel: '30003–30004', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, rawUnit: 'м³/ч', unit: 'м³/ч', enabled: true },
+      ],
+    },
+  };
+
+  // Пресеты и состояние экрана «Датчики Modbus»
+  const SENSOR_PRESETS = {
+    pressure_lft2800: {
+      name: 'Датчик давления LFT2800 (по умолчанию)',
+      defaultSlaveId: 1,
+      gaugeMax: 100,
+      idRegAddr: '0x0005',
+      channels: [
+        { id: 'ch1', name: 'Давление (INT16)', funcCode: '03', addr: '0x0000', dataType: 'INT16', scale: 100, multiplier: 1, unit: 'кПа', enabled: true },
+        { id: 'ch2', name: 'Температура (INT16)', funcCode: '03', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+        { id: 'ch3', name: 'Давление (Float32)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кПа', enabled: true },
+        { id: 'ch4', name: 'Температура (Float32)', funcCode: '03', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+      ],
+    },
+    coriolis: {
+      name: 'Кориолисовый расходомер (Sure / SMF)',
+      defaultSlaveId: 1,
+      gaugeMax: 60,
+      idRegAddr: '0x0001',
+      channels: JSON.parse(JSON.stringify(CORIOLIS_MODELS.sure_smf.channels)),
+    },
+    temp_hum_xy: {
+      name: 'Температура / Влажность (XY-MD02 / SHT20)',
+      defaultSlaveId: 11,
+      gaugeMax: 100,
+      idRegAddr: '0x0101',
+      channels: [
+        { id: 'ch1', name: 'Температура', funcCode: '04', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+        { id: 'ch2', name: 'Влажность', funcCode: '04', addr: '0x0002', dataType: 'UINT16', scale: 10, multiplier: 1, unit: '%', enabled: true },
+      ],
+    },
+    oven_mv110: {
+      name: 'Модуль входов (ОВЕН МВ110, Float32 CDAB)',
+      defaultSlaveId: 12,
+      gaugeMax: 16,
+      idRegAddr: '0x0010',
+      channels: [
+        { id: 'ch1', name: 'Вход 1 (Давление)', funcCode: '03', addr: '0x0004', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'бар', enabled: true },
+        { id: 'ch2', name: 'Вход 2 (Темп.)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+        { id: 'ch3', name: 'Вход 3', funcCode: '03', addr: '0x0010', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'ед.', enabled: false },
+      ],
+    },
+    sdm_meter: {
+      name: 'Счётчик / Анализатор сети (SDM)',
+      defaultSlaveId: 13,
+      gaugeMax: 260,
+      idRegAddr: '0x0014',
+      channels: [
+        { id: 'ch1', name: 'Напряжение L1', funcCode: '04', addr: '0x0000', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'В', enabled: true },
+        { id: 'ch2', name: 'Ток L1', funcCode: '04', addr: '0x0006', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'А', enabled: true },
+        { id: 'ch3', name: 'Мощность', funcCode: '04', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Вт', enabled: true },
+        { id: 'ch4', name: 'Частота сети', funcCode: '04', addr: '0x0046', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Гц', enabled: true },
+      ],
+    },
+  };
+
+  let sensorCfg = {
+    preset: 'pressure_lft2800',
+    coriolisModel: 'sure_smf',
+    slaveId: 1,
+    gaugeMax: 100,
+    idRegAddr: '0x0005',
+    channels: JSON.parse(JSON.stringify(SENSOR_PRESETS.pressure_lft2800.channels)),
+  };
+  let sensorLastResults = {};
+  let sensorPollTimer = null;
+  let sensorPollBusy = false;
+  let sensorErrCount = 0;
+  let sensorTrendPoints = [];
+  let sensorScanTimer = null;
+  let gaugeCurrentAngle = -135;
+  let gaugeTargetAngle = -135;
+  let corFlowRatio = 0;
+  let corFlowOffset = 0;
+
   async function api(url, opts = {}) {
     const res = await fetch(url, {
       headers: { 'Content-Type': 'application/json' },
@@ -1355,11 +2254,16 @@
       $('connText').textContent = `Подключено: ${cfg.port} · ${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits} · ID ${cfg.slaveId}`;
       btn.textContent = 'Отключиться';
       btn.className = 'btn-danger-outline btn-full';
+      const hint = $('sensorPortHint');
+      if (hint) hint.textContent = `Активная линия: ${cfg.port} (${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits}). Slave ID датчика независим от ЧРП.`;
     } else {
       $('connText').textContent = 'Отключено';
       btn.textContent = 'Подключиться';
       btn.className = 'btn-primary btn-full';
       stopAutoPoll();
+      stopSensorAutoPoll();
+      const hint = $('sensorPortHint');
+      if (hint) hint.textContent = 'COM-порт отключен. Подключите порт на вкладке «Управление ЧРП».';
     }
   }
 
@@ -1405,6 +2309,41 @@
 
     $('statusAddrLabel').textContent = $('statusReadAddr').value.trim() || '0x2100';
     $('faultAddrLabel').textContent = $('faultReadAddr').value.trim() || '0x2101';
+    if (cfg.sensor && Array.isArray(cfg.sensor.channels) && cfg.sensor.channels.length > 0) {
+      if (cfg.sensor.preset === 'pressure_rs485') {
+        sensorCfg = {
+          preset: 'pressure_lft2800',
+          coriolisModel: 'sure_smf',
+          slaveId: 1,
+          gaugeMax: 100,
+          idRegAddr: '0x0005',
+          channels: JSON.parse(JSON.stringify(SENSOR_PRESETS.pressure_lft2800.channels)),
+        };
+      } else {
+        sensorCfg = {
+          preset: cfg.sensor.preset || 'pressure_lft2800',
+          coriolisModel: cfg.sensor.coriolisModel || 'sure_smf',
+          slaveId: Math.max(1, Math.min(247, Number(cfg.sensor.slaveId) || 1)),
+          gaugeMax: Number(cfg.sensor.gaugeMax) > 0 ? Number(cfg.sensor.gaugeMax) : 100,
+          idRegAddr: cfg.sensor.idRegAddr || '0x0005',
+          channels: cfg.sensor.channels.map((c, idx) => ({
+            id: c.id || ('ch' + (idx + 1)),
+            name: c.name || ('Канал ' + (idx + 1)),
+            funcCode: c.funcCode === '04' ? '04' : '03',
+            addr: c.addr || '0x0000',
+            dataType: c.dataType || 'UINT16',
+            scale: Number(c.scale) > 0 ? Number(c.scale) : 1,
+            multiplier: Number(c.multiplier) > 0 ? Number(c.multiplier) : 1,
+            rawUnit: c.rawUnit || '',
+            unit: c.unit || '',
+            enabled: Boolean(c.enabled),
+            beacon: Boolean(c.beacon),
+            modbusLabel: c.modbusLabel || '',
+          })),
+        };
+      }
+      applySensorConfigToForm();
+    }
     syncPortSelect();
     setSetpoint(Math.min(setpointHz, maxFreqHz), false);
     drawDial();
@@ -1449,6 +2388,7 @@
         rpmReadAddr: $('rpmReadAddr').value.trim(),
         rpmReadScale: parseFloat($('rpmReadScale').value) || 1,
       },
+      sensor: readSensorConfigFromForm(),
     };
   }
 
@@ -1743,7 +2683,14 @@
       fl.className = data.faultValue > 0 ? 'st-fault' : 'st-ok';
     }
 
-    pushTrendSample(Number(data.frequency) || 0, data.currentA);
+    // Обновляем живую визуализацию ЧРП
+    const liveHz = Number(data.frequency) || 0;
+    const isFault = (data.faultOk && data.faultValue > 0) || (data.statusOk && data.statusTone === 'fault');
+    const isRev = data.statusOk && data.statusValue === 2;
+    const isRun = (data.statusOk && data.statusTone === 'run') || liveHz > 0.05;
+    updateLiveVfdVisual(liveHz, isRun, isRev, isFault);
+
+    pushTrendSample(liveHz, data.currentA);
   }
 
   async function readTelemetry(silent = false) {
@@ -1802,10 +2749,8 @@
   }
 
   // --- Сниффер SSE ---
-  function appendLog(entry) {
-    logEntries.push(entry);
-    if (logEntries.length > 600) logEntries.shift();
-    const box = $('consoleBox');
+  function appendLogToBox(box, entry) {
+    if (!box) return;
     const div = document.createElement('div');
     div.className = 'log-line';
     const prefix = entry.kind === 'TX' ? 'TX -> ' : entry.kind === 'RX' ? 'RX <- ' : entry.kind === 'ERR' ? 'ERR ! ' : 'INF : ';
@@ -1820,6 +2765,13 @@
     box.appendChild(div);
     while (box.childNodes.length > 600) box.removeChild(box.firstChild);
     box.scrollTop = box.scrollHeight;
+  }
+
+  function appendLog(entry) {
+    logEntries.push(entry);
+    if (logEntries.length > 600) logEntries.shift();
+    appendLogToBox($('consoleBox'), entry);
+    appendLogToBox($('sensorConsoleBox'), entry);
   }
 
   function startLogStream() {
@@ -1846,13 +2798,19 @@
     $('tabHmi').classList.toggle('active', tab === 'hmi');
     $('tabParams').classList.toggle('active', tab === 'params');
     $('tabScanner').classList.toggle('active', tab === 'scanner');
+    $('tabSensors').classList.toggle('active', tab === 'sensors');
     $('screenHmi').classList.toggle('hidden', tab !== 'hmi');
     $('screenParams').classList.toggle('hidden', tab !== 'params');
     $('screenScanner').classList.toggle('hidden', tab !== 'scanner');
+    $('screenSensors').classList.toggle('hidden', tab !== 'sensors');
+    if (tab === 'sensors') {
+      drawSensorTrendChart();
+    }
   }
   $('tabHmi').addEventListener('click', () => switchTab('hmi'));
   $('tabParams').addEventListener('click', () => switchTab('params'));
   $('tabScanner').addEventListener('click', () => switchTab('scanner'));
+  $('tabSensors').addEventListener('click', () => switchTab('sensors'));
 
   // --- События HMI ---
   $('portSelect').addEventListener('change', () => {
@@ -2051,11 +3009,16 @@
     downloadFile(`modbus-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`, text, 'text/plain;charset=utf-8');
   });
 
-  $('btnClearLog').addEventListener('click', async () => {
+  const clearAllLogs = async () => {
     await api('/api/logs/clear', { method: 'POST' });
     logEntries = [];
     $('consoleBox').innerHTML = '';
-  });
+    if ($('sensorConsoleBox')) $('sensorConsoleBox').innerHTML = '';
+  };
+  $('btnClearLog').addEventListener('click', clearAllLogs);
+  $('btnClearLog2').addEventListener('click', clearAllLogs);
+  $('btnCopyLog2').addEventListener('click', () => $('btnCopyLog').click());
+  $('btnExportLog2').addEventListener('click', () => $('btnExportLog').click());
 
   // --- Модуль 2: Параметры ЧРП и Бэкап ---
   function setParamBanner(text, type = '') {
@@ -2420,12 +3383,884 @@
   $('btnStopScan').addEventListener('click', stopScanNow);
   $('btnStopScan2').addEventListener('click', stopScanNow);
 
+  // --- Живая анимация ЧРП и манометра датчика ---
+  function updateLiveVfdVisual(hz, running, rev, fault) {
+    vfdLiveState = { hz: Math.max(0, Number(hz) || 0), running: Boolean(running), rev: Boolean(rev), fault: Boolean(fault) };
+    const screen = $('vfdScreenHz');
+    if (screen) {
+      screen.textContent = vfdLiveState.fault ? 'Err!' : vfdLiveState.hz.toFixed(2);
+      screen.setAttribute('fill', vfdLiveState.fault ? '#f87171' : (vfdLiveState.running ? '#4ade80' : '#22d3ee'));
+    }
+    const ledRun = $('vfdLedRun');
+    const ledRev = $('vfdLedRev');
+    const ledFlt = $('vfdLedFault');
+    if (ledRun) ledRun.setAttribute('fill', vfdLiveState.running && !vfdLiveState.fault ? '#22c55e' : '#1e293b');
+    if (ledRev) ledRev.setAttribute('fill', vfdLiveState.running && vfdLiveState.rev && !vfdLiveState.fault ? '#38bdf8' : '#1e293b');
+    if (ledFlt) {
+      ledFlt.setAttribute('fill', vfdLiveState.fault ? '#ef4444' : '#1e293b');
+      ledFlt.classList.toggle('led-fault-blink', vfdLiveState.fault);
+    }
+  }
+
+  function startVisualAnimationLoop() {
+    let lastTs = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+
+      // Вращение крыльчатки ЧРП пропорционально текущей частоте
+      const rotor = $('vfdFanRotor');
+      if (rotor && vfdLiveState.hz > 0.05) {
+        const degPerSec = 90 + (vfdLiveState.hz / Math.max(1, maxFreqHz)) * 540;
+        const dir = vfdLiveState.rev ? -1 : 1;
+        vfdFanAngle = (vfdFanAngle + dir * degPerSec * dt) % 360;
+        rotor.setAttribute('transform', `rotate(${vfdFanAngle.toFixed(1)} 46 88.5)`);
+      }
+
+      // Плавное демпфирование стрелки датчика давления
+      if (Math.abs(gaugeTargetAngle - gaugeCurrentAngle) > 0.15) {
+        gaugeCurrentAngle += (gaugeTargetAngle - gaugeCurrentAngle) * Math.min(1, dt * 10);
+        const needle = $('sensorNeedleGroup');
+        if (needle) needle.setAttribute('transform', `rotate(${gaugeCurrentAngle.toFixed(2)} 110 112)`);
+      }
+
+      // Анимация потока внутри кориолисового расходомера
+      const flowPath = $('corFlowDash');
+      if (flowPath && corFlowRatio > 0.005) {
+        const speedPx = 18 + corFlowRatio * 72;
+        corFlowOffset = (corFlowOffset - speedPx * dt) % 24;
+        flowPath.setAttribute('stroke-dashoffset', corFlowOffset.toFixed(1));
+      }
+
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // --- Модуль 4: Датчики Modbus ---
+  function setSensorDiag(text, type = '') {
+    const el = $('sensorDiagBanner');
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
+  }
+
+  function initSensorGaugeTicks() {
+    const g = $('sensorGaugeTicks');
+    if (!g) return;
+    g.innerHTML = '';
+    for (let i = 0; i <= 20; i++) {
+      const deg = -135 + i * 13.5;
+      const major = i % 4 === 0;
+      const p1 = polarToCartesian(110, 112, major ? 54 : 58, deg);
+      const p2 = polarToCartesian(110, 112, 64, deg);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', p1.x.toFixed(1));
+      line.setAttribute('y1', p1.y.toFixed(1));
+      line.setAttribute('x2', p2.x.toFixed(1));
+      line.setAttribute('y2', p2.y.toFixed(1));
+      line.setAttribute('stroke', i >= 16 ? '#f87171' : (major ? '#94a3b8' : '#334155'));
+      line.setAttribute('stroke-width', major ? '2' : '1.1');
+      g.appendChild(line);
+    }
+    $('sensorArcBg').setAttribute('d', describeArc(110, 112, 59, -135, 135));
+    updateSensorGaugeVisual(null, sensorCfg.channels[0]);
+  }
+
+  function updateSensorGaugeVisual(val, primaryCh) {
+    const maxVal = Math.max(0.1, Number(sensorCfg.gaugeMax) || 10);
+    $('sensorScaleMin').textContent = '0';
+    $('sensorScaleMid').textContent = (maxVal / 2).toFixed(maxVal < 5 ? 1 : 0);
+    $('sensorScaleMax').textContent = maxVal.toFixed(maxVal < 5 ? 1 : 0);
+    const title = primaryCh ? (primaryCh.name || 'ДАТЧИК').toUpperCase().slice(0, 16) : 'ДАТЧИК';
+    const unit = primaryCh ? (primaryCh.unit || '') : '';
+    $('sensorGaugeTitle').textContent = title;
+    $('sensorGaugeUnit').textContent = unit;
+
+    if (val === null || val === undefined || Number.isNaN(Number(val))) {
+      $('sensorGaugeVal').textContent = '--.--';
+      gaugeTargetAngle = -135;
+      $('sensorArcVal').setAttribute('d', '');
+      return;
+    }
+    const num = Number(val);
+    const ratio = Math.max(0, Math.min(1, num / maxVal));
+    gaugeTargetAngle = -135 + ratio * 270;
+    $('sensorGaugeVal').textContent = Math.abs(num) >= 100 ? num.toFixed(1) : num.toFixed(2);
+    if (ratio > 0.004) {
+      $('sensorArcVal').setAttribute('d', describeArc(110, 112, 59, -135, gaugeTargetAngle));
+    } else {
+      $('sensorArcVal').setAttribute('d', '');
+    }
+  }
+
+  function flashSensorLed(ok) {
+    const color = ok ? '#22c55e' : '#ef4444';
+    ['sensorCommLed', 'corCommLed'].forEach((id) => {
+      const led = $(id);
+      if (!led) return;
+      led.setAttribute('fill', color);
+      setTimeout(() => { led.setAttribute('fill', '#334155'); }, 220);
+    });
+  }
+
+  function formatSensorVal(val, unit) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '--.--';
+    const num = Number(val);
+    if (unit === 'м³/ч' || unit === 'кг/с' || unit === 'г/см³') return num.toFixed(3);
+    if (Math.abs(num) >= 1000) return num.toFixed(1);
+    if (Math.abs(num) >= 100) return num.toFixed(2);
+    return num.toFixed(2);
+  }
+
+  function getCoriolisByteOrder() {
+    const ch = sensorCfg.channels.find((c) => c.dataType && c.dataType.indexOf('FLOAT32') === 0);
+    return ch && ch.dataType === 'FLOAT32_CDAB' ? 'CDAB' : 'ABCD';
+  }
+
+  function getCoriolisFuncCode() {
+    const ch = sensorCfg.channels[0];
+    return ch && ch.funcCode === '03' ? '03' : '04';
+  }
+
+  function updateCoriolisVisual() {
+    const isCor = sensorCfg.preset === 'coriolis';
+    if (!isCor) return;
+    const mKey = sensorCfg.coriolisModel || 'sure_smf';
+    const mMeta = CORIOLIS_MODELS[mKey];
+    const tag = mMeta ? mMeta.shortTag : 'CORIOLIS';
+    $('corModelTag').textContent = tag;
+
+    const massCh = sensorCfg.channels.find((c) => c.id === 'cor_mass') || sensorCfg.channels[0];
+    const densCh = sensorCfg.channels.find((c) => c.id === 'cor_dens') || sensorCfg.channels[1];
+    const tempCh = sensorCfg.channels.find((c) => c.id === 'cor_temp') || sensorCfg.channels[2];
+
+    const massRes = massCh ? sensorLastResults[massCh.id] : null;
+    const densRes = densCh ? sensorLastResults[densCh.id] : null;
+    const tempRes = tempCh ? sensorLastResults[tempCh.id] : null;
+
+    const massVal = massRes && massRes.ok ? Number(massRes.value) : null;
+    const densVal = densRes && densRes.ok ? Number(densRes.value) : null;
+    const tempVal = tempRes && tempRes.ok ? Number(tempRes.value) : null;
+
+    const maxFlow = Math.max(0.1, Number(sensorCfg.gaugeMax) || 60);
+    corFlowRatio = massVal !== null ? Math.max(0, Math.min(1, Math.abs(massVal) / maxFlow)) : 0;
+
+    $('corLcdMass').textContent = massVal !== null ? formatSensorVal(massVal, massCh ? massCh.unit : '') : '--.--';
+    const massUnit = (massCh && massCh.unit) ? massCh.unit : 'кг/мин';
+    const tempTxt = tempVal !== null ? `${tempVal.toFixed(1)}°C` : '--.-°C';
+    $('corLcdSub').textContent = `${massUnit} · ${tempTxt}`;
+    $('corLcdBar').setAttribute('width', (corFlowRatio * 44).toFixed(1));
+
+    const densUnit = (densCh && densCh.unit) ? densCh.unit : 'кг/м³';
+    const densTxt = densVal !== null ? `${formatSensorVal(densVal, densUnit)} ${densUnit}` : `---- ${densUnit}`;
+    $('corDensLabel').textContent = `ρ: ${densTxt}`;
+
+    const dash = $('corFlowDash');
+    if (dash) {
+      dash.setAttribute('stroke-opacity', corFlowRatio > 0.01 ? '0.92' : '0.25');
+    }
+  }
+
+  function syncCoriolisUnitSelectors() {
+    const massCh = sensorCfg.channels.find((c) => c.id === 'cor_mass');
+    if (massCh && $('corMassUnitSel')) {
+      const mul = Number(massCh.multiplier) || 1;
+      if (massCh.unit === 'кг/с') $('corMassUnitSel').value = 'kg_s';
+      else if (massCh.unit === 'кг/ч') $('corMassUnitSel').value = 'kg_h';
+      else if (massCh.unit === 'кг/мин' && Math.abs(mul - 1) < 0.01) $('corMassUnitSel').value = 'kg_min_raw';
+      else $('corMassUnitSel').value = 'kg_min';
+    }
+    const densCh = sensorCfg.channels.find((c) => c.id === 'cor_dens');
+    if (densCh && $('corDensUnitSel')) {
+      const mul = Number(densCh.multiplier) || 1;
+      if (densCh.unit === 'г/см³') $('corDensUnitSel').value = 'g_cm3';
+      else if (Math.abs(mul - 1000) < 0.1) $('corDensUnitSel').value = 'kg_m3_1000';
+      else $('corDensUnitSel').value = 'kg_m3_raw';
+    }
+    const volCh = sensorCfg.channels.find((c) => c.id === 'cor_vol');
+    if (volCh && $('corVolUnitSel')) {
+      $('corVolUnitSel').value = volCh.unit === 'л/мин' ? 'l_min' : 'm3_h';
+    }
+  }
+
+  function readSensorConfigFromForm() {
+    sensorCfg.preset = $('sensorPreset').value;
+    if ($('coriolisModel')) sensorCfg.coriolisModel = $('coriolisModel').value;
+    sensorCfg.slaveId = Math.max(1, Math.min(247, parseInt($('sensorSlaveId').value, 10) || 1));
+    sensorCfg.gaugeMax = Math.max(0.1, parseFloat($('sensorGaugeMax').value) || 100);
+    sensorCfg.idRegAddr = $('sensorIdRegAddr').value.trim() || '0x0005';
+    return JSON.parse(JSON.stringify(sensorCfg));
+  }
+
+  function applySensorConfigToForm() {
+    const preset = sensorCfg.preset || 'pressure_lft2800';
+    const isCor = preset === 'coriolis';
+    const isLft = preset === 'pressure_lft2800';
+
+    $('sensorPreset').value = preset;
+    if ($('coriolisModel')) $('coriolisModel').value = sensorCfg.coriolisModel || 'sure_smf';
+    $('sensorSlaveId').value = String(sensorCfg.slaveId || 1);
+    $('sensorGaugeMax').value = String(sensorCfg.gaugeMax || (isCor ? 60 : 100));
+    $('sensorIdRegAddr').value = sensorCfg.idRegAddr || (isLft ? '0x0005' : '0x0001');
+
+    // Показать/скрыть подменю Кориолиса, панель пересчёта, памятку LFT2800 и переключить SVG прибора
+    $('coriolisSubBox').classList.toggle('hidden', !isCor);
+    $('coriolisUnitBar').classList.toggle('hidden', !isCor);
+    $('lftMetaBar').classList.toggle('hidden', !isLft);
+    $('btnLftBroadcastReset').classList.toggle('hidden', !isLft);
+    if (!isLft) $('lftBroadcastConfirm').classList.add('hidden');
+    $('pressureSensorSvg').classList.toggle('hidden', isCor);
+    $('coriolisSensorSvg').classList.toggle('hidden', !isCor);
+
+    $('sensorGaugeMaxLbl').textContent = isCor ? 'Макс. расход (шкала)' : 'Шкала прибора (макс.)';
+    if (isCor) {
+      const mMeta = CORIOLIS_MODELS[sensorCfg.coriolisModel || 'sure_smf'];
+      $('sensorMonitorTitle').textContent = mMeta
+        ? `Мониторинг Кориолиса · ${mMeta.name}`
+        : 'Мониторинг кориолисового расходомера';
+      const order = getCoriolisByteOrder();
+      const fc = getCoriolisFuncCode();
+      $('btnCorOrderAbcd').classList.toggle('active', order === 'ABCD');
+      $('btnCorOrderCdab').classList.toggle('active', order === 'CDAB');
+      $('btnCorFc03').classList.toggle('active', fc === '03');
+      $('btnCorFc04').classList.toggle('active', fc === '04');
+      $('coriolisStartInfo').textContent = mMeta
+        ? `Старт: ${mMeta.startInfo}`
+        : `Пользовательская карта · FC${fc} · Float32 ${order}`;
+      $('corModeSummary').textContent = `FC${fc} · Float32 ${order}`;
+      syncCoriolisUnitSelectors();
+    } else if (isLft) {
+      $('sensorMonitorTitle').textContent = 'Мониторинг датчика давления LFT2800 (эталонный)';
+    } else {
+      $('sensorMonitorTitle').textContent = 'Мониторинг и диагностика датчика';
+    }
+
+    renderSensorChEditor();
+    renderSensorCards();
+
+    if (isCor) {
+      updateCoriolisVisual();
+    } else {
+      const primaryCh = sensorCfg.channels.find((c) => c.enabled) || sensorCfg.channels[0];
+      const lastPrimary = primaryCh ? sensorLastResults[primaryCh.id] : null;
+      updateSensorGaugeVisual(lastPrimary && lastPrimary.ok ? lastPrimary.value : null, primaryCh);
+    }
+  }
+
+  function renderSensorChEditor() {
+    const host = $('sensorChEditor');
+    host.innerHTML = '';
+    sensorCfg.channels.forEach((ch, idx) => {
+      const mulVal = ch.multiplier !== undefined && ch.multiplier !== null ? ch.multiplier : 1;
+      const box = document.createElement('div');
+      box.className = 'sensor-ch-item';
+      box.innerHTML = `
+        <div class="sensor-ch-top">
+          <input type="checkbox" ${ch.enabled ? 'checked' : ''} style="width:14px;height:14px;accent-color:#22d3ee;" data-field="enabled" />
+          <input type="text" value="${ch.name}" placeholder="Название" data-field="name" style="flex:1;padding:3px 5px;font-family:var(--sans);" />
+          ${sensorCfg.channels.length > 1 ? '<button type="button" class="btn-small" data-remove="1" title="Удалить">×</button>' : ''}
+        </div>
+        <div class="grid-3">
+          <select data-field="funcCode" style="padding:3px 4px;font-size:11px;">
+            <option value="03" ${ch.funcCode === '03' ? 'selected' : ''}>FC 03</option>
+            <option value="04" ${ch.funcCode === '04' ? 'selected' : ''}>FC 04</option>
+          </select>
+          <input type="text" value="${ch.addr}" placeholder="0x0000" data-field="addr" style="padding:3px 5px;font-size:11px;" />
+          <input type="text" value="${ch.unit}" placeholder="Ед." data-field="unit" style="padding:3px 5px;font-size:11px;font-family:var(--sans);" />
+        </div>
+        <div class="grid-3" style="grid-template-columns:1.5fr 0.75fr 0.75fr;">
+          <select data-field="dataType" style="padding:3px 4px;font-size:11px;">
+            <option value="UINT16" ${ch.dataType === 'UINT16' ? 'selected' : ''}>UINT16</option>
+            <option value="INT16" ${ch.dataType === 'INT16' ? 'selected' : ''}>INT16 (±)</option>
+            <option value="UINT32_ABCD" ${ch.dataType === 'UINT32_ABCD' ? 'selected' : ''}>UINT32 ABCD</option>
+            <option value="UINT32_CDAB" ${ch.dataType === 'UINT32_CDAB' ? 'selected' : ''}>UINT32 CDAB</option>
+            <option value="INT32_ABCD" ${ch.dataType === 'INT32_ABCD' ? 'selected' : ''}>INT32 ABCD</option>
+            <option value="INT32_CDAB" ${ch.dataType === 'INT32_CDAB' ? 'selected' : ''}>INT32 CDAB</option>
+            <option value="FLOAT32_ABCD" ${ch.dataType === 'FLOAT32_ABCD' ? 'selected' : ''}>FLOAT32 ABCD</option>
+            <option value="FLOAT32_CDAB" ${ch.dataType === 'FLOAT32_CDAB' ? 'selected' : ''}>FLOAT32 CDAB</option>
+          </select>
+          <input type="number" min="0.0001" step="any" value="${mulVal}" title="Множитель (×)" placeholder="×1" data-field="multiplier" style="padding:3px 5px;font-size:11px;" />
+          <input type="number" min="0.0001" step="any" value="${ch.scale}" title="Делитель (÷)" placeholder="÷1" data-field="scale" style="padding:3px 5px;font-size:11px;" />
+        </div>
+      `;
+      box.querySelectorAll('[data-field]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const f = inp.getAttribute('data-field');
+          if (f === 'enabled') ch.enabled = inp.checked;
+          else if (f === 'scale') ch.scale = Math.max(0.0001, parseFloat(inp.value) || 1);
+          else if (f === 'multiplier') ch.multiplier = Math.max(0.0001, parseFloat(inp.value) || 1);
+          else ch[f] = inp.value;
+
+          if (sensorCfg.preset === 'coriolis') {
+            sensorCfg.coriolisModel = 'custom_coriolis';
+            if ($('coriolisModel')) $('coriolisModel').value = 'custom_coriolis';
+            $('corModeSummary').textContent = `FC${getCoriolisFuncCode()} · Float32 ${getCoriolisByteOrder()}`;
+            $('coriolisStartInfo').textContent = `Пользовательская карта · FC${getCoriolisFuncCode()} · Float32 ${getCoriolisByteOrder()}`;
+          } else {
+            sensorCfg.preset = 'custom';
+            $('sensorPreset').value = 'custom';
+            $('lftMetaBar').classList.add('hidden');
+            $('btnLftBroadcastReset').classList.add('hidden');
+          }
+          renderSensorCards();
+          if (sensorCfg.preset === 'coriolis') updateCoriolisVisual();
+        });
+      });
+      const rmBtn = box.querySelector('[data-remove]');
+      if (rmBtn) {
+        rmBtn.addEventListener('click', () => {
+          sensorCfg.channels.splice(idx, 1);
+          renderSensorChEditor();
+          renderSensorCards();
+          if (sensorCfg.preset === 'coriolis') updateCoriolisVisual();
+        });
+      }
+      host.appendChild(box);
+    });
+    $('btnAddSensorCh').disabled = sensorCfg.channels.length >= 6;
+  }
+
+  function renderSensorCards() {
+    const grid = $('sensorCardsGrid');
+    const enabled = sensorCfg.channels.filter((c) => c.enabled);
+    if (enabled.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Включите хотя бы один канал в левой панели.</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    enabled.forEach((ch, idx) => {
+      const res = sensorLastResults[ch.id];
+      const card = document.createElement('div');
+      const isBeacon = Boolean(ch.beacon);
+      card.className = 'sensor-card' + (res && !res.ok ? ' err' : (isBeacon ? ' beacon' : ''));
+      const valStr = res && res.ok
+        ? formatSensorVal(res.value, ch.unit)
+        : (res && !res.ok ? 'ERR' : '--.--');
+      const valColor = res && !res.ok
+        ? '#f87171'
+        : (isBeacon ? '#fcd34d' : (idx === 0 ? '#22d3ee' : (idx === 1 ? '#4ade80' : '#fbbf24')));
+      const mul = ch.multiplier !== undefined && ch.multiplier !== null ? Number(ch.multiplier) : 1;
+      const scaleTxt = (Math.abs(mul - 1) > 0.0001 ? `×${mul}` : '') + (ch.scale !== 1 ? ` ÷${ch.scale}` : '');
+      let rawLine;
+      if (res) {
+        if (res.ok) {
+          const rawInfo = (Math.abs(mul - 1) > 0.0001 && ch.rawUnit && res.rawDec !== undefined)
+            ? ` · ${(Number(res.value) / mul).toFixed(4)} ${ch.rawUnit}`
+            : '';
+          rawLine = `RAW: ${res.rawHex}${rawInfo} · ${res.latencyMs} мс`;
+        } else {
+          rawLine = res.error || 'Нет ответа';
+        }
+      } else {
+        rawLine = `${ch.dataType}${scaleTxt ? ' · ' + scaleTxt.trim() : ''}${ch.modbusLabel ? ' · ' + ch.modbusLabel : ''}`;
+      }
+      const addrTag = ch.modbusLabel ? `FC${ch.funcCode} ${ch.addr} (${ch.modbusLabel})` : `FC${ch.funcCode} ${ch.addr}`;
+      card.innerHTML = `
+        <div class="sensor-card-head">
+          <span style="font-weight:600;color:${isBeacon ? '#fef08a' : '#e2e8f0'};">${ch.name}${isBeacon ? ' · <span style="color:#fbbf24;font-weight:500;">маячок</span>' : ''}</span>
+          <span style="font-family:var(--mono);font-size:10px;">${addrTag}</span>
+        </div>
+        <div class="sensor-card-val" style="color:${valColor};">${valStr}<span class="sensor-card-unit">${ch.unit || ''}</span></div>
+        <div class="sensor-card-raw">${rawLine}</div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function drawSensorTrendChart() {
+    const canvas = $('sensorTrendCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 44, padR = 44, padT = 10, padB = 16;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    ctx.fillStyle = '#060a10';
+    ctx.fillRect(padL, padT, plotW, plotH);
+
+    ctx.strokeStyle = '#152236';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    }
+
+    if (sensorTrendPoints.length < 2) {
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.font = '11px Segoe UI, sans-serif';
+      ctx.fillText('Включите автоопрос или нажмите «ОПРОСИТЬ ДАТЧИК» для построения живого графика', padL + plotW / 2, padT + plotH / 2 + 4);
+      return;
+    }
+
+    const v1s = sensorTrendPoints.map((p) => p.v1).filter((v) => v !== null && v !== undefined);
+    const min1 = Math.min(0, ...v1s);
+    const max1 = Math.max(Number(sensorCfg.gaugeMax) || 10, ...v1s, min1 + 1);
+    const span1 = Math.max(0.01, max1 - min1);
+
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'right';
+    ctx.fillText(max1.toFixed(1), padL - 4, padT + 8);
+    ctx.fillText(((max1 + min1) / 2).toFixed(1), padL - 4, padT + plotH / 2 + 3);
+    ctx.fillText(min1.toFixed(1), padL - 4, padT + plotH);
+
+    const stepX = plotW / Math.max(1, sensorTrendPoints.length - 1);
+
+    // Кривая канала 1
+    ctx.beginPath();
+    let started = false;
+    sensorTrendPoints.forEach((pt, idx) => {
+      if (pt.v1 === null || pt.v1 === undefined) return;
+      const x = padL + idx * stepX;
+      const y = padT + plotH - ((pt.v1 - min1) / span1) * plotH;
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Кривая канала 2 (автошкала справа)
+    const v2s = sensorTrendPoints.map((p) => p.v2).filter((v) => v !== null && v !== undefined);
+    if (v2s.length >= 2) {
+      const min2 = Math.min(...v2s) - 1;
+      const max2 = Math.max(...v2s) + 1;
+      const span2 = Math.max(0.1, max2 - min2);
+      ctx.fillStyle = '#4ade80';
+      ctx.textAlign = 'left';
+      ctx.fillText(max2.toFixed(1), padL + plotW + 4, padT + 8);
+      ctx.fillText(min2.toFixed(1), padL + plotW + 4, padT + plotH);
+
+      ctx.beginPath();
+      let st2 = false;
+      sensorTrendPoints.forEach((pt, idx) => {
+        if (pt.v2 === null || pt.v2 === undefined) return;
+        const x = padL + idx * stepX;
+        const y = padT + plotH - ((pt.v2 - min2) / span2) * plotH;
+        if (!st2) { ctx.moveTo(x, y); st2 = true; } else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  }
+
+  async function pollSensorOnce(silent = false) {
+    if (!isConnected) {
+      if (!silent) setSensorDiag('COM-порт не подключен. Сначала подключите порт на вкладке «Управление ЧРП».', 'err');
+      return;
+    }
+    if (sensorPollBusy) return;
+    sensorPollBusy = true;
+    try {
+      const sc = readSensorConfigFromForm();
+      const data = await api('/api/sensor/read', {
+        method: 'POST',
+        body: JSON.stringify({ slaveId: sc.slaveId, channels: sc.channels }),
+      });
+      flashSensorLed(Boolean(data.ok));
+      if (data.results && Array.isArray(data.results)) {
+        for (const r of data.results) {
+          sensorLastResults[r.id] = r;
+        }
+      }
+      renderSensorCards();
+
+      const enabled = sc.channels.filter((c) => c.enabled);
+      const ch1 = enabled[0];
+      const ch2 = enabled[1];
+      const r1 = ch1 ? sensorLastResults[ch1.id] : null;
+      const r2 = ch2 ? sensorLastResults[ch2.id] : null;
+      if (sc.preset === 'coriolis') {
+        updateCoriolisVisual();
+      } else {
+        updateSensorGaugeVisual(r1 && r1.ok ? r1.value : null, ch1);
+      }
+
+      $('sensorLatencyTxt').textContent = data.latencyMs !== undefined ? `${data.latencyMs} мс` : '—';
+      if (!data.ok) {
+        sensorErrCount++;
+        $('sensorErrCountTxt').textContent = String(sensorErrCount);
+        $('sensorErrCountTxt').style.color = '#f87171';
+        if (!silent) setSensorDiag(data.error || 'Датчик не ответил', 'err');
+      } else {
+        const nowStr = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+        sensorTrendPoints.push({
+          ts: nowStr,
+          v1: r1 && r1.ok ? Number(r1.value) : null,
+          v2: r2 && r2.ok ? Number(r2.value) : null,
+          row: enabled.map((c) => (sensorLastResults[c.id] && sensorLastResults[c.id].ok ? sensorLastResults[c.id].value : '')),
+        });
+        if (sensorTrendPoints.length > 120) sensorTrendPoints.shift();
+        $('sensorTrendLbl1').textContent = ch1 ? ch1.name : 'Канал 1';
+        $('sensorTrendLbl2').textContent = ch2 ? ch2.name : 'Канал 2';
+        $('sensorTrendVal1').textContent = r1 && r1.ok ? `${formatSensorVal(r1.value, ch1.unit)} ${ch1.unit || ''}` : '—';
+        $('sensorTrendVal2').textContent = r2 && r2.ok ? `${formatSensorVal(r2.value, ch2.unit)} ${ch2.unit || ''}` : '—';
+        $('sensorTrendCount').textContent = `Точек: ${sensorTrendPoints.length}`;
+        drawSensorTrendChart();
+        if (!silent) {
+          setSensorDiag(`Датчик ID=${sc.slaveId} ответил: опрошено каналов ${data.okCount}/${enabled.length} (${data.latencyMs} мс).`, 'ok');
+        }
+      }
+    } finally {
+      sensorPollBusy = false;
+    }
+  }
+
+  function stopSensorAutoPoll() {
+    if (sensorPollTimer) { clearInterval(sensorPollTimer); sensorPollTimer = null; }
+    if ($('sensorAutoPoll')) $('sensorAutoPoll').checked = false;
+  }
+
+  function startSensorAutoPoll() {
+    if (sensorPollTimer) clearInterval(sensorPollTimer);
+    const ms = Math.max(500, parseInt($('sensorPollInterval').value, 10) || 1000);
+    pollSensorOnce(true);
+    sensorPollTimer = setInterval(() => pollSensorOnce(true), ms);
+  }
+
+  function applyCoriolisModelPreset(modelId) {
+    const m = CORIOLIS_MODELS[modelId];
+    if (!m) {
+      sensorCfg.coriolisModel = 'custom_coriolis';
+      applySensorConfigToForm();
+      return;
+    }
+    sensorCfg.preset = 'coriolis';
+    sensorCfg.coriolisModel = modelId;
+    sensorCfg.slaveId = m.defaultSlaveId;
+    sensorCfg.gaugeMax = m.gaugeMax;
+    sensorCfg.idRegAddr = m.idRegAddr;
+    sensorCfg.channels = JSON.parse(JSON.stringify(m.channels));
+    sensorLastResults = {};
+    sensorTrendPoints = [];
+    if ($('decFunc')) $('decFunc').value = m.funcCode;
+    if ($('decAddr') && m.channels[0]) $('decAddr').value = m.channels[0].addr;
+    applySensorConfigToForm();
+    drawSensorTrendChart();
+    setSensorDiag(`Применена карта Кориолиса «${m.name}» (${m.startInfo}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, '');
+  }
+
+  $('sensorPreset').addEventListener('change', () => {
+    const key = $('sensorPreset').value;
+    if (key === 'coriolis') {
+      applyCoriolisModelPreset('sure_smf');
+      return;
+    }
+    const pr = SENSOR_PRESETS[key];
+    if (!pr) {
+      sensorCfg.preset = key;
+      applySensorConfigToForm();
+      return;
+    }
+    sensorCfg.preset = key;
+    if (pr.defaultSlaveId) sensorCfg.slaveId = pr.defaultSlaveId;
+    sensorCfg.gaugeMax = pr.gaugeMax;
+    sensorCfg.idRegAddr = pr.idRegAddr;
+    sensorCfg.channels = JSON.parse(JSON.stringify(pr.channels));
+    sensorLastResults = {};
+    sensorTrendPoints = [];
+    if (pr.channels[0]) {
+      if ($('decFunc')) $('decFunc').value = pr.channels[0].funcCode;
+      if ($('decAddr')) $('decAddr').value = pr.channels[0].addr;
+    }
+    applySensorConfigToForm();
+    drawSensorTrendChart();
+    setSensorDiag(`Применён пресет «${pr.name}» (Slave ID=${sensorCfg.slaveId}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, '');
+  });
+
+  $('coriolisModel').addEventListener('change', () => {
+    applyCoriolisModelPreset($('coriolisModel').value);
+  });
+
+  function setCoriolisByteOrder(order) {
+    const dt = order === 'CDAB' ? 'FLOAT32_CDAB' : 'FLOAT32_ABCD';
+    sensorCfg.channels.forEach((ch) => {
+      if (ch.dataType && ch.dataType.indexOf('FLOAT32') === 0) ch.dataType = dt;
+    });
+    applySensorConfigToForm();
+    setSensorDiag(`Порядок байт Float32 переключён на ${order}. Сверьте Температуру (°C) с дисплеем расходомера.`, '');
+    if (isConnected) pollSensorOnce(true);
+  }
+
+  function setCoriolisFuncCode(fc) {
+    sensorCfg.channels.forEach((ch) => { ch.funcCode = fc; });
+    if ($('decFunc')) $('decFunc').value = fc;
+    applySensorConfigToForm();
+    setSensorDiag(`Функция чтения каналов Кориолиса переключена на FC ${fc}.`, '');
+    if (isConnected) pollSensorOnce(true);
+  }
+
+  $('btnCorOrderAbcd').addEventListener('click', () => setCoriolisByteOrder('ABCD'));
+  $('btnCorOrderCdab').addEventListener('click', () => setCoriolisByteOrder('CDAB'));
+  $('btnCorFc03').addEventListener('click', () => setCoriolisFuncCode('03'));
+  $('btnCorFc04').addEventListener('click', () => setCoriolisFuncCode('04'));
+
+  $('corMassUnitSel').addEventListener('change', () => {
+    const v = $('corMassUnitSel').value;
+    const ch = sensorCfg.channels.find((c) => c.id === 'cor_mass');
+    if (!ch) return;
+    if (v === 'kg_s') { ch.multiplier = 1; ch.unit = 'кг/с'; }
+    else if (v === 'kg_min') { ch.multiplier = 60; ch.unit = 'кг/мин'; }
+    else if (v === 'kg_h') { ch.multiplier = 3600; ch.unit = 'кг/ч'; }
+    else { ch.multiplier = 1; ch.unit = 'кг/мин'; }
+    applySensorConfigToForm();
+    if (isConnected) pollSensorOnce(true);
+  });
+
+  $('corDensUnitSel').addEventListener('change', () => {
+    const v = $('corDensUnitSel').value;
+    const ch = sensorCfg.channels.find((c) => c.id === 'cor_dens');
+    if (!ch) return;
+    if (v === 'g_cm3') { ch.multiplier = 1; ch.unit = 'г/см³'; }
+    else if (v === 'kg_m3_1000') { ch.multiplier = 1000; ch.unit = 'кг/м³'; }
+    else { ch.multiplier = 1; ch.unit = 'кг/м³'; }
+    applySensorConfigToForm();
+    if (isConnected) pollSensorOnce(true);
+  });
+
+  $('corVolUnitSel').addEventListener('change', () => {
+    const v = $('corVolUnitSel').value;
+    const ch = sensorCfg.channels.find((c) => c.id === 'cor_vol');
+    if (!ch) return;
+    if (v === 'l_min') { ch.multiplier = 16.6667; ch.unit = 'л/мин'; }
+    else { ch.multiplier = 1; ch.unit = 'м³/ч'; }
+    applySensorConfigToForm();
+    if (isConnected) pollSensorOnce(true);
+  });
+
+  $('sensorGaugeMax').addEventListener('change', () => {
+    sensorCfg.gaugeMax = Math.max(0.1, parseFloat($('sensorGaugeMax').value) || 100);
+    if (sensorCfg.preset === 'coriolis') {
+      updateCoriolisVisual();
+    } else {
+      const ch1 = sensorCfg.channels.find((c) => c.enabled) || sensorCfg.channels[0];
+      const r1 = ch1 ? sensorLastResults[ch1.id] : null;
+      updateSensorGaugeVisual(r1 && r1.ok ? r1.value : null, ch1);
+    }
+  });
+
+  $('btnAddSensorCh').addEventListener('click', () => {
+    if (sensorCfg.channels.length >= 6) return;
+    const n = sensorCfg.channels.length + 1;
+    const isCor = sensorCfg.preset === 'coriolis';
+    sensorCfg.channels.push({
+      id: 'ch' + Date.now(),
+      name: 'Канал ' + n,
+      funcCode: isCor ? getCoriolisFuncCode() : '03',
+      addr: '0x000' + (n - 1),
+      dataType: isCor ? (getCoriolisByteOrder() === 'CDAB' ? 'FLOAT32_CDAB' : 'FLOAT32_ABCD') : 'UINT16',
+      scale: 1,
+      multiplier: 1,
+      unit: '',
+      enabled: true,
+    });
+    renderSensorChEditor();
+    renderSensorCards();
+  });
+
+  $('btnSaveSensorCfg').addEventListener('click', async () => {
+    const cfg = readConfigFromForm();
+    const res = await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+    if (res.ok) {
+      setSensorDiag('Настройки датчика и каналы сохранены в config.json.', 'ok');
+    } else {
+      setSensorDiag(res.error || 'Ошибка сохранения настроек датчика.', 'err');
+    }
+  });
+
+  $('btnSensorReadNow').addEventListener('click', () => pollSensorOnce(false));
+
+  $('sensorAutoPoll').addEventListener('change', () => {
+    if ($('sensorAutoPoll').checked) {
+      if (!isConnected) {
+        $('sensorAutoPoll').checked = false;
+        setSensorDiag('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err');
+        return;
+      }
+      stopAutoPoll();
+      startSensorAutoPoll();
+    } else {
+      stopSensorAutoPoll();
+    }
+  });
+  $('sensorPollInterval').addEventListener('change', () => {
+    if ($('sensorAutoPoll').checked && isConnected) startSensorAutoPoll();
+  });
+
+  // Декодер регистров
+  $('btnDecodeNow').addEventListener('click', async () => {
+    if (!isConnected) { setSensorDiag('COM-порт не подключен.', 'err'); return; }
+    const sc = readSensorConfigFromForm();
+    const res = await api('/api/sensor/decode', {
+      method: 'POST',
+      body: JSON.stringify({
+        slaveId: sc.slaveId,
+        funcCode: $('decFunc').value,
+        addr: $('decAddr').value.trim(),
+      }),
+    });
+    flashSensorLed(Boolean(res.ok));
+    if (!res.ok) {
+      setSensorDiag(res.error || 'Ошибка декодирования регистров', 'err');
+      return;
+    }
+    $('decRawHex').textContent = res.rawHex + (res.singleOnly ? ' (1 рег.)' : '');
+    $('dec16').textContent = `${res.uint16_0} / ${res.int16_0}`;
+    $('decU32').textContent = res.singleOnly ? '—' : `${res.uint32_abcd} / ${res.uint32_cdab}`;
+    $('decI32').textContent = res.singleOnly ? '—' : `${res.int32_abcd} / ${res.int32_cdab}`;
+    $('decF32Abcd').textContent = res.singleOnly ? '—' : res.float_abcd;
+    $('decF32Cdab').textContent = res.singleOnly ? '—' : res.float_cdab;
+    setSensorDiag(`Декодер ID=${sc.slaveId}, адрес ${$('decAddr').value.trim()}: считано за ${res.latencyMs} мс.`, 'ok');
+  });
+
+  // Смена Slave ID датчика с встроенным подтверждением
+  $('btnSensorSetId').addEventListener('click', () => {
+    if (!isConnected) { setSensorDiag('COM-порт не подключен.', 'err'); return; }
+    const curId = parseInt($('sensorSlaveId').value, 10) || 1;
+    const newId = parseInt($('sensorNewSlaveId').value, 10) || 2;
+    const reg = $('sensorIdRegAddr').value.trim() || '0x0005';
+    $('sensorSetIdConfirmText').textContent = `Записать датчику ID=${curId} новый Slave ID=${newId} в регистр ${reg} (FC 06)?`;
+    $('sensorSetIdConfirm').classList.remove('hidden');
+  });
+  $('btnCancelSensorSetId').addEventListener('click', () => $('sensorSetIdConfirm').classList.add('hidden'));
+  $('btnConfirmSensorSetId').addEventListener('click', async () => {
+    $('sensorSetIdConfirm').classList.add('hidden');
+    stopSensorAutoPoll();
+    const curId = parseInt($('sensorSlaveId').value, 10) || 1;
+    const newId = parseInt($('sensorNewSlaveId').value, 10) || 2;
+    const regAddr = $('sensorIdRegAddr').value.trim() || '0x0005';
+    const res = await api('/api/sensor/set-id', {
+      method: 'POST',
+      body: JSON.stringify({ currentSlaveId: curId, regAddr, newSlaveId: newId }),
+    });
+    if (res.ok) {
+      $('sensorSlaveId').value = String(newId);
+      sensorCfg.slaveId = newId;
+      setSensorDiag(`Новый Slave ID=${newId} записан (${res.latencyMs} мс). Перезапустите питание датчика, если это требуется по паспорту.`, 'ok');
+    } else {
+      setSensorDiag(res.error || 'Не удалось сменить Slave ID датчика.', 'err');
+    }
+  });
+
+  // Широковещательный сброс неизвестного адреса LFT2800 -> Slave ID 1 (00 06 00 05 00 01 59 DA)
+  $('btnLftBroadcastReset').addEventListener('click', () => {
+    if (!isConnected) { setSensorDiag('COM-порт не подключен.', 'err'); return; }
+    $('lftBroadcastConfirm').classList.remove('hidden');
+  });
+  $('btnCancelLftBroadcast').addEventListener('click', () => $('lftBroadcastConfirm').classList.add('hidden'));
+  $('btnConfirmLftBroadcast').addEventListener('click', async () => {
+    $('lftBroadcastConfirm').classList.add('hidden');
+    stopSensorAutoPoll();
+    const res = await api('/api/sensor/set-id', {
+      method: 'POST',
+      body: JSON.stringify({ currentSlaveId: 0, regAddr: '0x0005', newSlaveId: 1 }),
+    });
+    if (res.ok) {
+      $('sensorSlaveId').value = '1';
+      sensorCfg.slaveId = 1;
+      setSensorDiag('Отправлен широковещательный сброс LFT2800 (00 06 00 05 00 01 59 DA). Ответ не требуется — проверьте опрос по ID=1.', 'ok');
+    } else {
+      setSensorDiag(res.error || 'Ошибка отправки широковещательной команды сброса.', 'err');
+    }
+  });
+
+  // Быстрый поиск датчика (ID 1..247, FC 03/04)
+  async function pollSensorScanStatus() {
+    const st = await api('/api/sensor/scan/status');
+    const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+    $('sensorScanFill').style.width = pct + '%';
+    $('btnSensorScanStart').disabled = st.running;
+    $('btnSensorScanStop').classList.toggle('hidden', !st.running);
+
+    const list = $('sensorScanList');
+    const found = st.results || [];
+    if (found.length > 0) {
+      list.classList.remove('hidden');
+      list.innerHTML = '';
+      found.forEach((it) => {
+        const row = document.createElement('div');
+        row.className = 'mini-scan-row';
+        row.innerHTML = `
+          <span><strong style="color:#4ade80;">ID ${it.slaveId}</strong> · ${it.funcCode} · ${it.latencyMs} мс</span>
+          <button type="button" class="btn-small">Выбрать</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          $('sensorSlaveId').value = String(it.slaveId);
+          sensorCfg.slaveId = it.slaveId;
+          setSensorDiag(`Выбран найденный датчик Slave ID=${it.slaveId} (${it.funcCode}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+        });
+        list.appendChild(row);
+      });
+    }
+
+    if (st.running) {
+      $('sensorScanInfo').textContent = `Поиск: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%) · найдено: ${found.length}`;
+    } else {
+      clearInterval(sensorScanTimer);
+      sensorScanTimer = null;
+      $('sensorScanInfo').textContent = `Поиск завершен: найдено устройств — ${found.length}.`;
+    }
+  }
+
+  $('btnSensorScanStart').addEventListener('click', async () => {
+    if (!isConnected) { setSensorDiag('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    stopAutoPoll();
+    stopSensorAutoPoll();
+    const res = await api('/api/sensor/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        startId: parseInt($('sensorScanStart').value, 10) || 1,
+        endId: parseInt($('sensorScanEnd').value, 10) || 32,
+        testAddr: $('sensorScanAddr').value.trim() || '0x0000',
+      }),
+    });
+    if (!res.ok) { setSensorDiag(res.error || 'Ошибка запуска поиска датчика.', 'err'); return; }
+    $('sensorScanList').innerHTML = '';
+    $('sensorScanList').classList.add('hidden');
+    clearInterval(sensorScanTimer);
+    sensorScanTimer = setInterval(pollSensorScanStatus, 180);
+    pollSensorScanStatus();
+  });
+
+  $('btnSensorScanStop').addEventListener('click', async () => {
+    await api('/api/sensor/scan/stop', { method: 'POST' });
+    pollSensorScanStatus();
+  });
+
+  $('btnSensorClearTrend').addEventListener('click', () => {
+    sensorTrendPoints = [];
+    sensorErrCount = 0;
+    $('sensorErrCountTxt').textContent = '0';
+    $('sensorErrCountTxt').style.color = '#86efac';
+    $('sensorTrendVal1').textContent = '—';
+    $('sensorTrendVal2').textContent = '—';
+    $('sensorTrendCount').textContent = 'Точек: 0';
+    drawSensorTrendChart();
+  });
+
+  $('btnSensorExportCsv').addEventListener('click', () => {
+    if (sensorTrendPoints.length === 0) { setSensorDiag('Нет точек для экспорта CSV.', 'err'); return; }
+    const enabled = sensorCfg.channels.filter((c) => c.enabled);
+    const header = ['Время', ...enabled.map((c) => `${c.name} (${c.unit || 'ед.'})`)].join(';');
+    const rows = sensorTrendPoints.map((pt) => [pt.ts, ...(pt.row || [])].join(';'));
+    downloadFile(`sensor-id${sensorCfg.slaveId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
+    setSensorDiag(`Экспортирован CSV-журнал датчика (${sensorTrendPoints.length} замеров).`, 'ok');
+  });
+
   // Инициализация
   (async function init() {
     initDialTicks();
     setupDialInteraction();
     drawDial();
     drawTrendChart();
+    initSensorGaugeTicks();
+    applySensorConfigToForm();
+    drawSensorTrendChart();
+    startVisualAnimationLoop();
     startLogStream();
     await refreshPorts();
     const state = await api('/api/config');

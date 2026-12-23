@@ -56,19 +56,62 @@ type RegisterMap struct {
 	RpmReadScale   float64 `json:"rpmReadScale"`   // По умолчанию 1
 }
 
+// SensorChannel описывает один измерительный канал Modbus-датчика.
+type SensorChannel struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	FuncCode    string  `json:"funcCode"` // "03" | "04"
+	Addr        string  `json:"addr"`     // "0x0000"
+	DataType    string  `json:"dataType"` // "UINT16" | "INT16" | "UINT32_ABCD" | "UINT32_CDAB" | "INT32_ABCD" | "INT32_CDAB" | "FLOAT32_ABCD" | "FLOAT32_CDAB"
+	Scale       float64 `json:"scale"`    // делитель (1, 10, 100...)
+	Multiplier  float64 `json:"multiplier,omitempty"`
+	RawUnit     string  `json:"rawUnit,omitempty"`
+	Unit        string  `json:"unit"` // "кПа", "бар", "°C", "кг/мин", "кг/м³"...
+	Enabled     bool    `json:"enabled"`
+	Beacon      bool    `json:"beacon,omitempty"`
+	ModbusLabel string  `json:"modbusLabel,omitempty"`
+}
+
+// SensorConfig хранит настройки экрана проверки Modbus-датчиков (сохраняется в config.json).
+type SensorConfig struct {
+	Preset        string          `json:"preset"`                  // "pressure_lft2800" | "coriolis" | "temp_hum_xy" | "oven_mv110" | "sdm_meter" | "custom"
+	CoriolisModel string          `json:"coriolisModel,omitempty"` // "sure_smf" | "krohne_optimass" | "emerson_micromotion" | "eh_promass" | "emis_mass260" | "custom_coriolis"
+	SlaveID       byte            `json:"slaveId"`                 // отдельный Slave ID датчика (1..247)
+	GaugeMax      float64         `json:"gaugeMax"`                // верхняя граница шкалы прибора
+	IdRegAddr     string          `json:"idRegAddr"`               // адрес регистра смены Slave ID датчика
+	Channels      []SensorChannel `json:"channels"`
+}
+
+func defaultSensorConfig() SensorConfig {
+	return SensorConfig{
+		Preset:        "pressure_lft2800",
+		CoriolisModel: "sure_smf",
+		SlaveID:       1,
+		GaugeMax:      100,
+		IdRegAddr:     "0x0005",
+		Channels: []SensorChannel{
+			{ID: "ch1", Name: "Давление (INT16)", FuncCode: "03", Addr: "0x0000", DataType: "INT16", Scale: 100, Multiplier: 1, Unit: "кПа", Enabled: true},
+			{ID: "ch2", Name: "Температура (INT16)", FuncCode: "03", Addr: "0x0001", DataType: "INT16", Scale: 10, Multiplier: 1, Unit: "°C", Enabled: true},
+			{ID: "ch3", Name: "Давление (Float32)", FuncCode: "03", Addr: "0x000A", DataType: "FLOAT32_ABCD", Scale: 1, Multiplier: 1, Unit: "кПа", Enabled: true},
+			{ID: "ch4", Name: "Температура (Float32)", FuncCode: "03", Addr: "0x000C", DataType: "FLOAT32_ABCD", Scale: 1, Multiplier: 1, Unit: "°C", Enabled: true},
+		},
+	}
+}
+
 // AppConfig сохраняется в config.json рядом с исполняемым .exe файлом.
 type AppConfig struct {
-	Profile     string      `json:"profile"`     // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
-	Port        string      `json:"port"`
-	BaudRate    int         `json:"baudRate"`
-	DataBits    int         `json:"dataBits"`
-	Parity      string      `json:"parity"`      // "N", "E", "O"
-	StopBits    int         `json:"stopBits"`    // 1, 2
-	SlaveID     byte        `json:"slaveId"`     // 1..247
-	TimeoutMs   int         `json:"timeoutMs"`
-	StopOnClose bool        `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
-	MaxFreqHz   float64     `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
-	Registers   RegisterMap `json:"registers"`
+	Profile     string       `json:"profile"`     // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
+	Port        string       `json:"port"`
+	BaudRate    int          `json:"baudRate"`
+	DataBits    int          `json:"dataBits"`
+	Parity      string       `json:"parity"`      // "N", "E", "O"
+	StopBits    int          `json:"stopBits"`    // 1, 2
+	SlaveID     byte         `json:"slaveId"`     // 1..247
+	TimeoutMs   int          `json:"timeoutMs"`
+	StopOnClose bool         `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
+	MaxFreqHz   float64      `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
+	Registers   RegisterMap  `json:"registers"`
+	Sensor      SensorConfig `json:"sensor"`
 }
 
 func defaultConfig() AppConfig {
@@ -109,6 +152,7 @@ func defaultConfig() AppConfig {
 			RpmReadAddr:    "0x3005",
 			RpmReadScale:   1,
 		},
+		Sensor: defaultSensorConfig(),
 	}
 }
 
@@ -338,23 +382,45 @@ type TelemetrySnapshot struct {
 	RpmRaw      *uint16  `json:"rpmRaw,omitempty"`
 }
 
+// SensorScanItem описывает найденный на линии RS-485 датчик.
+type SensorScanItem struct {
+	SlaveID     byte   `json:"slaveId"`
+	FuncCode    string `json:"funcCode"`
+	LatencyMs   int64  `json:"latencyMs"`
+	Status      string `json:"status"`
+	SampleValue string `json:"sampleValue"`
+}
+
+// SensorScanState хранит прогресс быстрого поиска датчиков.
+type SensorScanState struct {
+	Running      bool             `json:"running"`
+	Progress     int              `json:"progress"`
+	Total        int              `json:"total"`
+	CurrentLabel string           `json:"currentLabel"`
+	Error        string           `json:"error"`
+	Results      []SensorScanItem `json:"results"`
+}
+
 // App инкапсулирует состояние Modbus RTU, конфигурацию и потокобезопасный доступ к COM-порту.
 type App struct {
-	mu          sync.Mutex
-	cfgPath     string
-	cfg         AppConfig
-	handler     *modbus.RTUClientHandler
-	client      modbus.Client
-	connected   bool
-	logs        *LogBroker
-	httpServer  *http.Server
-	scanMu      sync.Mutex
-	scanCancel  context.CancelFunc
-	scanState   ScanState
-	lastRegSnap map[uint16]uint16
-	paramMu     sync.Mutex
-	paramCancel context.CancelFunc
-	paramState  ParamState
+	mu               sync.Mutex
+	cfgPath          string
+	cfg              AppConfig
+	handler          *modbus.RTUClientHandler
+	client           modbus.Client
+	connected        bool
+	logs             *LogBroker
+	httpServer       *http.Server
+	scanMu           sync.Mutex
+	scanCancel       context.CancelFunc
+	scanState        ScanState
+	lastRegSnap      map[uint16]uint16
+	paramMu          sync.Mutex
+	paramCancel      context.CancelFunc
+	paramState       ParamState
+	sensorScanMu     sync.Mutex
+	sensorScanCancel context.CancelFunc
+	sensorScanState  SensorScanState
 }
 
 func newApp() *App {
@@ -370,6 +436,9 @@ func newApp() *App {
 		},
 		paramState: ParamState{
 			Items: make([]ParamItem, 0),
+		},
+		sensorScanState: SensorScanState{
+			Results: make([]SensorScanItem, 0),
 		},
 	}
 	a.loadConfig()
@@ -502,6 +571,41 @@ func sanitizeConfig(cfg *AppConfig) {
 	}
 	if cfg.Registers.RpmReadScale <= 0 {
 		cfg.Registers.RpmReadScale = 1
+	}
+	if strings.TrimSpace(cfg.Sensor.Preset) == "" || cfg.Sensor.Preset == "pressure_rs485" {
+		cfg.Sensor = defaultSensorConfig()
+	}
+	if strings.TrimSpace(cfg.Sensor.CoriolisModel) == "" {
+		cfg.Sensor.CoriolisModel = "sure_smf"
+	}
+	if cfg.Sensor.SlaveID < 1 || cfg.Sensor.SlaveID > 247 {
+		cfg.Sensor.SlaveID = 1
+	}
+	if cfg.Sensor.GaugeMax <= 0 {
+		cfg.Sensor.GaugeMax = 100
+	}
+	if strings.TrimSpace(cfg.Sensor.IdRegAddr) == "" {
+		cfg.Sensor.IdRegAddr = "0x0005"
+	}
+	if len(cfg.Sensor.Channels) == 0 {
+		cfg.Sensor.Channels = defaultSensorConfig().Channels
+	}
+	for i := range cfg.Sensor.Channels {
+		if cfg.Sensor.Channels[i].FuncCode != "04" {
+			cfg.Sensor.Channels[i].FuncCode = "03"
+		}
+		if cfg.Sensor.Channels[i].Scale <= 0 {
+			cfg.Sensor.Channels[i].Scale = 1
+		}
+		if cfg.Sensor.Channels[i].Multiplier <= 0 {
+			cfg.Sensor.Channels[i].Multiplier = 1
+		}
+		if strings.TrimSpace(cfg.Sensor.Channels[i].Addr) == "" {
+			cfg.Sensor.Channels[i].Addr = fmt.Sprintf("0x%04X", i)
+		}
+		if strings.TrimSpace(cfg.Sensor.Channels[i].DataType) == "" {
+			cfg.Sensor.Channels[i].DataType = "UINT16"
+		}
 	}
 }
 
@@ -640,9 +744,20 @@ func (a *App) sendStopLocked() {
 	a.logs.Publish("INFO", fmt.Sprintf("Авто-СТОП отправлен при закрытии (адрес 0x%04X, значение 0x%04X).", addr, val))
 }
 
+func (a *App) stopSensorScan() {
+	a.sensorScanMu.Lock()
+	if a.sensorScanCancel != nil {
+		a.sensorScanCancel()
+		a.sensorScanCancel = nil
+	}
+	a.sensorScanState.Running = false
+	a.sensorScanMu.Unlock()
+}
+
 func (a *App) Shutdown() {
 	a.stopScan()
 	a.stopParamJob()
+	a.stopSensorScan()
 
 	a.mu.Lock()
 	if a.cfg.StopOnClose && a.connected && a.client != nil {
@@ -821,6 +936,7 @@ func (a *App) handleDisconnect(w http.ResponseWriter, r *http.Request) {
 	}
 	a.stopScan()
 	a.stopParamJob()
+	a.stopSensorScan()
 	a.mu.Lock()
 	a.disconnectLocked()
 	a.mu.Unlock()
@@ -2181,6 +2297,460 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// --- Модуль проверки Modbus-датчиков (Давление, Температура, Влажность, ОВЕН и др.) ---
+
+func sensorDataTypeRegs(dt string) uint16 {
+	switch dt {
+	case "UINT32_ABCD", "UINT32_CDAB", "INT32_ABCD", "INT32_CDAB", "FLOAT32_ABCD", "FLOAT32_CDAB":
+		return 2
+	default:
+		return 1
+	}
+}
+
+func decodeSensorChannel(dt string, regs []uint16, scale, multiplier float64) (float64, string, string) {
+	if scale <= 0 {
+		scale = 1
+	}
+	if multiplier <= 0 {
+		multiplier = 1
+	}
+	if len(regs) == 0 {
+		return 0, "—", "—"
+	}
+	if len(regs) == 1 || sensorDataTypeRegs(dt) == 1 {
+		r0 := regs[0]
+		hexStr := fmt.Sprintf("0x%04X", r0)
+		if dt == "INT16" {
+			iv := int16(r0)
+			return (float64(iv) * multiplier) / scale, hexStr, fmt.Sprintf("%d", iv)
+		}
+		return (float64(r0) * multiplier) / scale, hexStr, fmt.Sprintf("%d", r0)
+	}
+
+	r0, r1 := regs[0], regs[1]
+	hexStr := fmt.Sprintf("0x%04X 0x%04X", r0, r1)
+	abcd := (uint32(r0) << 16) | uint32(r1)
+	cdab := (uint32(r1) << 16) | uint32(r0)
+
+	switch dt {
+	case "UINT32_ABCD":
+		return (float64(abcd) * multiplier) / scale, hexStr, fmt.Sprintf("%d", abcd)
+	case "UINT32_CDAB":
+		return (float64(cdab) * multiplier) / scale, hexStr, fmt.Sprintf("%d", cdab)
+	case "INT32_ABCD":
+		iv := int32(abcd)
+		return (float64(iv) * multiplier) / scale, hexStr, fmt.Sprintf("%d", iv)
+	case "INT32_CDAB":
+		iv := int32(cdab)
+		return (float64(iv) * multiplier) / scale, hexStr, fmt.Sprintf("%d", iv)
+	case "FLOAT32_ABCD":
+		f := float64(math.Float32frombits(abcd))
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return 0, hexStr, "NaN"
+		}
+		return (f * multiplier) / scale, hexStr, fmt.Sprintf("%.4f", f)
+	case "FLOAT32_CDAB":
+		f := float64(math.Float32frombits(cdab))
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return 0, hexStr, "NaN"
+		}
+		return (f * multiplier) / scale, hexStr, fmt.Sprintf("%.4f", f)
+	default:
+		return (float64(r0) * multiplier) / scale, hexStr, fmt.Sprintf("%d", r0)
+	}
+}
+
+func (a *App) handleSensorRead(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID  byte            `json:"slaveId"`
+		Channels []SensorChannel `json:"channels"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры опроса датчика"})
+		return
+	}
+	if req.SlaveID < 1 || req.SlaveID > 247 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Slave ID датчика должен быть от 1 до 247"})
+		return
+	}
+
+	type chResult struct {
+		ID        string  `json:"id"`
+		Name      string  `json:"name"`
+		Ok        bool    `json:"ok"`
+		Value     float64 `json:"value"`
+		RawHex    string  `json:"rawHex"`
+		RawDec    string  `json:"rawDec"`
+		Unit      string  `json:"unit"`
+		LatencyMs int64   `json:"latencyMs"`
+		Error     string  `json:"error,omitempty"`
+	}
+
+	a.mu.Lock()
+	if !a.connected || a.handler == nil || a.client == nil {
+		a.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+	origID := a.handler.SlaveId
+	a.handler.SlaveId = req.SlaveID
+
+	results := make([]chResult, 0, len(req.Channels))
+	var totalMs int64
+	okCount := 0
+	var firstErr string
+
+	for _, ch := range req.Channels {
+		if !ch.Enabled {
+			continue
+		}
+		addr, err := parseUint16(ch.Addr)
+		if err != nil {
+			results = append(results, chResult{ID: ch.ID, Name: ch.Name, Ok: false, Unit: ch.Unit, Error: "Адрес: " + err.Error()})
+			if firstErr == "" {
+				firstErr = "Адрес канала " + ch.Name + ": " + err.Error()
+			}
+			continue
+		}
+		qty := sensorDataTypeRegs(ch.DataType)
+		vals, ms, rErr := a.readMultiRegsLocked(ch.FuncCode, addr, qty)
+		totalMs += ms
+		if rErr != nil {
+			msg := formatModbusError(rErr)
+			results = append(results, chResult{ID: ch.ID, Name: ch.Name, Ok: false, Unit: ch.Unit, LatencyMs: ms, Error: msg})
+			if firstErr == "" {
+				firstErr = msg
+			}
+			continue
+		}
+		val, rawHex, rawDec := decodeSensorChannel(ch.DataType, vals, ch.Scale, ch.Multiplier)
+		okCount++
+		results = append(results, chResult{
+			ID:        ch.ID,
+			Name:      ch.Name,
+			Ok:        true,
+			Value:     val,
+			RawHex:    rawHex,
+			RawDec:    rawDec,
+			Unit:      ch.Unit,
+			LatencyMs: ms,
+		})
+	}
+
+	a.handler.SlaveId = origID
+	a.mu.Unlock()
+
+	if okCount == 0 && firstErr != "" {
+		a.logs.Publish("ERR", fmt.Sprintf("Опрос датчика ID=%d: %s", req.SlaveID, firstErr))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        okCount > 0,
+		"slaveId":   req.SlaveID,
+		"latencyMs": totalMs,
+		"okCount":   okCount,
+		"results":   results,
+		"error":     firstErr,
+	})
+}
+
+func (a *App) handleSensorDecode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID  byte   `json:"slaveId"`
+		FuncCode string `json:"funcCode"`
+		Addr     string `json:"addr"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	addr, err := parseUint16(req.Addr)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Адрес: " + err.Error()})
+		return
+	}
+	if req.SlaveID < 1 || req.SlaveID > 247 {
+		req.SlaveID = 1
+	}
+
+	a.mu.Lock()
+	if !a.connected || a.handler == nil || a.client == nil {
+		a.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+	origID := a.handler.SlaveId
+	a.handler.SlaveId = req.SlaveID
+	vals, ms, rErr := a.readMultiRegsLocked(req.FuncCode, addr, 2)
+	singleOnly := false
+	if rErr != nil {
+		// Если датчик не поддерживает чтение 2 регистров сразу — пробуем 1 регистр
+		var mbErr *modbus.ModbusError
+		if errors.As(rErr, &mbErr) {
+			if v1, ms1, err1 := a.readSingleRegLocked(req.FuncCode, addr); err1 == nil {
+				vals = []uint16{v1, 0}
+				ms += ms1
+				rErr = nil
+				singleOnly = true
+			}
+		}
+	}
+	a.handler.SlaveId = origID
+	a.mu.Unlock()
+
+	if rErr != nil {
+		msg := formatModbusError(rErr)
+		a.logs.Publish("ERR", fmt.Sprintf("Декодер датчика ID=%d (0x%04X): %s", req.SlaveID, addr, msg))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+		return
+	}
+
+	r0, r1 := vals[0], vals[1]
+	abcd := (uint32(r0) << 16) | uint32(r1)
+	cdab := (uint32(r1) << 16) | uint32(r0)
+	fAbcd := float64(math.Float32frombits(abcd))
+	fCdab := float64(math.Float32frombits(cdab))
+	fmtFloat := func(f float64) string {
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return "NaN"
+		}
+		return fmt.Sprintf("%.4f", f)
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"singleOnly":  singleOnly,
+		"latencyMs":   ms,
+		"rawHex":      fmt.Sprintf("0x%04X 0x%04X", r0, r1),
+		"uint16_0":    r0,
+		"int16_0":     int16(r0),
+		"uint16_1":    r1,
+		"int16_1":     int16(r1),
+		"uint32_abcd": abcd,
+		"uint32_cdab": cdab,
+		"int32_abcd":  int32(abcd),
+		"int32_cdab":  int32(cdab),
+		"float_abcd":  fmtFloat(fAbcd),
+		"float_cdab":  fmtFloat(fCdab),
+	})
+}
+
+func (a *App) handleSensorSetID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		CurrentSlaveID byte   `json:"currentSlaveId"`
+		RegAddr        string `json:"regAddr"`
+		NewSlaveID     byte   `json:"newSlaveId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	if req.CurrentSlaveID > 247 || req.NewSlaveID < 1 || req.NewSlaveID > 247 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Slave ID должен быть в диапазоне 1..247 (или 0 для широковещательного сброса)"})
+		return
+	}
+	addr, err := parseUint16(req.RegAddr)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Адрес регистра ID: " + err.Error()})
+		return
+	}
+
+	a.mu.Lock()
+	if !a.connected || a.handler == nil || a.client == nil {
+		a.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+	origID := a.handler.SlaveId
+	a.handler.SlaveId = req.CurrentSlaveID
+	start := time.Now()
+	_, wErr := a.client.WriteSingleRegister(addr, uint16(req.NewSlaveID))
+	ms := time.Since(start).Milliseconds()
+	a.handler.SlaveId = origID
+	a.mu.Unlock()
+
+	// При широковещательном пакете (Slave ID = 0, например сброс LFT2800: 00 06 00 05 00 01) устройство по стандарту не отвечает
+	if req.CurrentSlaveID == 0 {
+		a.logs.Publish("INFO", fmt.Sprintf("Отправлена широковещательная команда (ID=0, рег. 0x%04X <- %d): ответ не требуется.", addr, req.NewSlaveID))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "broadcast": true, "newSlaveId": req.NewSlaveID, "latencyMs": ms})
+		return
+	}
+
+	if wErr != nil {
+		msg := formatModbusError(wErr)
+		a.logs.Publish("ERR", fmt.Sprintf("Смена Slave ID датчика %d -> %d: %s", req.CurrentSlaveID, req.NewSlaveID, msg))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
+		return
+	}
+
+	a.logs.Publish("INFO", fmt.Sprintf("Датчику ID=%d записан новый Slave ID=%d (регистр 0x%04X, %d мс).",
+		req.CurrentSlaveID, req.NewSlaveID, addr, ms))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "newSlaveId": req.NewSlaveID, "latencyMs": ms})
+}
+
+func (a *App) handleSensorScanStatus(w http.ResponseWriter, r *http.Request) {
+	a.sensorScanMu.Lock()
+	st := a.sensorScanState
+	a.sensorScanMu.Unlock()
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (a *App) handleSensorScanStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	a.stopSensorScan()
+	a.logs.Publish("INFO", "Поиск датчиков остановлен пользователем.")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		StartID  int    `json:"startId"`
+		EndID    int    `json:"endId"`
+		TestAddr string `json:"testAddr"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры поиска датчиков"})
+		return
+	}
+	if req.StartID < 1 {
+		req.StartID = 1
+	}
+	if req.EndID > 247 {
+		req.EndID = 247
+	}
+	if req.EndID < req.StartID {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный ID меньше начального"})
+		return
+	}
+	testAddr, err := parseUint16(req.TestAddr)
+	if err != nil {
+		testAddr = 0x0000
+	}
+
+	a.mu.Lock()
+	isConn := a.connected && a.client != nil
+	a.mu.Unlock()
+	if !isConn {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+
+	a.stopSensorScan()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	a.sensorScanMu.Lock()
+	a.sensorScanCancel = cancel
+	a.sensorScanState = SensorScanState{
+		Running:      true,
+		Progress:     0,
+		Total:        req.EndID - req.StartID + 1,
+		CurrentLabel: fmt.Sprintf("ID %d", req.StartID),
+		Results:      make([]SensorScanItem, 0, 8),
+	}
+	a.sensorScanMu.Unlock()
+
+	a.logs.Publish("INFO", fmt.Sprintf("Быстрый поиск датчиков Modbus: ID %d..%d (адрес 0x%04X, FC 03/04)", req.StartID, req.EndID, testAddr))
+
+	go func() {
+		for id := req.StartID; id <= req.EndID; id++ {
+			if ctx.Err() != nil {
+				break
+			}
+			a.sensorScanMu.Lock()
+			a.sensorScanState.CurrentLabel = fmt.Sprintf("ID %d", id)
+			a.sensorScanMu.Unlock()
+
+			a.mu.Lock()
+			if !a.connected || a.handler == nil || a.client == nil {
+				a.mu.Unlock()
+				break
+			}
+			origID := a.handler.SlaveId
+			origTimeout := a.handler.Timeout
+			a.handler.SlaveId = byte(id)
+			if origTimeout > 160*time.Millisecond {
+				a.handler.Timeout = 160 * time.Millisecond
+			}
+
+			// Проба 1: FC 03
+			start := time.Now()
+			raw, rErr := a.client.ReadHoldingRegisters(testAddr, 1)
+			ms := time.Since(start).Milliseconds()
+			hitFC := "03"
+			var mbErr *modbus.ModbusError
+			hit := (rErr == nil && len(raw) >= 2) || errors.As(rErr, &mbErr)
+
+			// Если FC 03 промолчал, пробуем FC 04 (для датчиков с Input Registers, напр. XY-MD02 / SDM)
+			if !hit && ctx.Err() == nil {
+				start2 := time.Now()
+				raw2, rErr2 := a.client.ReadInputRegisters(testAddr, 1)
+				ms2 := time.Since(start2).Milliseconds()
+				var mbErr2 *modbus.ModbusError
+				if (rErr2 == nil && len(raw2) >= 2) || errors.As(rErr2, &mbErr2) {
+					raw, rErr, ms, mbErr = raw2, rErr2, ms2, mbErr2
+					hitFC = "04"
+					hit = true
+				}
+			}
+
+			a.handler.SlaveId = origID
+			a.handler.Timeout = origTimeout
+			a.mu.Unlock()
+
+			if hit {
+				item := SensorScanItem{
+					SlaveID:   byte(id),
+					FuncCode:  "FC " + hitFC,
+					LatencyMs: ms,
+				}
+				if rErr == nil && len(raw) >= 2 {
+					v := binary.BigEndian.Uint16(raw[:2])
+					item.Status = "Датчик ответил (OK)"
+					item.SampleValue = fmt.Sprintf("%d (0x%04X)", v, v)
+				} else if mbErr != nil {
+					item.Status = fmt.Sprintf("Устройство на шине (Exc 0x%02X)", mbErr.ExceptionCode)
+					item.SampleValue = "—"
+				}
+				a.sensorScanMu.Lock()
+				a.sensorScanState.Results = append(a.sensorScanState.Results, item)
+				a.sensorScanMu.Unlock()
+			}
+
+			a.sensorScanMu.Lock()
+			a.sensorScanState.Progress = id - req.StartID + 1
+			a.sensorScanMu.Unlock()
+		}
+
+		a.sensorScanMu.Lock()
+		found := len(a.sensorScanState.Results)
+		a.sensorScanState.Running = false
+		a.sensorScanCancel = nil
+		a.sensorScanMu.Unlock()
+		a.logs.Publish("INFO", fmt.Sprintf("Поиск датчиков завершен: найдено %d.", found))
+	}()
+
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func main() {
 	app := newApp()
 
@@ -2211,6 +2781,12 @@ func main() {
 	mux.HandleFunc("/api/params/stop", app.handleParamsStop)
 	mux.HandleFunc("/api/params/write", app.handleParamWriteSingle)
 	mux.HandleFunc("/api/params/batch-write", app.handleParamsBatchWrite)
+	mux.HandleFunc("/api/sensor/read", app.handleSensorRead)
+	mux.HandleFunc("/api/sensor/decode", app.handleSensorDecode)
+	mux.HandleFunc("/api/sensor/set-id", app.handleSensorSetID)
+	mux.HandleFunc("/api/sensor/scan", app.handleSensorScan)
+	mux.HandleFunc("/api/sensor/scan/status", app.handleSensorScanStatus)
+	mux.HandleFunc("/api/sensor/scan/stop", app.handleSensorScanStop)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

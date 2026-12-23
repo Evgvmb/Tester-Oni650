@@ -26,6 +26,7 @@ import {
   simulateModbusExchange,
 } from '../lib/modbusSim';
 import { FrequencyDial } from './FrequencyDial';
+import { LiveVfdVisual } from './LiveVfdVisual';
 import { TrendChart, TrendSample } from './TrendChart';
 
 const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
@@ -1252,28 +1253,46 @@ export function HmiWorkspace({
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.08fr_1fr]">
               {/* Левая карточка: Частота, телеметрия, статус и авария */}
               <div className="flex flex-col justify-between gap-3 rounded-md border border-[#24364f] bg-[#070b12] p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs text-slate-400">Текущая выходная частота</div>
-                    <div className="mt-1 flex items-baseline gap-2">
-                      <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-cyan-400">
-                        {currentFreq === null ? '--.--' : currentFreq.toFixed(2)}
-                      </span>
-                      <span className="font-mono text-base font-medium text-cyan-200/70">Гц</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
-                      {rawFreqReg === null
-                        ? 'Регистр: —'
-                        : `Регистр ${cfg.registers.freqReadAddr}: ${rawFreqReg} (0x${rawFreqReg
-                            .toString(16)
-                            .toUpperCase()
-                            .padStart(4, '0')})`}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <LiveVfdVisual
+                      frequencyHz={currentFreq ?? 0}
+                      maxFreqHz={cfg.maxFreqHz}
+                      running={vfdRunning || statusRegVal === 1 || statusRegVal === 2}
+                      reverse={statusRegVal === 2 || vfdRef.current.direction === 'rev'}
+                      fault={(faultRegVal ?? 0) > 0 || statusRegVal === 4}
+                      modelLabel={
+                        cfg.profile === 'oni_a400'
+                          ? 'A400'
+                          : cfg.profile === 'delta_vfd'
+                          ? 'VFD'
+                          : cfg.profile === 'vesper_e2'
+                          ? 'E2'
+                          : 'A650'
+                      }
+                    />
+                    <div>
+                      <div className="text-xs text-slate-400">Текущая выходная частота</div>
+                      <div className="mt-1 flex items-baseline gap-2">
+                        <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-cyan-400">
+                          {currentFreq === null ? '--.--' : currentFreq.toFixed(2)}
+                        </span>
+                        <span className="font-mono text-base font-medium text-cyan-200/70">Гц</span>
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                        {rawFreqReg === null
+                          ? 'Регистр: —'
+                          : `Регистр ${cfg.registers.freqReadAddr}: ${rawFreqReg} (0x${rawFreqReg
+                              .toString(16)
+                              .toUpperCase()
+                              .padStart(4, '0')})`}
+                      </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => executeReadTelemetry('read')}
-                    className="rounded border border-[#2c405c] bg-[#162233] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-[#1f3047] whitespace-nowrap"
+                    className="rounded border border-[#2c405c] bg-[#162233] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-[#1f3047] whitespace-nowrap self-start"
                   >
                     СЧИТАТЬ ВСЁ
                   </button>

@@ -27,6 +27,56 @@ export interface RegisterMap {
   rpmReadScale: number;
 }
 
+export type SensorDataType =
+  | 'UINT16'
+  | 'INT16'
+  | 'UINT32_ABCD'
+  | 'UINT32_CDAB'
+  | 'INT32_ABCD'
+  | 'INT32_CDAB'
+  | 'FLOAT32_ABCD'
+  | 'FLOAT32_CDAB';
+
+export type SensorPresetId =
+  | 'pressure_lft2800'
+  | 'coriolis'
+  | 'temp_hum_xy'
+  | 'oven_mv110'
+  | 'sdm_meter'
+  | 'custom';
+
+export type CoriolisModelId =
+  | 'sure_smf'
+  | 'krohne_optimass'
+  | 'emerson_micromotion'
+  | 'eh_promass'
+  | 'emis_mass260'
+  | 'custom_coriolis';
+
+export interface SensorChannel {
+  id: string;
+  name: string;
+  funcCode: '03' | '04';
+  addr: string;
+  dataType: SensorDataType;
+  scale: number;
+  multiplier?: number;
+  rawUnit?: string;
+  unit: string;
+  enabled: boolean;
+  beacon?: boolean;
+  modbusLabel?: string;
+}
+
+export interface SensorConfig {
+  preset: SensorPresetId;
+  coriolisModel: CoriolisModelId;
+  slaveId: number;
+  gaugeMax: number;
+  idRegAddr: string;
+  channels: SensorChannel[];
+}
+
 export interface AppConfig {
   profile: VfdProfileId;
   port: string;
@@ -39,6 +89,7 @@ export interface AppConfig {
   stopOnClose: boolean;
   maxFreqHz: number;
   registers: RegisterMap;
+  sensor: SensorConfig;
 }
 
 export type FaultMode = 'normal' | 'timeout' | 'crc' | 'exception_addr' | 'vfd_fault';
@@ -184,6 +235,430 @@ export const VFD_PROFILES: Record<Exclude<VfdProfileId, 'custom'>, VfdProfilePre
   },
 };
 
+export interface CoriolisModelPreset {
+  id: Exclude<CoriolisModelId, 'custom_coriolis'>;
+  name: string;
+  shortTag: string;
+  defaultSlaveId: number;
+  funcCode: '03' | '04';
+  byteOrder: 'ABCD' | 'CDAB';
+  startInfo: string;
+  gaugeMax: number;
+  idRegAddr: string;
+  channels: SensorChannel[];
+}
+
+export const CORIOLIS_MODELS: Record<Exclude<CoriolisModelId, 'custom_coriolis'>, CoriolisModelPreset> = {
+  sure_smf: {
+    id: 'sure_smf',
+    name: 'Sure / SMF (FT-01, по умолчанию)',
+    shortTag: 'SURE SMF',
+    defaultSlaveId: 1,
+    funcCode: '04',
+    byteOrder: 'ABCD',
+    startInfo: '0x00A7 (30168–30175 · 4 × Float32 ABCD)',
+    gaugeMax: 60,
+    idRegAddr: '0x0001',
+    channels: [
+      {
+        id: 'cor_mass',
+        name: 'Массовый расход',
+        funcCode: '04',
+        addr: '0x00A7',
+        modbusLabel: '30168–30169',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 60,
+        rawUnit: 'кг/с',
+        unit: 'кг/мин',
+        enabled: true,
+      },
+      {
+        id: 'cor_dens',
+        name: 'Плотность среды',
+        funcCode: '04',
+        addr: '0x00A9',
+        modbusLabel: '30170–30171',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1000,
+        rawUnit: 'г/см³',
+        unit: 'кг/м³',
+        enabled: true,
+      },
+      {
+        id: 'cor_temp',
+        name: 'Температура среды',
+        funcCode: '04',
+        addr: '0x00AB',
+        modbusLabel: '30172–30173',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: '°C',
+        unit: '°C',
+        enabled: true,
+        beacon: true,
+      },
+      {
+        id: 'cor_vol',
+        name: 'Объёмный расход',
+        funcCode: '04',
+        addr: '0x00AD',
+        modbusLabel: '30174–30175',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'м³/ч',
+        unit: 'м³/ч',
+        enabled: true,
+      },
+    ],
+  },
+  krohne_optimass: {
+    id: 'krohne_optimass',
+    name: 'KROHNE OPTIMASS (MFC 300 / 400)',
+    shortTag: 'KROHNE',
+    defaultSlaveId: 1,
+    funcCode: '04',
+    byteOrder: 'ABCD',
+    startInfo: '0x7530 (330001–330008 · Float32 ABCD)',
+    gaugeMax: 60,
+    idRegAddr: '0x0001',
+    channels: [
+      {
+        id: 'cor_mass',
+        name: 'Массовый расход',
+        funcCode: '04',
+        addr: '0x7530',
+        modbusLabel: '330001–330002',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 60,
+        rawUnit: 'кг/с',
+        unit: 'кг/мин',
+        enabled: true,
+      },
+      {
+        id: 'cor_dens',
+        name: 'Плотность среды',
+        funcCode: '04',
+        addr: '0x7532',
+        modbusLabel: '330003–330004',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/м³',
+        unit: 'кг/м³',
+        enabled: true,
+      },
+      {
+        id: 'cor_temp',
+        name: 'Температура среды',
+        funcCode: '04',
+        addr: '0x7534',
+        modbusLabel: '330005–330006',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: '°C',
+        unit: '°C',
+        enabled: true,
+        beacon: true,
+      },
+      {
+        id: 'cor_vol',
+        name: 'Объёмный расход',
+        funcCode: '04',
+        addr: '0x7536',
+        modbusLabel: '330007–330008',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'м³/ч',
+        unit: 'м³/ч',
+        enabled: true,
+      },
+    ],
+  },
+  emerson_micromotion: {
+    id: 'emerson_micromotion',
+    name: 'Emerson Micro Motion (1700 / 2700)',
+    shortTag: 'MICRO MOTION',
+    defaultSlaveId: 1,
+    funcCode: '03',
+    byteOrder: 'ABCD',
+    startInfo: '0x00F6 (40247–40254 · Float32 ABCD)',
+    gaugeMax: 60,
+    idRegAddr: '0x0001',
+    channels: [
+      {
+        id: 'cor_mass',
+        name: 'Массовый расход',
+        funcCode: '03',
+        addr: '0x00F6',
+        modbusLabel: '40247–40248',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/мин',
+        unit: 'кг/мин',
+        enabled: true,
+      },
+      {
+        id: 'cor_dens',
+        name: 'Плотность среды',
+        funcCode: '03',
+        addr: '0x00F8',
+        modbusLabel: '40249–40250',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1000,
+        rawUnit: 'г/см³',
+        unit: 'кг/м³',
+        enabled: true,
+      },
+      {
+        id: 'cor_temp',
+        name: 'Температура среды',
+        funcCode: '03',
+        addr: '0x00FA',
+        modbusLabel: '40251–40252',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: '°C',
+        unit: '°C',
+        enabled: true,
+        beacon: true,
+      },
+      {
+        id: 'cor_vol',
+        name: 'Объёмный расход',
+        funcCode: '03',
+        addr: '0x00FC',
+        modbusLabel: '40253–40254',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'м³/ч',
+        unit: 'м³/ч',
+        enabled: true,
+      },
+    ],
+  },
+  eh_promass: {
+    id: 'eh_promass',
+    name: 'Endress+Hauser Promass (83 / 100 / 300)',
+    shortTag: 'E+H PROMASS',
+    defaultSlaveId: 1,
+    funcCode: '03',
+    byteOrder: 'ABCD',
+    startInfo: '0x07D6 (2007–2022 · Float32 ABCD)',
+    gaugeMax: 60,
+    idRegAddr: '0x0001',
+    channels: [
+      {
+        id: 'cor_mass',
+        name: 'Массовый расход',
+        funcCode: '03',
+        addr: '0x07D6',
+        modbusLabel: '42007–42008',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/мин',
+        unit: 'кг/мин',
+        enabled: true,
+      },
+      {
+        id: 'cor_dens',
+        name: 'Плотность среды',
+        funcCode: '03',
+        addr: '0x07DE',
+        modbusLabel: '42015–42016',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/м³',
+        unit: 'кг/м³',
+        enabled: true,
+      },
+      {
+        id: 'cor_temp',
+        name: 'Температура среды',
+        funcCode: '03',
+        addr: '0x07E4',
+        modbusLabel: '42021–42022',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: '°C',
+        unit: '°C',
+        enabled: true,
+        beacon: true,
+      },
+      {
+        id: 'cor_vol',
+        name: 'Объёмный расход',
+        funcCode: '03',
+        addr: '0x07D8',
+        modbusLabel: '42009–42010',
+        dataType: 'FLOAT32_ABCD',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'м³/ч',
+        unit: 'м³/ч',
+        enabled: true,
+      },
+    ],
+  },
+  emis_mass260: {
+    id: 'emis_mass260',
+    name: 'ЭМИС-МАСС 260',
+    shortTag: 'ЭМИС-260',
+    defaultSlaveId: 1,
+    funcCode: '04',
+    byteOrder: 'CDAB',
+    startInfo: '0x0000 (30001–30008 · Float32 CDAB)',
+    gaugeMax: 60,
+    idRegAddr: '0x0001',
+    channels: [
+      {
+        id: 'cor_mass',
+        name: 'Массовый расход',
+        funcCode: '04',
+        addr: '0x0000',
+        modbusLabel: '30001–30002',
+        dataType: 'FLOAT32_CDAB',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/мин',
+        unit: 'кг/мин',
+        enabled: true,
+      },
+      {
+        id: 'cor_dens',
+        name: 'Плотность среды',
+        funcCode: '04',
+        addr: '0x0004',
+        modbusLabel: '30005–30006',
+        dataType: 'FLOAT32_CDAB',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'кг/м³',
+        unit: 'кг/м³',
+        enabled: true,
+      },
+      {
+        id: 'cor_temp',
+        name: 'Температура среды',
+        funcCode: '04',
+        addr: '0x0006',
+        modbusLabel: '30007–30008',
+        dataType: 'FLOAT32_CDAB',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: '°C',
+        unit: '°C',
+        enabled: true,
+        beacon: true,
+      },
+      {
+        id: 'cor_vol',
+        name: 'Объёмный расход',
+        funcCode: '04',
+        addr: '0x0002',
+        modbusLabel: '30003–30004',
+        dataType: 'FLOAT32_CDAB',
+        scale: 1,
+        multiplier: 1,
+        rawUnit: 'м³/ч',
+        unit: 'м³/ч',
+        enabled: true,
+      },
+    ],
+  },
+};
+
+export interface SensorPreset {
+  id: Exclude<SensorPresetId, 'custom'>;
+  name: string;
+  defaultSlaveId: number;
+  gaugeMax: number;
+  idRegAddr: string;
+  channels: SensorChannel[];
+}
+
+export const SENSOR_PRESETS: Record<Exclude<SensorPresetId, 'custom'>, SensorPreset> = {
+  pressure_lft2800: {
+    id: 'pressure_lft2800',
+    name: 'Датчик давления LFT2800 (по умолчанию)',
+    defaultSlaveId: 1,
+    gaugeMax: 100,
+    idRegAddr: '0x0005',
+    channels: [
+      { id: 'ch1', name: 'Давление (INT16)', funcCode: '03', addr: '0x0000', dataType: 'INT16', scale: 100, multiplier: 1, unit: 'кПа', enabled: true },
+      { id: 'ch2', name: 'Температура (INT16)', funcCode: '03', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+      { id: 'ch3', name: 'Давление (Float32)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кПа', enabled: true },
+      { id: 'ch4', name: 'Температура (Float32)', funcCode: '03', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+    ],
+  },
+  coriolis: {
+    id: 'coriolis',
+    name: 'Кориолисовый расходомер (Sure / SMF)',
+    defaultSlaveId: CORIOLIS_MODELS.sure_smf.defaultSlaveId,
+    gaugeMax: CORIOLIS_MODELS.sure_smf.gaugeMax,
+    idRegAddr: CORIOLIS_MODELS.sure_smf.idRegAddr,
+    channels: CORIOLIS_MODELS.sure_smf.channels.map((c) => ({ ...c })),
+  },
+  temp_hum_xy: {
+    id: 'temp_hum_xy',
+    name: 'Температура / Влажность (XY-MD02 / SHT20)',
+    defaultSlaveId: 11,
+    gaugeMax: 100,
+    idRegAddr: '0x0101',
+    channels: [
+      { id: 'ch1', name: 'Температура', funcCode: '04', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+      { id: 'ch2', name: 'Влажность', funcCode: '04', addr: '0x0002', dataType: 'UINT16', scale: 10, multiplier: 1, unit: '%', enabled: true },
+    ],
+  },
+  oven_mv110: {
+    id: 'oven_mv110',
+    name: 'Модуль входов (ОВЕН МВ110, Float32 CDAB)',
+    defaultSlaveId: 12,
+    gaugeMax: 16,
+    idRegAddr: '0x0010',
+    channels: [
+      { id: 'ch1', name: 'Вход 1 (Давление)', funcCode: '03', addr: '0x0004', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'бар', enabled: true },
+      { id: 'ch2', name: 'Вход 2 (Темп.)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+      { id: 'ch3', name: 'Вход 3', funcCode: '03', addr: '0x0010', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'ед.', enabled: false },
+    ],
+  },
+  sdm_meter: {
+    id: 'sdm_meter',
+    name: 'Счётчик / Анализатор сети (SDM)',
+    defaultSlaveId: 13,
+    gaugeMax: 260,
+    idRegAddr: '0x0014',
+    channels: [
+      { id: 'ch1', name: 'Напряжение L1', funcCode: '04', addr: '0x0000', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'В', enabled: true },
+      { id: 'ch2', name: 'Ток L1', funcCode: '04', addr: '0x0006', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'А', enabled: true },
+      { id: 'ch3', name: 'Мощность', funcCode: '04', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Вт', enabled: true },
+      { id: 'ch4', name: 'Частота сети', funcCode: '04', addr: '0x0046', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Гц', enabled: true },
+    ],
+  },
+};
+
+export const DEFAULT_SENSOR_CONFIG: SensorConfig = {
+  preset: 'pressure_lft2800',
+  coriolisModel: 'sure_smf',
+  slaveId: 1,
+  gaugeMax: 100,
+  idRegAddr: '0x0005',
+  channels: SENSOR_PRESETS.pressure_lft2800.channels.map((c) => ({ ...c })),
+};
+
 export const DEFAULT_CONFIG: AppConfig = {
   profile: 'oni_a650',
   port: 'COM3',
@@ -196,6 +671,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   stopOnClose: true,
   maxFreqHz: 50,
   registers: { ...VFD_PROFILES.oni_a650.registers },
+  sensor: {
+    ...DEFAULT_SENSOR_CONFIG,
+    channels: DEFAULT_SENSOR_CONFIG.channels.map((c) => ({ ...c })),
+  },
 };
 
 export function decodeVfdStatus(code: number): {
@@ -690,4 +1169,396 @@ export function simulateModbusExchange(params: {
     values,
     latencyMs,
   };
+}
+
+// --- Декодирование и симуляция промышленных Modbus-датчиков (RS-485) ---
+
+export function sensorDataTypeRegs(dt: SensorDataType): 1 | 2 {
+  switch (dt) {
+    case 'UINT32_ABCD':
+    case 'UINT32_CDAB':
+    case 'INT32_ABCD':
+    case 'INT32_CDAB':
+    case 'FLOAT32_ABCD':
+    case 'FLOAT32_CDAB':
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+function float32ToRegs(val: number, wordSwap: boolean): [number, number] {
+  const buf = new ArrayBuffer(4);
+  const dv = new DataView(buf);
+  dv.setFloat32(0, val, false);
+  const hi = dv.getUint16(0, false);
+  const lo = dv.getUint16(2, false);
+  return wordSwap ? [lo, hi] : [hi, lo];
+}
+
+function regsToFloat32(r0: number, r1: number, wordSwap: boolean): number {
+  const buf = new ArrayBuffer(4);
+  const dv = new DataView(buf);
+  if (wordSwap) {
+    dv.setUint16(0, r1 & 0xffff, false);
+    dv.setUint16(2, r0 & 0xffff, false);
+  } else {
+    dv.setUint16(0, r0 & 0xffff, false);
+    dv.setUint16(2, r1 & 0xffff, false);
+  }
+  return dv.getFloat32(0, false);
+}
+
+export function decodeSensorChannel(
+  dt: SensorDataType,
+  regs: number[],
+  scale: number,
+  multiplier = 1
+): { value: number; rawValue: number; rawHex: string; rawDec: string } {
+  const div = scale > 0 ? scale : 1;
+  const mult = multiplier > 0 ? multiplier : 1;
+  if (regs.length === 0) return { value: 0, rawValue: 0, rawHex: '—', rawDec: '—' };
+  const hex4 = (v: number) => `0x${(v & 0xffff).toString(16).toUpperCase().padStart(4, '0')}`;
+
+  if (regs.length === 1 || sensorDataTypeRegs(dt) === 1) {
+    const r0 = regs[0] & 0xffff;
+    if (dt === 'INT16') {
+      const iv = r0 >= 0x8000 ? r0 - 0x10000 : r0;
+      return { value: (iv * mult) / div, rawValue: iv, rawHex: hex4(r0), rawDec: String(iv) };
+    }
+    return { value: (r0 * mult) / div, rawValue: r0, rawHex: hex4(r0), rawDec: String(r0) };
+  }
+
+  const r0 = regs[0] & 0xffff;
+  const r1 = regs[1] & 0xffff;
+  const rawHex = `${hex4(r0)} ${hex4(r1)}`;
+  const abcd = ((r0 << 16) | r1) >>> 0;
+  const cdab = ((r1 << 16) | r0) >>> 0;
+  const toI32 = (u: number) => (u >= 0x80000000 ? u - 0x100000000 : u);
+
+  switch (dt) {
+    case 'UINT32_ABCD':
+      return { value: (abcd * mult) / div, rawValue: abcd, rawHex, rawDec: String(abcd) };
+    case 'UINT32_CDAB':
+      return { value: (cdab * mult) / div, rawValue: cdab, rawHex, rawDec: String(cdab) };
+    case 'INT32_ABCD': {
+      const iv = toI32(abcd);
+      return { value: (iv * mult) / div, rawValue: iv, rawHex, rawDec: String(iv) };
+    }
+    case 'INT32_CDAB': {
+      const iv = toI32(cdab);
+      return { value: (iv * mult) / div, rawValue: iv, rawHex, rawDec: String(iv) };
+    }
+    case 'FLOAT32_ABCD': {
+      const f = regsToFloat32(r0, r1, false);
+      if (!Number.isFinite(f)) return { value: 0, rawValue: 0, rawHex, rawDec: 'NaN' };
+      return { value: (f * mult) / div, rawValue: f, rawHex, rawDec: f.toFixed(4) };
+    }
+    case 'FLOAT32_CDAB': {
+      const f = regsToFloat32(r0, r1, true);
+      if (!Number.isFinite(f)) return { value: 0, rawValue: 0, rawHex, rawDec: 'NaN' };
+      return { value: (f * mult) / div, rawValue: f, rawHex, rawDec: f.toFixed(4) };
+    }
+    default:
+      return { value: (r0 * mult) / div, rawValue: r0, rawHex: hex4(r0), rawDec: String(r0) };
+  }
+}
+
+export interface DecodedTwoRegs {
+  rawHex: string;
+  uint16_0: number;
+  int16_0: number;
+  uint32_abcd: number;
+  uint32_cdab: number;
+  int32_abcd: number;
+  int32_cdab: number;
+  float_abcd: string;
+  float_cdab: string;
+}
+
+export function decodeTwoRegsAllFormats(r0Raw: number, r1Raw: number): DecodedTwoRegs {
+  const r0 = r0Raw & 0xffff;
+  const r1 = r1Raw & 0xffff;
+  const hex4 = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, '0')}`;
+  const abcd = ((r0 << 16) | r1) >>> 0;
+  const cdab = ((r1 << 16) | r0) >>> 0;
+  const toI32 = (u: number) => (u >= 0x80000000 ? u - 0x100000000 : u);
+  const fAbcd = regsToFloat32(r0, r1, false);
+  const fCdab = regsToFloat32(r0, r1, true);
+  return {
+    rawHex: `${hex4(r0)} ${hex4(r1)}`,
+    uint16_0: r0,
+    int16_0: r0 >= 0x8000 ? r0 - 0x10000 : r0,
+    uint32_abcd: abcd,
+    uint32_cdab: cdab,
+    int32_abcd: toI32(abcd),
+    int32_cdab: toI32(cdab),
+    float_abcd: Number.isFinite(fAbcd) ? fAbcd.toFixed(4) : 'NaN',
+    float_cdab: Number.isFinite(fCdab) ? fCdab.toFixed(4) : 'NaN',
+  };
+}
+
+export interface VirtualSensorDevice {
+  kind: Exclude<SensorPresetId, 'custom'>;
+  slaveId: number;
+  idRegAddr: number;
+  funcCode: 3 | 4;
+}
+
+export function createInitialVirtualSensors(): VirtualSensorDevice[] {
+  return [
+    { kind: 'pressure_lft2800', slaveId: 1, idRegAddr: 0x0005, funcCode: 3 },
+    { kind: 'coriolis', slaveId: 1, idRegAddr: 0x0001, funcCode: 4 },
+    { kind: 'temp_hum_xy', slaveId: 11, idRegAddr: 0x0101, funcCode: 4 },
+    { kind: 'oven_mv110', slaveId: 12, idRegAddr: 0x0010, funcCode: 3 },
+    { kind: 'sdm_meter', slaveId: 13, idRegAddr: 0x0014, funcCode: 4 },
+  ];
+}
+
+function buildVirtualSensorRegs(dev: VirtualSensorDevice, tSec: number): Map<number, number> {
+  const m = new Map<number, number>();
+  if (dev.kind === 'pressure_lft2800') {
+    // T2800/T3000/T3100 (LFT2800) Protocol V1.3
+    const pressureKpa = 46.5 + Math.sin(tSec * 0.45) * 14.5 + Math.cos(tSec * 1.1) * 1.8;
+    const tempC = 23.4 + Math.sin(tSec * 0.2) * 1.3;
+    const [pHi, pLo] = float32ToRegs(pressureKpa, false);
+    const [tHi, tLo] = float32ToRegs(tempC, false);
+    m.set(0x0000, Math.round(pressureKpa * 100) & 0xffff);
+    m.set(0x0001, Math.round(tempC * 10) & 0xffff);
+    m.set(0x0004, 2); // 9600 bps
+    m.set(0x0005, dev.slaveId);
+    m.set(0x0007, 2); // 2 decimal places
+    m.set(0x0008, 32); // 32 sampling points
+    m.set(0x0009, 3); // kPa
+    m.set(0x000a, pHi);
+    m.set(0x000b, pLo);
+    m.set(0x000c, tHi);
+    m.set(0x000d, tLo);
+    m.set(0x000e, 1); // High word first (ABCD)
+    m.set(0x0010, 500);
+    m.set(0x0011, 9500);
+  } else if (dev.kind === 'coriolis') {
+    // Кориолисовый массовый расходомер: живые значения для всех поддерживаемых карт регистров
+    const massKgS = Math.max(0, 0.31 + Math.sin(tSec * 0.38) * 0.14 + Math.cos(tSec * 0.9) * 0.015);
+    const massKgMin = massKgS * 60;
+    const densityGCm3 = 1.0004 + Math.sin(tSec * 0.18) * 0.0025;
+    const densityKgM3 = densityGCm3 * 1000;
+    const tempC = 21.4 + Math.sin(tSec * 0.22) * 0.8;
+    const volM3H = (massKgS * 3600) / densityKgM3;
+
+    // 1. Sure / SMF (FT-01): 0x00A7..0x00AE Float32 ABCD
+    const [sm0, sm1] = float32ToRegs(massKgS, false);
+    const [sd0, sd1] = float32ToRegs(densityGCm3, false);
+    const [st0, st1] = float32ToRegs(tempC, false);
+    const [sv0, sv1] = float32ToRegs(volM3H, false);
+    m.set(0x00a7, sm0);
+    m.set(0x00a8, sm1);
+    m.set(0x00a9, sd0);
+    m.set(0x00aa, sd1);
+    m.set(0x00ab, st0);
+    m.set(0x00ac, st1);
+    m.set(0x00ad, sv0);
+    m.set(0x00ae, sv1);
+
+    // 2. KROHNE OPTIMASS (MFC 300/400): 0x7530..0x7537 Float32 ABCD
+    const [kd0, kd1] = float32ToRegs(densityKgM3, false);
+    m.set(0x7530, sm0);
+    m.set(0x7531, sm1);
+    m.set(0x7532, kd0);
+    m.set(0x7533, kd1);
+    m.set(0x7534, st0);
+    m.set(0x7535, st1);
+    m.set(0x7536, sv0);
+    m.set(0x7537, sv1);
+
+    // 3. Emerson Micro Motion: 0x00F6..0x00FD Float32 ABCD
+    const [mm0, mm1] = float32ToRegs(massKgMin, false);
+    m.set(0x00f6, mm0);
+    m.set(0x00f7, mm1);
+    m.set(0x00f8, sd0);
+    m.set(0x00f9, sd1);
+    m.set(0x00fa, st0);
+    m.set(0x00fb, st1);
+    m.set(0x00fc, sv0);
+    m.set(0x00fd, sv1);
+
+    // 4. Endress+Hauser Promass: 0x07D6..0x07E5 Float32 ABCD
+    m.set(0x07d6, mm0);
+    m.set(0x07d7, mm1);
+    m.set(0x07d8, sv0);
+    m.set(0x07d9, sv1);
+    m.set(0x07de, kd0);
+    m.set(0x07df, kd1);
+    m.set(0x07e4, st0);
+    m.set(0x07e5, st1);
+
+    // 5. ЭМИС-МАСС 260: 0x0000..0x0007 Float32 CDAB
+    const [em0, em1] = float32ToRegs(massKgMin, true);
+    const [ev0, ev1] = float32ToRegs(volM3H, true);
+    const [ed0, ed1] = float32ToRegs(densityKgM3, true);
+    const [et0, et1] = float32ToRegs(tempC, true);
+    m.set(0x0000, em0);
+    m.set(0x0001, em1);
+    m.set(0x0002, ev0);
+    m.set(0x0003, ev1);
+    m.set(0x0004, ed0);
+    m.set(0x0005, ed1);
+    m.set(0x0006, et0);
+    m.set(0x0007, et1);
+  } else if (dev.kind === 'temp_hum_xy') {
+    const tempC = 22.8 + Math.sin(tSec * 0.3) * 2.1;
+    const humPct = 48.5 + Math.cos(tSec * 0.25) * 4.5;
+    m.set(0x0000, 0x0001);
+    m.set(0x0001, Math.round(tempC * 10) & 0xffff);
+    m.set(0x0002, Math.round(humPct * 10) & 0xffff);
+    m.set(dev.idRegAddr, dev.slaveId);
+  } else if (dev.kind === 'oven_mv110') {
+    const pBar = 6.25 + Math.sin(tSec * 0.4) * 1.8;
+    const tC = 38.4 + Math.cos(tSec * 0.25) * 1.5;
+    const [p0, p1] = float32ToRegs(pBar, true);
+    const [t0, t1] = float32ToRegs(tC, true);
+    const [c0, c1] = float32ToRegs(12.5, true);
+    m.set(0x0000, 0x0000);
+    m.set(0x0004, p0);
+    m.set(0x0005, p1);
+    m.set(0x000a, t0);
+    m.set(0x000b, t1);
+    m.set(0x0010, c0);
+    m.set(0x0011, c1);
+  } else {
+    const volt = 229.4 + Math.sin(tSec * 0.5) * 2.6;
+    const curr = 4.85 + Math.sin(tSec * 0.7) * 0.9;
+    const pwr = volt * curr * 0.96;
+    const hz = 50.0 + Math.sin(tSec * 0.9) * 0.04;
+    const [v0, v1] = float32ToRegs(volt, false);
+    const [i0, i1] = float32ToRegs(curr, false);
+    const [w0, w1] = float32ToRegs(pwr, false);
+    const [f0, f1] = float32ToRegs(hz, false);
+    m.set(0x0000, v0);
+    m.set(0x0001, v1);
+    m.set(0x0006, i0);
+    m.set(0x0007, i1);
+    m.set(0x000c, w0);
+    m.set(0x000d, w1);
+    m.set(0x0046, f0);
+    m.set(0x0047, f1);
+  }
+  return m;
+}
+
+export function simulateSensorExchange(params: {
+  slaveId: number;
+  funcCode: 3 | 4 | 6;
+  address: number;
+  quantity?: number;
+  singleValue?: number;
+  faultMode: FaultMode;
+  timeoutMs: number;
+  sensors: VirtualSensorDevice[];
+  preferredKind?: SensorPresetId;
+}): SimExchangeResult {
+  const { slaveId, funcCode, address, faultMode, timeoutMs, sensors, preferredKind } = params;
+  const qty = params.quantity ?? 1;
+  const txBody =
+    funcCode === 6
+      ? [slaveId, 6, ...u16ToBytes(address), ...u16ToBytes(params.singleValue ?? 0)]
+      : [slaveId, funcCode, ...u16ToBytes(address), ...u16ToBytes(qty)];
+  const txFrame = withCrc(txBody);
+
+  // Широковещательный сброс адреса LFT2800 (00 06 00 05 00 01 59 DA): без ответа от устройства
+  if (slaveId === 0 && funcCode === 6 && address === 0x0005) {
+    const val = params.singleValue ?? 1;
+    const lft = sensors.find((s) => s.kind === 'pressure_lft2800');
+    if (lft && val >= 1 && val <= 247) {
+      lft.slaveId = val;
+    }
+    return {
+      ok: true,
+      txFrame,
+      values: [val],
+      latencyMs: 18,
+    };
+  }
+
+  // Подбор виртуального датчика с учётом выбранного типа (если LFT2800 и Кориолис оба на ID=1)
+  const matchingById = sensors.filter((s) => s.slaveId === slaveId);
+  let dev: VirtualSensorDevice | undefined;
+  if (matchingById.length > 0) {
+    if (preferredKind && preferredKind !== 'custom') {
+      dev = matchingById.find((s) => s.kind === preferredKind);
+    }
+    if (!dev && (funcCode === 3 || funcCode === 4)) {
+      dev = matchingById.find((s) => s.funcCode === funcCode);
+    }
+    if (!dev) {
+      dev = matchingById[0];
+    }
+  }
+
+  if (faultMode === 'timeout' || !dev) {
+    return {
+      ok: false,
+      txFrame,
+      latencyMs: timeoutMs,
+      error: `Таймаут ответа (${timeoutMs} мс): датчик Slave ID=${slaveId} не ответил. Попробуйте «Быстрый поиск датчика».`,
+    };
+  }
+
+  const latencyMs = 11 + Math.floor(Math.random() * 14);
+  if (faultMode === 'exception_addr') {
+    const rxFrame = withCrc([slaveId, funcCode | 0x80, 0x02]);
+    return {
+      ok: false,
+      txFrame,
+      rxFrame,
+      exceptionCode: 0x02,
+      latencyMs,
+      error: `Исключение Modbus (FC 0x${(funcCode | 0x80).toString(16).toUpperCase()}, код 0x02): ${exceptionText(0x02)}`,
+    };
+  }
+
+  if (funcCode === 6) {
+    const val = params.singleValue ?? 0;
+    if (address === dev.idRegAddr && val >= 1 && val <= 247) {
+      dev.slaveId = val;
+    }
+    const rxFrame = withCrc([slaveId, 6, ...u16ToBytes(address), ...u16ToBytes(val)]);
+    if (faultMode === 'crc') {
+      const bad = [...rxFrame];
+      bad[bad.length - 1] ^= 0xff;
+      return { ok: false, txFrame, rxFrame: bad, latencyMs, error: 'Ошибка контрольной суммы CRC на линии RS-485.' };
+    }
+    return { ok: true, txFrame, rxFrame, values: [val], latencyMs };
+  }
+
+  // Кориолис в симуляторе поддерживает и FC 04 (Sure/KROHNE/ЭМИС), и FC 03 (Micro Motion/Promass)
+  if (dev.kind !== 'coriolis' && funcCode !== dev.funcCode) {
+    const rxFrame = withCrc([slaveId, funcCode | 0x80, 0x01]);
+    return {
+      ok: false,
+      txFrame,
+      rxFrame,
+      exceptionCode: 0x01,
+      latencyMs,
+      error: `Исключение Modbus (код 0x01): датчик ID=${slaveId} использует FC 0${dev.funcCode}.`,
+    };
+  }
+
+  const regs = buildVirtualSensorRegs(dev, Date.now() / 1000);
+  const values: number[] = [];
+  const rxBody: number[] = [slaveId, funcCode, qty * 2];
+  for (let i = 0; i < qty; i++) {
+    const v = regs.get(address + i) ?? 0;
+    values.push(v);
+    rxBody.push(...u16ToBytes(v));
+  }
+  const rxFrame = withCrc(rxBody);
+
+  if (faultMode === 'crc') {
+    const bad = [...rxFrame];
+    bad[bad.length - 1] ^= 0xff;
+    return { ok: false, txFrame, rxFrame: bad, latencyMs, error: 'Ошибка контрольной суммы CRC на линии RS-485.' };
+  }
+
+  return { ok: true, txFrame, rxFrame, values, latencyMs };
 }

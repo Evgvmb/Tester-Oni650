@@ -18,6 +18,7 @@ import {
   SnifferEntry,
   VirtualVfdState,
   bytesToHex,
+  decodeVfdStatus,
   parseUint16,
   simulateModbusExchange,
 } from '../lib/modbusSim';
@@ -61,6 +62,7 @@ export function HmiWorkspace({
 
   const [currentFreq, setCurrentFreq] = useState<number | null>(0.0);
   const [rawFreqReg, setRawFreqReg] = useState<number | null>(0);
+  const [statusRegVal, setStatusRegVal] = useState<number | null>(0x0003);
   const [freqSetpointInput, setFreqSetpointInput] = useState('25.00');
   const [autoPoll, setAutoPoll] = useState(false);
 
@@ -152,22 +154,99 @@ export function HmiWorkspace({
       const freq = rawVal / (cfg.registers.freqReadScale || 100);
       setCurrentFreq(freq);
       setRawFreqReg(rawVal);
+
+      // Дополнительно считываем регистр статуса ЧРП (по умолчанию 0x2100)
+      let statusSummary = '';
+      const statusAddrParsed = parseUint16(cfg.registers.statusReadAddr);
+      if (statusAddrParsed.ok) {
+        const statusFc: 3 | 4 = cfg.registers.statusReadFunc === '04' ? 4 : 3;
+        const sRes = simulateModbusExchange({
+          slaveId: cfg.slaveId,
+          funcCode: statusFc,
+          address: statusAddrParsed.value,
+          quantity: 1,
+          faultMode,
+          timeoutMs: cfg.timeoutMs,
+          vfd: vfdRef.current,
+          regMap: cfg.registers,
+        });
+        entries.push({ kind: 'TX', text: bytesToHex(sRes.txFrame) });
+        if (sRes.rxFrame) {
+          entries.push({ kind: 'RX', text: bytesToHex(sRes.rxFrame) });
+        }
+        if (sRes.ok) {
+          const sVal = sRes.values?.[0] ?? 0;
+          setStatusRegVal(sVal);
+          statusSummary = `, статус: ${decodeVfdStatus(sVal).label}`;
+        } else {
+          entries.push({ kind: 'ERR', text: `Чтение статуса: ${sRes.error ?? 'Ошибка обмена'}` });
+        }
+      }
+
       pushLogs(entries);
 
       if (mode === 'test') {
         setDiag({
-          text: `Связь ОК (время ответа: ${res.latencyMs} мс, текущая частота: ${freq.toFixed(2)} Гц)`,
+          text: `Связь ОК (время ответа: ${res.latencyMs} мс, частота: ${freq.toFixed(2)} Гц${statusSummary})`,
           tone: 'ok',
         });
       } else if (mode === 'read') {
         setDiag({
-          text: `Частота считана: ${freq.toFixed(2)} Гц (регистр ${rawVal}, ответ ${res.latencyMs} мс)`,
+          text: `Частота считана: ${freq.toFixed(2)} Гц (регистр ${rawVal}${statusSummary}, ответ ${res.latencyMs} мс)`,
           tone: 'ok',
         });
       }
     },
-    [cfg, connected, faultMode, pushLogs]
+    [cfg, connected, faultMode, pushLogs, setDiag, vfdRef]
   );
+
+  const handleReadStatus = useCallback(() => {
+    if (!connected) {
+      setDiag({ text: 'COM-порт не подключен. Нажмите «Подключиться».', tone: 'err' });
+      return;
+    }
+    const addrParsed = parseUint16(cfg.registers.statusReadAddr);
+    if (!addrParsed.ok) {
+      setDiag({ text: `Адрес статуса ЧРП: ${addrParsed.error}`, tone: 'err' });
+      return;
+    }
+    const fc: 3 | 4 = cfg.registers.statusReadFunc === '04' ? 4 : 3;
+    const res = simulateModbusExchange({
+      slaveId: cfg.slaveId,
+      funcCode: fc,
+      address: addrParsed.value,
+      quantity: 1,
+      faultMode,
+      timeoutMs: cfg.timeoutMs,
+      vfd: vfdRef.current,
+      regMap: cfg.registers,
+    });
+
+    const entries: Array<Omit<SnifferEntry, 'id' | 'timestamp'>> = [
+      { kind: 'TX', text: bytesToHex(res.txFrame) },
+    ];
+    if (res.rxFrame) {
+      entries.push({ kind: 'RX', text: bytesToHex(res.rxFrame) });
+    }
+    if (!res.ok) {
+      entries.push({ kind: 'ERR', text: `Чтение статуса: ${res.error ?? 'Ошибка обмена'}` });
+      pushLogs(entries);
+      setDiag({ text: `Ошибка чтения статуса: ${res.error ?? 'нет ответа'}`, tone: 'err' });
+      return;
+    }
+
+    const sVal = res.values?.[0] ?? 0;
+    const decoded = decodeVfdStatus(sVal);
+    setStatusRegVal(sVal);
+    pushLogs(entries);
+    setDiag({
+      text: `Статус ЧРП (${cfg.registers.statusReadAddr}): ${decoded.label} (0x${sVal
+        .toString(16)
+        .toUpperCase()
+        .padStart(4, '0')}, ${res.latencyMs} мс)`,
+      tone: decoded.tone === 'fault' ? 'err' : 'ok',
+    });
+  }, [cfg, connected, faultMode, pushLogs, setDiag, vfdRef]);
 
   // Автоопрос раз в 1 секунду
   useEffect(() => {
@@ -813,6 +892,44 @@ export function HmiWorkspace({
                 </div>
               </div>
 
+              <div className="border-t border-dashed border-[#1e2c40] pt-3 space-y-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="statusReadFunc" className="mb-1 block text-xs text-slate-400">
+                      Статус ЧРП — функция
+                    </label>
+                    <select
+                      id="statusReadFunc"
+                      value={cfg.registers.statusReadFunc}
+                      onChange={(e) =>
+                        setCfg((p) => ({
+                          ...p,
+                          registers: { ...p.registers, statusReadFunc: e.target.value as '03' | '04' },
+                        }))
+                      }
+                      className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
+                    >
+                      <option value="03">FC 0x03 (Holding)</option>
+                      <option value="04">FC 0x04 (Input)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="statusReadAddr" className="mb-1 block text-xs text-slate-400">
+                      Адрес статуса
+                    </label>
+                    <input
+                      id="statusReadAddr"
+                      type="text"
+                      value={cfg.registers.statusReadAddr}
+                      onChange={(e) =>
+                        setCfg((p) => ({ ...p, registers: { ...p.registers, statusReadAddr: e.target.value } }))
+                      }
+                      className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => saveConfig(cfg, true)}
@@ -821,8 +938,11 @@ export function HmiWorkspace({
                 <Save className="h-3.5 w-3.5" />
                 Сохранить в config.json
               </button>
-              <p className="text-[11px] text-slate-500">
-                Допустим ввод адресов и значений в HEX (0x2000) или DEC (8192).
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                По умолчанию (ONI A650): Пуск/Стоп <span className="font-mono text-slate-400">0x2000</span>, Уставка{' '}
+                <span className="font-mono text-slate-400">0x2001</span>, Статус{' '}
+                <span className="font-mono text-slate-400">0x2100</span>, Частота{' '}
+                <span className="font-mono text-slate-400">0x3000</span> (в ПЛК: 0x42000..0x43000). Допустим HEX/DEC.
               </p>
             </div>
           </section>
@@ -871,7 +991,10 @@ export function HmiWorkspace({
                   <span className="font-mono text-xs tabular-nums text-slate-400">
                     {rawFreqReg === null
                       ? 'Регистр: —'
-                      : `Регистр: ${rawFreqReg} (0x${rawFreqReg.toString(16).toUpperCase().padStart(4, '0')})`}
+                      : `Регистр ${cfg.registers.freqReadAddr}: ${rawFreqReg} (0x${rawFreqReg
+                          .toString(16)
+                          .toUpperCase()
+                          .padStart(4, '0')})`}
                   </span>
                   <button
                     type="button"
@@ -879,6 +1002,41 @@ export function HmiWorkspace({
                     className="rounded border border-[#2c405c] bg-[#162233] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-[#1f3047] whitespace-nowrap shrink-0"
                   >
                     СЧИТАТЬ ЧАСТОТУ
+                  </button>
+                </div>
+
+                {/* Строка регистра статуса ЧРП (по умолчанию 0x2100) */}
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1b293d] pt-2.5">
+                  <div className="flex items-center gap-2 font-mono text-xs">
+                    <span className="text-slate-400">Статус ({cfg.registers.statusReadAddr}):</span>
+                    {statusRegVal === null ? (
+                      <span className="text-slate-500">—</span>
+                    ) : (
+                      (() => {
+                        const st = decodeVfdStatus(statusRegVal);
+                        const cls =
+                          st.tone === 'run'
+                            ? 'text-emerald-400'
+                            : st.tone === 'fault'
+                            ? 'text-red-400'
+                            : 'text-slate-200';
+                        return (
+                          <span className={`font-semibold ${cls}`}>
+                            {st.label}{' '}
+                            <span className="font-normal text-slate-500">
+                              (0x{statusRegVal.toString(16).toUpperCase().padStart(4, '0')})
+                            </span>
+                          </span>
+                        );
+                      })()
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleReadStatus}
+                    className="rounded border border-[#2c405c] bg-[#131d2c] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition-colors hover:bg-[#1d2d44] whitespace-nowrap shrink-0"
+                  >
+                    Считать статус
                   </button>
                 </div>
               </div>

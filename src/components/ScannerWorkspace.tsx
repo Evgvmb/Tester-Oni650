@@ -40,6 +40,7 @@ interface ScannerWorkspaceProps {
 
 const PRESETS = [
   { label: 'Монитор ONI (0x3000–0x301F)', start: '0x3000', end: '0x301F' },
+  { label: 'Статус ONI (0x2100–0x210F)', start: '0x2100', end: '0x210F' },
   { label: 'Управление (0x2000–0x200F)', start: '0x2000', end: '0x200F' },
   { label: 'Базовые P0 (0x0000–0x001F)', start: '0x0000', end: '0x001F' },
 ];

@@ -605,8 +605,24 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
           </div>
         </div>
 
+        <div class="subblock">
+          <div class="grid-2">
+            <div>
+              <label for="statusReadFunc">Статус ЧРП — функция</label>
+              <select id="statusReadFunc">
+                <option value="03">FC 0x03 (Holding)</option>
+                <option value="04">FC 0x04 (Input)</option>
+              </select>
+            </div>
+            <div>
+              <label for="statusReadAddr">Адрес статуса</label>
+              <input id="statusReadAddr" type="text" value="0x2100" />
+            </div>
+          </div>
+        </div>
+
         <button id="btnSaveConfig" style="width: 100%; margin-top: 9px;">Сохранить в config.json</button>
-        <div class="hint">Поддерживается ввод в HEX (0x2000) или DEC (8192).</div>
+        <div class="hint">По умолчанию (ONI A650): 0x2000, 0x2001, 0x2100, 0x3000 (в ПЛК: 0x42000..0x43000). Поддерживается HEX/DEC.</div>
       </section>
     </aside>
 
@@ -634,6 +650,10 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
             <div class="row" style="justify-content: space-between;">
               <span id="rawFreqInfo" style="font-family: var(--mono); font-size: 11px; color: var(--muted);">Регистр: —</span>
               <button id="btnReadFreq">СЧИТАТЬ ЧАСТОТУ</button>
+            </div>
+            <div class="row" style="justify-content: space-between; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);">
+              <span id="statusRegInfo" style="font-family: var(--mono); font-size: 11px; color: var(--muted);">Статус (0x2100): —</span>
+              <button id="btnReadStatus" style="padding: 3px 8px; font-size: 11px;">Считать статус</button>
             </div>
           </div>
 
@@ -746,6 +766,7 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
         <div class="preset-row">
           <span style="font-size: 11px; color: var(--muted);">Пресеты ONI A650:</span>
           <button class="preset-btn" data-s="0x3000" data-e="0x301F">Монитор (0x3000–0x301F)</button>
+          <button class="preset-btn" data-s="0x2100" data-e="0x210F">Статус (0x2100–0x210F)</button>
           <button class="preset-btn" data-s="0x2000" data-e="0x200F">Управление (0x2000–0x200F)</button>
           <button class="preset-btn" data-s="0x0000" data-e="0x002F">Базовые P0 (0x0000–0x002F)</button>
           <span style="font-size: 11px; color: #64748b; margin-left: auto;">Повторный скан подсветит изменившиеся значения</span>
@@ -854,7 +875,9 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
         freqSetScale: parseFloat($("freqSetScale").value) || 100,
         freqReadFunc: $("freqReadFunc").value,
         freqReadAddr: $("freqReadAddr").value.trim(),
-        freqReadScale: parseFloat($("freqReadScale").value) || 100
+        freqReadScale: parseFloat($("freqReadScale").value) || 100,
+        statusReadFunc: $("statusReadFunc").value,
+        statusReadAddr: $("statusReadAddr").value.trim()
       }
     };
   }
@@ -878,6 +901,9 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
       $("freqReadFunc").value = cfg.registers.freqReadFunc || "03";
       $("freqReadAddr").value = cfg.registers.freqReadAddr || "0x3000";
       $("freqReadScale").value = String(cfg.registers.freqReadScale || 100);
+      $("statusReadFunc").value = cfg.registers.statusReadFunc || "03";
+      $("statusReadAddr").value = cfg.registers.statusReadAddr || "0x2100";
+      $("statusRegInfo").textContent = "Статус (" + (cfg.registers.statusReadAddr || "0x2100") + "): —";
     }
   }
 
@@ -964,16 +990,38 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
     $("freqReadFunc").value = "03";
     $("freqReadAddr").value = "0x3000";
     $("freqReadScale").value = "100";
-    setDiag("Восстановлена стандартная карта регистров ONI A650 (нажмите «Сохранить»).", "");
+    $("statusReadFunc").value = "03";
+    $("statusReadAddr").value = "0x2100";
+    $("statusRegInfo").textContent = "Статус (0x2100): —";
+    setDiag("Восстановлена стандартная карта регистров ONI A650 (0x2000, 0x2001, 0x2100, 0x3000). Нажмите «Сохранить».", "");
   });
+
+  function updateStatusUI(statusVal, statusText) {
+    const addr = $("statusReadAddr").value.trim() || "0x2100";
+    const hex = "0x" + Number(statusVal).toString(16).toUpperCase().padStart(4, "0");
+    const el = $("statusRegInfo");
+    el.textContent = "Статус (" + addr + "): " + statusText + " (" + hex + ")";
+    if (statusVal === 1 || statusVal === 2) {
+      el.style.color = "#4ade80";
+    } else if (statusVal === 4 || statusVal === 5) {
+      el.style.color = "#f87171";
+    } else {
+      el.style.color = "#cbd5e1";
+    }
+  }
 
   $("btnTestConn").addEventListener("click", async () => {
     setDiag("Выполняется проверка связи...", "");
     const res = await api("/api/test", "POST");
     if (res.ok) {
       $("currentFreq").textContent = Number(res.frequency).toFixed(2);
-      $("rawFreqInfo").textContent = "Регистр: " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
-      setDiag("Связь ОК (время ответа: " + res.latencyMs + " мс, частота: " + Number(res.frequency).toFixed(2) + " Гц)", "ok");
+      $("rawFreqInfo").textContent = "Регистр " + ($("freqReadAddr").value.trim() || "0x3000") + ": " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
+      let stPart = "";
+      if (res.statusOk) {
+        updateStatusUI(res.statusValue, res.statusText);
+        stPart = ", статус: " + res.statusText;
+      }
+      setDiag("Связь ОК (время ответа: " + res.latencyMs + " мс, частота: " + Number(res.frequency).toFixed(2) + " Гц" + stPart + ")", "ok");
     } else {
       setDiag("Ошибка связи: " + (res.error || "нет ответа"), "err");
     }
@@ -986,9 +1034,14 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
       const res = await api("/api/freq/read", "GET");
       if (res.ok) {
         $("currentFreq").textContent = Number(res.frequency).toFixed(2);
-        $("rawFreqInfo").textContent = "Регистр: " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
+        $("rawFreqInfo").textContent = "Регистр " + ($("freqReadAddr").value.trim() || "0x3000") + ": " + res.rawValue + " (0x" + res.rawValue.toString(16).toUpperCase().padStart(4, "0") + ")";
+        let stPart = "";
+        if (res.statusOk) {
+          updateStatusUI(res.statusValue, res.statusText);
+          stPart = ", статус: " + res.statusText;
+        }
         if (!silentOk) {
-          setDiag("Частота считана: " + Number(res.frequency).toFixed(2) + " Гц (" + res.latencyMs + " мс)", "ok");
+          setDiag("Частота считана: " + Number(res.frequency).toFixed(2) + " Гц" + stPart + " (" + res.latencyMs + " мс)", "ok");
         }
       } else {
         setDiag("Ошибка чтения частоты: " + (res.error || ""), "err");
@@ -999,6 +1052,17 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
   }
 
   $("btnReadFreq").addEventListener("click", () => readFrequencyOnce(false));
+
+  $("btnReadStatus").addEventListener("click", async () => {
+    const res = await api("/api/status/read", "GET");
+    if (res.ok) {
+      updateStatusUI(res.statusValue, res.statusText);
+      const hex = "0x" + Number(res.statusValue).toString(16).toUpperCase().padStart(4, "0");
+      setDiag("Статус ЧРП (" + ($("statusReadAddr").value.trim() || "0x2100") + "): " + res.statusText + " (" + hex + ", " + res.latencyMs + " мс)", res.statusValue === 4 || res.statusValue === 5 ? "err" : "ok");
+    } else {
+      setDiag("Ошибка чтения статуса: " + (res.error || ""), "err");
+    }
+  });
 
   function stopAutoPoll() {
     if (pollTimer) {

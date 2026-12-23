@@ -30,15 +30,17 @@ var embeddedHTML []byte
 
 // RegisterMap хранит настраиваемые адреса и параметры регистров ЧРП ONI A650.
 type RegisterMap struct {
-\tCmdFunc       string  \`json:"cmdFunc"\`       // "06" (Write Single Register) или "05" (Write Single Coil)
-\tCmdAddr       string  \`json:"cmdAddr"\`       // По умолчанию "0x2000"
-\tCmdStartVal   string  \`json:"cmdStartVal"\`   // По умолчанию "0x0001"
-\tCmdStopVal    string  \`json:"cmdStopVal"\`    // По умолчанию "0x0005" (или "0x0006")
-\tFreqSetAddr   string  \`json:"freqSetAddr"\`   // По умолчанию "0x2001"
-\tFreqSetScale  float64 \`json:"freqSetScale"\`  // По умолчанию 100 (25.5 Гц -> 2550)
-\tFreqReadFunc  string  \`json:"freqReadFunc"\`  // "03" (Holding) или "04" (Input)
-\tFreqReadAddr  string  \`json:"freqReadAddr"\`  // По умолчанию "0x3000"
-\tFreqReadScale float64 \`json:"freqReadScale"\` // По умолчанию 100 (2550 -> 25.50 Гц)
+\tCmdFunc        string  \`json:"cmdFunc"\`        // "06" (Write Single Register) или "05" (Write Single Coil)
+\tCmdAddr        string  \`json:"cmdAddr"\`        // По умолчанию "0x2000" (в ПЛК 0x42000)
+\tCmdStartVal    string  \`json:"cmdStartVal"\`    // По умолчанию "0x0001"
+\tCmdStopVal     string  \`json:"cmdStopVal"\`     // По умолчанию "0x0005" (или "0x0006")
+\tFreqSetAddr    string  \`json:"freqSetAddr"\`    // По умолчанию "0x2001" (в ПЛК 0x42001)
+\tFreqSetScale   float64 \`json:"freqSetScale"\`   // По умолчанию 100 (25.5 Гц -> 2550)
+\tFreqReadFunc   string  \`json:"freqReadFunc"\`   // "03" (Holding) или "04" (Input)
+\tFreqReadAddr   string  \`json:"freqReadAddr"\`   // По умолчанию "0x3000" (в ПЛК 0x43000)
+\tFreqReadScale  float64 \`json:"freqReadScale"\`  // По умолчанию 100 (2550 -> 25.50 Гц)
+\tStatusReadFunc string  \`json:"statusReadFunc"\` // "03" (Holding) или "04" (Input)
+\tStatusReadAddr string  \`json:"statusReadAddr"\` // По умолчанию "0x2100" (в ПЛК 0x42100)
 }
 
 // AppConfig сохраняется в config.json рядом с исполняемым .exe файлом.
@@ -63,15 +65,17 @@ func defaultConfig() AppConfig {
 \t\tSlaveID:   1,
 \t\tTimeoutMs: 500,
 \t\tRegisters: RegisterMap{
-\t\t\tCmdFunc:       "06",
-\t\t\tCmdAddr:       "0x2000",
-\t\t\tCmdStartVal:   "0x0001",
-\t\t\tCmdStopVal:    "0x0005",
-\t\t\tFreqSetAddr:   "0x2001",
-\t\t\tFreqSetScale:  100,
-\t\t\tFreqReadFunc:  "03",
-\t\t\tFreqReadAddr:  "0x3000",
-\t\t\tFreqReadScale: 100,
+\t\t\tCmdFunc:        "06",
+\t\t\tCmdAddr:        "0x2000",
+\t\t\tCmdStartVal:    "0x0001",
+\t\t\tCmdStopVal:     "0x0005",
+\t\t\tFreqSetAddr:    "0x2001",
+\t\t\tFreqSetScale:   100,
+\t\t\tFreqReadFunc:   "03",
+\t\t\tFreqReadAddr:   "0x3000",
+\t\t\tFreqReadScale:  100,
+\t\t\tStatusReadFunc: "03",
+\t\t\tStatusReadAddr: "0x2100",
 \t\t},
 \t}
 }
@@ -335,14 +339,35 @@ func sanitizeConfig(cfg *AppConfig) {
 \tif cfg.Registers.CmdFunc != "05" && cfg.Registers.CmdFunc != "06" {
 \t\tcfg.Registers.CmdFunc = "06"
 \t}
+\tif strings.TrimSpace(cfg.Registers.CmdAddr) == "" {
+\t\tcfg.Registers.CmdAddr = "0x2000"
+\t}
+\tif strings.TrimSpace(cfg.Registers.CmdStartVal) == "" {
+\t\tcfg.Registers.CmdStartVal = "0x0001"
+\t}
+\tif strings.TrimSpace(cfg.Registers.CmdStopVal) == "" {
+\t\tcfg.Registers.CmdStopVal = "0x0005"
+\t}
+\tif strings.TrimSpace(cfg.Registers.FreqSetAddr) == "" {
+\t\tcfg.Registers.FreqSetAddr = "0x2001"
+\t}
 \tif cfg.Registers.FreqReadFunc != "03" && cfg.Registers.FreqReadFunc != "04" {
 \t\tcfg.Registers.FreqReadFunc = "03"
+\t}
+\tif strings.TrimSpace(cfg.Registers.FreqReadAddr) == "" {
+\t\tcfg.Registers.FreqReadAddr = "0x3000"
 \t}
 \tif cfg.Registers.FreqSetScale <= 0 {
 \t\tcfg.Registers.FreqSetScale = 100
 \t}
 \tif cfg.Registers.FreqReadScale <= 0 {
 \t\tcfg.Registers.FreqReadScale = 100
+\t}
+\tif cfg.Registers.StatusReadFunc != "03" && cfg.Registers.StatusReadFunc != "04" {
+\t\tcfg.Registers.StatusReadFunc = "03"
+\t}
+\tif strings.TrimSpace(cfg.Registers.StatusReadAddr) == "" {
+\t\tcfg.Registers.StatusReadAddr = "0x2100"
 \t}
 }
 
@@ -544,6 +569,7 @@ func validateRegisterMap(reg RegisterMap) error {
 \t\t"Значение СТОП":           reg.CmdStopVal,
 \t\t"Адрес задания частоты":   reg.FreqSetAddr,
 \t\t"Адрес текущей частоты":   reg.FreqReadAddr,
+\t\t"Адрес статуса ЧРП":       reg.StatusReadAddr,
 \t}
 \tfor name, raw := range fields {
 \t\tif _, err := parseUint16(raw); err != nil {
@@ -649,6 +675,49 @@ func (a *App) readFrequencyLocked() (float64, uint16, int64, error) {
 \treturn float64(regVal) / scale, regVal, elapsed, nil
 }
 
+func decodeVfdStatus(code uint16) string {
+\tswitch code {
+\tcase 0x0001:
+\t\treturn "Работа вперед (RUN FWD)"
+\tcase 0x0002:
+\t\treturn "Работа назад (RUN REV)"
+\tcase 0x0003:
+\t\treturn "Останов (STOP)"
+\tcase 0x0004:
+\t\treturn "Авария (FAULT)"
+\tcase 0x0005:
+\t\treturn "Нет питания (POFF)"
+\tdefault:
+\t\treturn fmt.Sprintf("Код 0x%04X", code)
+\t}
+}
+
+func (a *App) readStatusLocked() (uint16, int64, error) {
+\tif !a.connected || a.client == nil {
+\t\treturn 0, 0, errors.New("COM-порт не подключен")
+\t}
+\taddr, err := parseUint16(a.cfg.Registers.StatusReadAddr)
+\tif err != nil {
+\t\treturn 0, 0, fmt.Errorf("адрес статуса ЧРП: %w", err)
+\t}
+
+\tstart := time.Now()
+\tvar raw []byte
+\tif a.cfg.Registers.StatusReadFunc == "04" {
+\t\traw, err = a.client.ReadInputRegisters(addr, 1)
+\t} else {
+\t\traw, err = a.client.ReadHoldingRegisters(addr, 1)
+\t}
+\telapsed := time.Since(start).Milliseconds()
+\tif err != nil {
+\t\treturn 0, elapsed, err
+\t}
+\tif len(raw) < 2 {
+\t\treturn 0, elapsed, errors.New("получено меньше 2 байт данных от ЧРП")
+\t}
+\treturn binary.BigEndian.Uint16(raw[:2]), elapsed, nil
+}
+
 func (a *App) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 \tif r.Method != http.MethodPost {
 \t\tw.WriteHeader(http.StatusMethodNotAllowed)
@@ -656,6 +725,11 @@ func (a *App) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 \t}
 \ta.mu.Lock()
 \tfreq, rawVal, ms, err := a.readFrequencyLocked()
+\tvar statusVal uint16
+\tvar statusErr error
+\tif err == nil {
+\t\tstatusVal, _, statusErr = a.readStatusLocked()
+\t}
 \ta.mu.Unlock()
 
 \tif err != nil {
@@ -669,17 +743,31 @@ func (a *App) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 \t\treturn
 \t}
 
-\twriteJSON(w, http.StatusOK, map[string]any{
+\tresp := map[string]any{
 \t\t"ok":        true,
 \t\t"latencyMs": ms,
 \t\t"frequency": freq,
 \t\t"rawValue":  rawVal,
-\t})
+\t}
+\tif statusErr == nil {
+\t\tresp["statusOk"] = true
+\t\tresp["statusValue"] = statusVal
+\t\tresp["statusText"] = decodeVfdStatus(statusVal)
+\t} else {
+\t\tresp["statusOk"] = false
+\t\tresp["statusError"] = formatModbusError(statusErr)
+\t}
+\twriteJSON(w, http.StatusOK, resp)
 }
 
 func (a *App) handleReadFrequency(w http.ResponseWriter, r *http.Request) {
 \ta.mu.Lock()
 \tfreq, rawVal, ms, err := a.readFrequencyLocked()
+\tvar statusVal uint16
+\tvar statusErr error
+\tif err == nil {
+\t\tstatusVal, _, statusErr = a.readStatusLocked()
+\t}
 \ta.mu.Unlock()
 
 \tif err != nil {
@@ -688,11 +776,39 @@ func (a *App) handleReadFrequency(w http.ResponseWriter, r *http.Request) {
 \t\twriteJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
 \t\treturn
 \t}
-\twriteJSON(w, http.StatusOK, map[string]any{
+\tresp := map[string]any{
 \t\t"ok":        true,
 \t\t"frequency": freq,
 \t\t"rawValue":  rawVal,
 \t\t"latencyMs": ms,
+\t}
+\tif statusErr == nil {
+\t\tresp["statusOk"] = true
+\t\tresp["statusValue"] = statusVal
+\t\tresp["statusText"] = decodeVfdStatus(statusVal)
+\t} else {
+\t\tresp["statusOk"] = false
+\t\tresp["statusError"] = formatModbusError(statusErr)
+\t}
+\twriteJSON(w, http.StatusOK, resp)
+}
+
+func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
+\ta.mu.Lock()
+\tstatusVal, ms, err := a.readStatusLocked()
+\ta.mu.Unlock()
+
+\tif err != nil {
+\t\tmsg := formatModbusError(err)
+\t\ta.logs.Publish("ERR", "Чтение статуса: "+msg)
+\t\twriteJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
+\t\treturn
+\t}
+\twriteJSON(w, http.StatusOK, map[string]any{
+\t\t"ok":          true,
+\t\t"statusValue": statusVal,
+\t\t"statusText":  decodeVfdStatus(statusVal),
+\t\t"latencyMs":   ms,
 \t})
 }
 
@@ -1342,6 +1458,7 @@ func main() {
 \tmux.HandleFunc("/api/test", app.handleTestConnection)
 \tmux.HandleFunc("/api/freq/read", app.handleReadFrequency)
 \tmux.HandleFunc("/api/freq/write", app.handleWriteFrequency)
+\tmux.HandleFunc("/api/status/read", app.handleReadStatus)
 \tmux.HandleFunc("/api/command", app.handleCommand)
 \tmux.HandleFunc("/api/raw", app.handleRawRequest)
 \tmux.HandleFunc("/api/logs/stream", app.handleLogsStream)

@@ -24,12 +24,24 @@ function loadSavedConfig(): AppConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_CONFIG;
     const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    const savedRegs = parsed.registers ?? ({} as Partial<AppConfig['registers']>);
+    const defs = DEFAULT_CONFIG.registers;
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
       registers: {
-        ...DEFAULT_CONFIG.registers,
-        ...(parsed.registers ?? {}),
+        cmdFunc: savedRegs.cmdFunc === '05' ? '05' : defs.cmdFunc,
+        cmdAddr: savedRegs.cmdAddr?.trim() || defs.cmdAddr,
+        cmdStartVal: savedRegs.cmdStartVal?.trim() || defs.cmdStartVal,
+        cmdStopVal: savedRegs.cmdStopVal?.trim() || defs.cmdStopVal,
+        freqSetAddr: savedRegs.freqSetAddr?.trim() || defs.freqSetAddr,
+        freqSetScale: savedRegs.freqSetScale && savedRegs.freqSetScale > 0 ? savedRegs.freqSetScale : defs.freqSetScale,
+        freqReadFunc: savedRegs.freqReadFunc === '04' ? '04' : defs.freqReadFunc,
+        freqReadAddr: savedRegs.freqReadAddr?.trim() || defs.freqReadAddr,
+        freqReadScale:
+          savedRegs.freqReadScale && savedRegs.freqReadScale > 0 ? savedRegs.freqReadScale : defs.freqReadScale,
+        statusReadFunc: savedRegs.statusReadFunc === '04' ? '04' : defs.statusReadFunc,
+        statusReadAddr: savedRegs.statusReadAddr?.trim() || defs.statusReadAddr,
       },
     };
   } catch {
@@ -103,6 +115,7 @@ export default function App() {
         ['Значение СТОП', nextCfg.registers.cmdStopVal],
         ['Адрес задания частоты', nextCfg.registers.freqSetAddr],
         ['Адрес текущей частоты', nextCfg.registers.freqReadAddr],
+        ['Адрес статуса ЧРП', nextCfg.registers.statusReadAddr],
       ];
       for (const [label, raw] of fields) {
         const res = parseUint16(raw);

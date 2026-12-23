@@ -8,6 +8,8 @@ export interface RegisterMap {
   freqReadFunc: '03' | '04';
   freqReadAddr: string;
   freqReadScale: number;
+  statusReadFunc: '03' | '04';
+  statusReadAddr: string;
 }
 
 export interface AppConfig {
@@ -48,8 +50,33 @@ export const DEFAULT_CONFIG: AppConfig = {
     freqReadFunc: '03',
     freqReadAddr: '0x3000',
     freqReadScale: 100,
+    statusReadFunc: '03',
+    statusReadAddr: '0x2100',
   },
 };
+
+export function decodeVfdStatus(code: number): {
+  label: string;
+  tone: 'run' | 'stop' | 'fault' | 'neutral';
+} {
+  switch (code) {
+    case 0x0001:
+      return { label: 'Работа вперед (RUN FWD)', tone: 'run' };
+    case 0x0002:
+      return { label: 'Работа назад (RUN REV)', tone: 'run' };
+    case 0x0003:
+      return { label: 'Останов (STOP)', tone: 'stop' };
+    case 0x0004:
+      return { label: 'Авария (FAULT)', tone: 'fault' };
+    case 0x0005:
+      return { label: 'Нет питания (POFF)', tone: 'fault' };
+    default:
+      return {
+        label: `Код 0x${(code & 0xffff).toString(16).toUpperCase().padStart(4, '0')}`,
+        tone: 'neutral',
+      };
+  }
+}
 
 export function formatTimestamp(d = new Date()): string {
   const pad = (n: number, w = 2) => String(n).padStart(w, '0');
@@ -162,6 +189,9 @@ export function createInitialVfdState(): VirtualVfdState {
   regs.set(0x2000, 0x0005); // Команда (СТОП)
   regs.set(0x2001, 2500);   // Задание частоты 25.00 Гц
 
+  // Регистр состояния ЧРП (ONI A650: 0x2100 / в ПЛК 0x42100)
+  regs.set(0x2100, 0x0003); // Статус ЧРП (0x0003 = Останов, 0x0001 = Вперед)
+
   // Регистры мониторинга состояния ЧРП
   regs.set(0x3000, 0);      // Текущая выходная частота (0.00 Гц)
   regs.set(0x3001, 2500);   // Заданная частота (25.00 Гц)
@@ -171,7 +201,7 @@ export function createInitialVfdState(): VirtualVfdState {
   regs.set(0x3005, 0);      // Скорость вращения (об/мин)
   regs.set(0x3006, 0);      // Выходная мощность (0.0 %)
   regs.set(0x3007, 385);    // Температура IGBT (38.5 °C)
-  regs.set(0x3008, 0x0003); // Статус ЧРП (0x0003 = Останов, 0x0001 = Вперед)
+  regs.set(0x3008, 0x0003); // Дублирующий статус ЧРП
   return {
     running: false,
     setpointHz: 25.0,
@@ -182,9 +212,15 @@ export function createInitialVfdState(): VirtualVfdState {
 
 export function syncDynamicVfdRegisters(vfd: VirtualVfdState, regMap: RegisterMap): void {
   const freqReadAddrParsed = parseUint16(regMap.freqReadAddr);
+  const statusReadAddrParsed = parseUint16(regMap.statusReadAddr);
   const scaledActual = Math.max(0, Math.min(65535, Math.round(vfd.actualHz * (regMap.freqReadScale || 100))));
   const scaledSet = Math.max(0, Math.min(65535, Math.round(vfd.setpointHz * (regMap.freqSetScale || 100))));
+  const statusVal = vfd.running ? 0x0001 : 0x0003;
 
+  vfd.registers.set(0x2100, statusVal);
+  if (statusReadAddrParsed.ok) {
+    vfd.registers.set(statusReadAddrParsed.value, statusVal);
+  }
   vfd.registers.set(0x3000, scaledActual);
   if (freqReadAddrParsed.ok) {
     vfd.registers.set(freqReadAddrParsed.value, scaledActual);
@@ -196,7 +232,7 @@ export function syncDynamicVfdRegisters(vfd: VirtualVfdState, regMap: RegisterMa
   vfd.registers.set(0x3005, Math.round(vfd.actualHz * 29.4));
   vfd.registers.set(0x3006, vfd.running ? Math.round((vfd.actualHz / 50) * 650) : 0);
   vfd.registers.set(0x3007, vfd.running ? 412 : 385);
-  vfd.registers.set(0x3008, vfd.running ? 0x0001 : 0x0003);
+  vfd.registers.set(0x3008, statusVal);
 }
 
 export interface SimExchangeResult {

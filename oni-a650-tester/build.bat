@@ -69,6 +69,9 @@ echo.
 echo [5/5] Сборка установщика Windows через Inno Setup (installer.iss)...
 set "ISCC_BIN="
 for /f "delims=" %%I in ('where ISCC.exe 2^>nul') do if not defined ISCC_BIN set "ISCC_BIN=%%I"
+if not defined ISCC_BIN if exist "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" set "ISCC_BIN=%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe"
+if not defined ISCC_BIN if exist "%ProgramFiles%\Inno Setup 7\ISCC.exe" set "ISCC_BIN=%ProgramFiles%\Inno Setup 7\ISCC.exe"
+if not defined ISCC_BIN if exist "%LocalAppData%\Programs\Inno Setup 7\ISCC.exe" set "ISCC_BIN=%LocalAppData%\Programs\Inno Setup 7\ISCC.exe"
 if not defined ISCC_BIN if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC_BIN=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not defined ISCC_BIN if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC_BIN=%ProgramFiles%\Inno Setup 6\ISCC.exe"
 if not defined ISCC_BIN if exist "%LocalAppData%\Programs\Inno Setup 6\ISCC.exe" set "ISCC_BIN=%LocalAppData%\Programs\Inno Setup 6\ISCC.exe"

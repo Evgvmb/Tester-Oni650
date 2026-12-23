@@ -1,0 +1,6 @@
+{
+  "name": "Тестирование ЧРП",
+  "description": "Готовая к компиляции десктопная программа на Go для Windows (ONI A650 Modbus Tester) и интерактивный HMI-симулятор для диагностики связи по Modbus RTU через USB-RS485.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
+import { GO_PROJECT_FILES } from './go-project/files';
+import { buildZipBlob } from './lib/zipBuilder';
+import {
+  AppConfig,
+  DEFAULT_CONFIG,
+  FaultMode,
+  SnifferEntry,
+  createInitialVfdState,
+  formatTimestamp,
+  parseUint16,
+} from './lib/modbusSim';
+import { HmiWorkspace } from './components/HmiWorkspace';
+import { ScannerWorkspace } from './components/ScannerWorkspace';
+import { SourceCodeViewer } from './components/SourceCodeViewer';
+
+type ActiveView = 'hmi' | 'scanner' | 'source';
+
+const STORAGE_KEY = 'oni_a650_tester_config_v1';
+
+function loadSavedConfig(): AppConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+      registers: {
+        ...DEFAULT_CONFIG.registers,
+        ...(parsed.registers ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+export default function App() {
+  const [view, setView] = useState<ActiveView>('hmi');
+  const [cfg, setCfg] = useState<AppConfig>(loadSavedConfig);
+  const [connected, setConnected] = useState(true);
+  const [faultMode, setFaultMode] = useState<FaultMode>('normal');
+  const [vfdRunning, setVfdRunning] = useState(false);
+
+  const [diag, setDiag] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
+    text: 'Виртуальный ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Нажмите «ПРОВЕРКА СВЯЗИ» или «СТАРТ».',
+    tone: 'ok',
+  });
+
+  const [logs, setLogs] = useState<SnifferEntry[]>(() => [
+    {
+      id: 1,
+      timestamp: formatTimestamp(),
+      kind: 'INFO',
+      text: 'Стенд готов. Подключен эмулятор ONI A650 (COM3, 9600 8N1, Slave ID=1). В Windows .exe используется реальный COM-порт.',
+    },
+  ]);
+
+  const nextLogId = useRef(2);
+  const vfdRef = useRef(createInitialVfdState());
+
+  const pushLogs = useCallback((items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => {
+    const ts = formatTimestamp();
+    setLogs((prev) => {
+      const next = [
+        ...prev,
+        ...items.map((item) => ({
+          id: nextLogId.current++,
+          timestamp: ts,
+          kind: item.kind,
+          text: item.text,
+        })),
+      ];
+      return next.length > 500 ? next.slice(-500) : next;
+    });
+  }, []);
+
+  // Физика разгона/торможения виртуального ЧРП работает непрерывно на всех экранах
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const vfd = vfdRef.current;
+      const target = vfd.running ? vfd.setpointHz : 0;
+      const step = 1.25;
+      if (Math.abs(vfd.actualHz - target) <= step) {
+        vfd.actualHz = target;
+      } else if (vfd.actualHz < target) {
+        vfd.actualHz = Number((vfd.actualHz + step).toFixed(2));
+      } else {
+        vfd.actualHz = Number((vfd.actualHz - step).toFixed(2));
+      }
+      setVfdRunning(vfd.running);
+    }, 125);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const saveConfig = useCallback(
+    (nextCfg: AppConfig, notify = true) => {
+      const fields: Array<[string, string]> = [
+        ['Адрес команды Пуск/Стоп', nextCfg.registers.cmdAddr],
+        ['Значение ПУСК', nextCfg.registers.cmdStartVal],
+        ['Значение СТОП', nextCfg.registers.cmdStopVal],
+        ['Адрес задания частоты', nextCfg.registers.freqSetAddr],
+        ['Адрес текущей частоты', nextCfg.registers.freqReadAddr],
+      ];
+      for (const [label, raw] of fields) {
+        const res = parseUint16(raw);
+        if (!res.ok) {
+          setDiag({ text: `${label}: ${res.error}`, tone: 'err' });
+          return false;
+        }
+      }
+      if (nextCfg.registers.freqSetScale <= 0 || nextCfg.registers.freqReadScale <= 0) {
+        setDiag({ text: 'Множитель/делитель частоты должен быть больше 0.', tone: 'err' });
+        return false;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCfg));
+      if (notify) {
+        setDiag({ text: 'Настройки и карта регистров сохранены (в Windows .exe — в config.json).', tone: 'ok' });
+        pushLogs([{ kind: 'INFO', text: 'Конфигурация и карта регистров сохранены.' }]);
+      }
+      return true;
+    },
+    [pushLogs]
+  );
+
+  const handleApplyFreqRegister = (addrHex: string, fc: '03' | '04') => {
+    const updated: AppConfig = {
+      ...cfg,
+      registers: { ...cfg.registers, freqReadAddr: addrHex, freqReadFunc: fc },
+    };
+    setCfg(updated);
+    saveConfig(updated, false);
+    setDiag({ text: `Адрес ${addrHex} (FC ${fc}) подставлен в чтение текущей частоты и сохранён.`, tone: 'ok' });
+    setView('hmi');
+  };
+
+  const handleApplySlaveId = (slaveId: number) => {
+    const updated: AppConfig = { ...cfg, slaveId };
+    setCfg(updated);
+    saveConfig(updated, false);
+    setDiag({ text: `Выбран Slave ID ${slaveId} и сохранён в настройках подключения.`, tone: 'ok' });
+    setView('hmi');
+  };
+
+  const handleDownloadZip = () => {
+    const zipBlob = buildZipBlob(
+      GO_PROJECT_FILES.map((file) => ({
+        name: `oni-a650-tester/${file.path}`,
+        content: file.crlf ? file.content.replace(/\r?\n/g, '\r\n') : file.content,
+      }))
+    );
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'oni-a650-modbus-tester-go.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#090d14] text-slate-100">
+      {/* 3-зонная верхняя навигация */}
+      <header className="sticky top-0 z-20 border-b border-[#1d2a3d] bg-[#0d141f]/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-8 px-4 py-3 sm:px-6">
+          <span className="text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
+            Тестирование ЧРП
+          </span>
+
+          <nav className="flex items-center gap-6 text-sm font-medium">
+            <button
+              type="button"
+              onClick={() => setView('hmi')}
+              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'hmi'
+                  ? 'border-cyan-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              HMI-стенд ONI A650
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('scanner')}
+              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'scanner'
+                  ? 'border-cyan-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Сканер Modbus
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('source')}
+              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'source'
+                  ? 'border-cyan-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Исходный код Go
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            onClick={handleDownloadZip}
+            className="inline-flex items-center gap-2 rounded-md border border-cyan-500/80 bg-cyan-600 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Скачать ZIP (.exe)
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {view === 'hmi' && (
+          <HmiWorkspace
+            cfg={cfg}
+            setCfg={setCfg}
+            connected={connected}
+            setConnected={setConnected}
+            faultMode={faultMode}
+            setFaultMode={setFaultMode}
+            vfdRef={vfdRef}
+            vfdRunning={vfdRunning}
+            logs={logs}
+            onPushLogs={pushLogs}
+            onClearLogs={() => setLogs([])}
+            diag={diag}
+            setDiag={setDiag}
+            onSaveConfig={saveConfig}
+          />
+        )}
+        {view === 'scanner' && (
+          <ScannerWorkspace
+            cfg={cfg}
+            connected={connected}
+            faultMode={faultMode}
+            vfdRef={vfdRef}
+            onPushLogs={pushLogs}
+            onApplyFreqRegister={handleApplyFreqRegister}
+            onApplySlaveId={handleApplySlaveId}
+            onGoToHmi={() => setView('hmi')}
+          />
+        )}
+        {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}
+      </main>
+    </div>
+  );
+}

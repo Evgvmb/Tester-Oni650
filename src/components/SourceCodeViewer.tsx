@@ -113,11 +113,15 @@ export function SourceCodeViewer({ onDownloadZip }: SourceCodeViewerProps) {
                 </div>
               </li>
               <li>
-                Распакуйте архив и запустите <span className="font-mono text-slate-100">build.bat</span> двойным кликом.
+                Распакуйте архив (или склонируйте репозиторий) и запустите{' '}
+                <span className="font-mono text-slate-100">build.bat</span> двойным кликом — соберётся портативный{' '}
+                <span className="font-mono text-slate-100">oni-modbus-tester.exe</span>.
               </li>
               <li>
-                Запустите готовый <span className="font-mono text-slate-100">oni-modbus-tester.exe</span> — файл{' '}
-                <span className="font-mono text-slate-100">config.json</span> создастся рядом автоматически.
+                Для сборки установщика <span className="font-mono text-slate-100">Setup.exe</span> установите Inno Setup
+                6: <span className="font-mono text-slate-100">build.bat</span> автоматически скомпилирует{' '}
+                <span className="font-mono text-slate-100">installer.iss</span> в{' '}
+                <span className="font-mono text-slate-100">Output\ONI-A650-Modbus-Tester-Setup.exe</span>.
               </li>
             </ol>
           </section>

@@ -1,4 +1,4 @@
-export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
@@ -1204,7 +1204,7 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
   });
 
   $("btnCopyLog").addEventListener("click", async () => {
-    const text = logLines.join("\\n");
+    const text = logLines.join("\n");
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -1432,4 +1432,3 @@ export const EMBEDDED_INDEX_HTML_CONTENT = `<!DOCTYPE html>
 </script>
 </body>
 </html>
-`;

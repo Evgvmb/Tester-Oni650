@@ -159,10 +159,13 @@ export default function App() {
 
   const handleDownloadZip = () => {
     const zipBlob = buildZipBlob(
-      GO_PROJECT_FILES.map((file) => ({
-        name: `oni-a650-tester/${file.path}`,
-        content: file.crlf ? file.content.replace(/\r?\n/g, '\r\n') : file.content,
-      }))
+      GO_PROJECT_FILES.map((file) => {
+        const formatted = file.crlf ? file.content.replace(/\r?\n/g, '\r\n') : file.content;
+        return {
+          name: `oni-a650-tester/${file.path}`,
+          content: file.bom ? `\uFEFF${formatted}` : formatted,
+        };
+      })
     );
     const url = URL.createObjectURL(zipBlob);
     const a = document.createElement('a');

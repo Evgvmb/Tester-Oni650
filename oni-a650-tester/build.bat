@@ -3,6 +3,9 @@ setlocal EnableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0"
 
+set "GOPROXY=https://proxy.golang.org,direct"
+set "GOSUMDB=sum.golang.org"
+
 echo ============================================================
 echo   Сборка ONI A650 Modbus Tester (Windows x64, без CGO)
 echo ============================================================
@@ -55,7 +58,7 @@ echo [4/5] Компиляция oni-modbus-tester.exe (CGO_ENABLED=0, windowsgui
 set CGO_ENABLED=0
 set GOOS=windows
 set GOARCH=amd64
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o oni-modbus-tester.exe .
+go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o oni-modbus-tester.exe .
 if errorlevel 1 (
     echo [ОШИБКА] Компиляция завершилась с ошибкой.
     goto :fail

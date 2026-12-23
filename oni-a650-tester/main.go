@@ -2809,7 +2809,7 @@ func main() {
 		Debug:     false,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "ONI A650 Modbus Tester",
+			Title:  "Modbus VFD & Sensor Lab",
 			Width:  1180,
 			Height: 780,
 			IconId: 2,

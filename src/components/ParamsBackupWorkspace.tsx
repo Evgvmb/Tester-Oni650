@@ -77,7 +77,7 @@ export function ParamsBackupWorkspace({
 
   const handleReadGroup = async () => {
     if (!connected) {
-      setBanner({ text: 'COM-порт не подключен. Подключитесь на экране «HMI-стенд ONI A650».', tone: 'err' });
+      setBanner({ text: 'COM-порт не подключен. Подключитесь на экране «Управление ЧРП».', tone: 'err' });
       return;
     }
     const sParsed = parseUint16(startAddr);

@@ -7,7 +7,7 @@ set "GOPROXY=https://proxy.golang.org,direct"
 set "GOSUMDB=sum.golang.org"
 
 echo ============================================================
-echo   Сборка ONI A650 Modbus Tester (Windows x64, без CGO)
+echo   Сборка Modbus VFD ^& Sensor Lab (Windows x64, без CGO)
 echo ============================================================
 echo.
 
@@ -54,16 +54,16 @@ if errorlevel 1 (
 )
 echo.
 
-echo [4/5] Компиляция oni-modbus-tester.exe (CGO_ENABLED=0, windowsgui)...
+echo [4/5] Компиляция modbus-vfd-sensor-lab.exe (CGO_ENABLED=0, windowsgui)...
 set CGO_ENABLED=0
 set GOOS=windows
 set GOARCH=amd64
-go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o oni-modbus-tester.exe .
+go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o modbus-vfd-sensor-lab.exe .
 if errorlevel 1 (
     echo [ОШИБКА] Компиляция завершилась с ошибкой.
     goto :fail
 )
-echo [OK] Портативный файл готов: %~dp0oni-modbus-tester.exe
+echo [OK] Портативный файл готов: %~dp0modbus-vfd-sensor-lab.exe
 echo.
 
 echo [5/5] Сборка установщика Windows через Inno Setup (installer.iss)...
@@ -83,10 +83,10 @@ if defined ISCC_BIN (
         echo [ОШИБКА] Не удалось собрать установщик через installer.iss.
         goto :fail
     )
-    echo [OK] Установщик создан: %~dp0Output\ONI-A650-Modbus-Tester-Setup.exe
+    echo [OK] Установщик создан: %~dp0Output\Modbus-VFD-Sensor-Lab-Setup.exe
 ) else (
     echo [INFO] Inno Setup 6 (ISCC.exe) не найден — шаг создания инсталлятора пропущен.
-    echo Портативный oni-modbus-tester.exe уже готов к запуску без установки.
+    echo Портативный modbus-vfd-sensor-lab.exe уже готов к запуску без установки.
     echo Чтобы собрать установщик Setup.exe, установите Inno Setup 6 ^(https://jrsoftware.org/isinfo.php^)
     echo и запустите build.bat повторно или откройте installer.iss в Inno Setup Compiler.
 )
@@ -94,8 +94,8 @@ if defined ISCC_BIN (
 echo.
 echo ============================================================
 echo   Сборка успешно завершена!
-echo   Портативный .exe: %~dp0oni-modbus-tester.exe
-if defined ISCC_BIN echo   Установщик .exe:  %~dp0Output\ONI-A650-Modbus-Tester-Setup.exe
+echo   Портативный .exe: %~dp0modbus-vfd-sensor-lab.exe
+if defined ISCC_BIN echo   Установщик .exe:  %~dp0Output\Modbus-VFD-Sensor-Lab-Setup.exe
 echo ============================================================
 echo.
 pause

@@ -14,6 +14,7 @@ import {
   parseUint16,
 } from './lib/modbusSim';
 import { BrandVfdIcon } from './components/BrandVfdIcon';
+import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
 import { HmiWorkspace } from './components/HmiWorkspace';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
@@ -97,9 +98,10 @@ export default function App() {
   const [connected, setConnected] = useState(true);
   const [faultMode, setFaultMode] = useState<FaultMode>('normal');
   const [vfdRunning, setVfdRunning] = useState(false);
+  const [devModalOpen, setDevModalOpen] = useState(false);
 
   const [diag, setDiag] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
-    text: 'Виртуальный ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Покрутите колёсико частоты или нажмите «ПУСК ВПЕРЁД».',
+    text: 'Modbus VFD & Sensor Lab готов: эмулятор ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Покрутите колёсико частоты или нажмите «ПУСК ВПЕРЁД».',
     tone: 'ok',
   });
 
@@ -108,7 +110,7 @@ export default function App() {
       id: 1,
       timestamp: formatTimestamp(),
       kind: 'INFO',
-      text: 'Стенд готов. Подключен эмулятор ONI A650 (COM3, 9600 8N1, Slave ID=1). В Windows .exe используется реальный COM-порт.',
+      text: 'Modbus VFD & Sensor Lab запущен. Подключен эмулятор ЧРП и датчиков (COM3, 9600 8N1). В Windows .exe используется реальный COM-порт.',
     },
   ]);
 
@@ -221,7 +223,7 @@ export default function App() {
       GO_PROJECT_FILES.map((file) => {
         const formatted = file.crlf ? file.content.replace(/\r?\n/g, '\r\n') : file.content;
         return {
-          name: `oni-a650-tester/${file.path}`,
+          name: `modbus-vfd-sensor-lab/${file.path}`,
           content: file.bom ? `\uFEFF${formatted}` : formatted,
         };
       })
@@ -229,7 +231,7 @@ export default function App() {
     const url = URL.createObjectURL(zipBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'oni-a650-modbus-tester-go.zip';
+    a.download = 'modbus-vfd-sensor-lab-go.zip';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -239,10 +241,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#090d14] text-slate-100">
       <header className="sticky top-0 z-20 border-b border-[#1d2a3d] bg-[#0d141f]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <span className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
             <BrandVfdIcon className="h-7 w-7 shrink-0" />
-            Тестирование ЧРП
+            Modbus VFD &amp; Sensor Lab
           </span>
 
           <nav className="flex items-center gap-5 text-sm font-medium overflow-x-auto">
@@ -255,7 +257,7 @@ export default function App() {
                   : 'border-transparent text-slate-400 hover:text-slate-100'
               }`}
             >
-              HMI-стенд ONI A650
+              Управление ЧРП
             </button>
             <button
               type="button"
@@ -303,14 +305,17 @@ export default function App() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={handleDownloadZip}
-            className="inline-flex items-center gap-2 rounded-md border border-cyan-500/80 bg-cyan-600 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Скачать ZIP (.exe)
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleDownloadZip}
+              className="inline-flex items-center gap-2 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Скачать ZIP (.exe)
+            </button>
+            <DeveloperEmblemButton onClick={() => setDevModalOpen(true)} />
+          </div>
         </div>
       </header>
 
@@ -369,6 +374,8 @@ export default function App() {
         )}
         {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}
       </main>
+
+      <DeveloperSupportModal open={devModalOpen} onClose={() => setDevModalOpen(false)} />
     </div>
   );
 }

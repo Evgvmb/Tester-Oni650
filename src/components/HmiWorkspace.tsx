@@ -622,7 +622,7 @@ export function HmiWorkspace({
       {/* Панель симулятора линии RS-485 */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1e2c40] bg-[#0e1521] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
-          <span className="font-semibold text-slate-100">Окно HMI: ONI A650 Modbus Tester</span>
+          <span className="font-semibold text-slate-100">Modbus VFD &amp; Sensor Lab</span>
           <span className="text-slate-600" aria-hidden="true">·</span>
           <span className={`font-mono ${connected ? 'text-emerald-400' : 'text-slate-400'}`}>
             {connected

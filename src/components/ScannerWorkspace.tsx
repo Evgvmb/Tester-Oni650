@@ -100,7 +100,7 @@ export function ScannerWorkspace({
 
   const handleStartRegScan = async () => {
     if (!connected) {
-      setStatusLine({ text: 'COM-порт отключен. Подключите порт на экране «HMI-стенд ONI A650».', tone: 'err' });
+      setStatusLine({ text: 'COM-порт отключен. Подключите порт на экране «Управление ЧРП».', tone: 'err' });
       return;
     }
     const sParsed = parseUint16(startAddr);
@@ -285,7 +285,7 @@ export function ScannerWorkspace({
 
   const handleStartSlaveScan = async () => {
     if (!connected) {
-      setStatusLine({ text: 'COM-порт отключен. Подключите порт на экране «HMI-стенд ONI A650».', tone: 'err' });
+      setStatusLine({ text: 'COM-порт отключен. Подключите порт на экране «Управление ЧРП».', tone: 'err' });
       return;
     }
     const sId = Math.max(1, Math.min(247, slaveStart));

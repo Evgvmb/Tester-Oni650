@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ONI A650 Modbus Tester</title>
+<title>Modbus VFD &amp; Sensor Lab</title>
 <style>
   :root {
     --bg: #0b1018;
@@ -936,6 +936,253 @@
     height: 110px;
     display: block;
   }
+
+  /* Эмблема разработчика ИП Моисеев и модальное окно техподдержки */
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .dev-emblem-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 8px 3px 4px;
+    border-radius: 6px;
+    border: 1px solid rgba(245, 158, 11, 0.78);
+    background: #09111e;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.16);
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    color: #fde68a;
+  }
+  .dev-emblem-btn:hover {
+    border-color: #fbbf24;
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.32);
+    background: #0d182b;
+  }
+  .dev-emblem-mini {
+    width: 40px;
+    height: 22px;
+    display: block;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .dev-emblem-txt {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    text-align: left;
+  }
+  .dev-emblem-txt strong { font-size: 10.5px; color: #fcd34d; }
+  .dev-emblem-txt span { font-size: 9px; color: rgba(251, 191, 36, 0.8); }
+
+  .dev-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(2, 6, 14, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .dev-modal-backdrop.hidden { display: none; }
+  .dev-modal-stack {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: auto;
+  }
+  .dev-card {
+    background: #08101d;
+    border: 1.5px solid rgba(245, 158, 11, 0.82);
+    border-radius: 12px;
+    box-shadow: 0 0 28px rgba(245, 158, 11, 0.15);
+    overflow: hidden;
+  }
+  .dev-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+  }
+  .dev-card-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #f1f5f9;
+  }
+  .dev-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #fbbf24;
+    box-shadow: 0 0 8px #f59e0b;
+  }
+  .dev-close-x {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 6px;
+    cursor: pointer;
+  }
+  .dev-close-x:hover { color: #f8fafc; background: rgba(148, 163, 184, 0.14); }
+  .dev-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 20px 22px 22px;
+  }
+  .dev-emblem-frame {
+    width: 100%;
+    max-width: 360px;
+    padding: 7px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(245, 158, 11, 0.78);
+    background: #060c17;
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.2);
+  }
+  .dev-hero h2 {
+    margin: 16px 0 6px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #fbbf24;
+  }
+  .dev-hero p {
+    margin: 0;
+    max-width: 500px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+  .dev-tags {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .dev-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    background: rgba(12, 74, 110, 0.26);
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+  .dev-support-body { padding: 16px 18px 18px; }
+  .dev-support-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .dev-phone-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .dev-phone-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(245, 158, 11, 0.75);
+    background: rgba(245, 158, 11, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fbbf24;
+    font-size: 18px;
+  }
+  .dev-phone-lbl {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    letter-spacing: 0.05em;
+  }
+  .dev-phone-num {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 800;
+    color: #fbbf24;
+    letter-spacing: 0.03em;
+  }
+  .dev-close-btn {
+    background: #f59e0b;
+    border: 1px solid #fbbf24;
+    color: #090d14;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    padding: 9px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .dev-close-btn:hover { background: #fbbf24; }
+  .dev-divider {
+    height: 1px;
+    background: rgba(245, 158, 11, 0.24);
+    margin: 14px 0 12px;
+  }
+  .dev-channels-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+  .dev-channels-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  @media (max-width: 560px) { .dev-channels-grid { grid-template-columns: 1fr; } }
+  .dev-ch-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #1f314a;
+    background: #0b1526;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .dev-ch-item:hover { border-color: rgba(245, 158, 11, 0.58); background: #101e35; }
+  .dev-ch-title { font-size: 12px; font-weight: 700; color: #f1f5f9; }
+  .dev-ch-sub { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
+  .dev-ch-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .dev-ch-badge.green { color: #86efac; border: 1px solid rgba(34, 197, 94, 0.5); background: rgba(22, 163, 74, 0.16); }
+  .dev-ch-badge.cyan { color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(14, 116, 144, 0.22); }
+  .dev-ch-badge.amber { color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(180, 83, 9, 0.2); }
 </style>
 </head>
 <body>
@@ -960,7 +1207,7 @@
         <line x1="9" y1="27.5" x2="27" y2="27.5" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>
         <line x1="9" y1="30.5" x2="27" y2="30.5" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>
       </svg>
-      <span>ONI A650 Modbus Tester</span>
+      <span>Modbus VFD &amp; Sensor Lab</span>
     </div>
     <nav class="top-tabs">
       <button type="button" class="tab-link active" id="tabHmi">Управление ЧРП</button>
@@ -968,9 +1215,28 @@
       <button type="button" class="tab-link" id="tabScanner">Сканер Modbus</button>
       <button type="button" class="tab-link" id="tabSensors">Датчики Modbus</button>
     </nav>
-    <div class="conn-status">
-      <span class="dot" id="connDot"></span>
-      <span class="status-text" id="connText">Отключено</span>
+    <div class="topbar-right">
+      <div class="conn-status">
+        <span class="dot" id="connDot"></span>
+        <span class="status-text" id="connText">Отключено</span>
+      </div>
+      <button type="button" class="dev-emblem-btn" id="btnOpenDevModal" title="Разработчик: ИП Моисеев — Связь с техподдержкой">
+        <svg class="dev-emblem-mini" viewBox="0 0 420 230" aria-hidden="true">
+          <defs>
+            <linearGradient id="goDevMiniG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef3c7"/><stop offset="50%" stop-color="#f5c056"/><stop offset="100%" stop-color="#b47b22"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="412" height="222" rx="14" fill="#0b1526" stroke="#f59e0b" stroke-width="6"/>
+          <circle cx="210" cy="110" r="58" fill="#091324" stroke="url(#goDevMiniG)" stroke-width="10"/>
+          <rect x="52" y="76" width="316" height="72" rx="10" fill="#07101f" fill-opacity="0.86"/>
+          <text x="210" y="128" text-anchor="middle" fill="url(#goDevMiniG)" font-family="Segoe UI, sans-serif" font-size="44" font-weight="800">ИП Моисеев</text>
+        </svg>
+        <div class="dev-emblem-txt">
+          <strong>ИП Моисеев</strong>
+          <span>Техподдержка</span>
+        </div>
+      </button>
     </div>
   </header>
 
@@ -1983,6 +2249,123 @@
         <div class="console-box" id="sensorConsoleBox"></div>
       </section>
     </main>
+  </div>
+</div>
+
+<!-- Модальное окно разработчика ИП Моисеев -->
+<div class="dev-modal-backdrop hidden" id="devModalBackdrop" role="dialog" aria-modal="true" aria-label="Разработчик ИП Моисеев">
+  <div class="dev-modal-stack" id="devModalStack">
+    <div class="dev-card">
+      <div class="dev-card-head">
+        <div class="dev-card-title">
+          <span class="dev-dot"></span>
+          <span>РАЗРАБОТЧИК · MODBUS VFD &amp; SENSOR LAB</span>
+        </div>
+        <button type="button" class="dev-close-x" id="btnDevCloseX" title="Закрыть">×</button>
+      </div>
+      <div class="dev-hero">
+        <div class="dev-emblem-frame">
+          <svg viewBox="0 0 420 230" style="display:block;width:100%;height:auto;" aria-label="Разработчик: ИП Моисеев">
+            <defs>
+              <radialGradient id="goDevBg" cx="50%" cy="48%" r="65%">
+                <stop offset="0%" stop-color="#162844"/><stop offset="58%" stop-color="#0b1526"/><stop offset="100%" stop-color="#060c17"/>
+              </radialGradient>
+              <linearGradient id="goDevGold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef3c7"/><stop offset="45%" stop-color="#f5c056"/><stop offset="100%" stop-color="#b47b22"/>
+              </linearGradient>
+            </defs>
+            <rect x="4" y="4" width="412" height="222" rx="14" fill="url(#goDevBg)" stroke="#f59e0b" stroke-width="3.5"/>
+            <rect x="11" y="11" width="398" height="208" rx="9" fill="none" stroke="#f59e0b" stroke-opacity="0.28" stroke-width="1"/>
+            <g stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.4" fill="none" stroke-linecap="round">
+              <path d="M 330 18 L 352 40 L 395 40"/><path d="M 315 36 L 340 61 L 395 61"/>
+              <path d="M 346 82 L 366 62 L 395 62"/><path d="M 326 112 L 358 112 L 376 94 L 398 94"/>
+              <path d="M 24 185 L 58 151 L 96 151"/><path d="M 24 202 L 66 160 L 106 160"/>
+            </g>
+            <g transform="translate(210 108)">
+              <g fill="url(#goDevGold)" fill-opacity="0.88">
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(0)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(30)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(60)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(90)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(120)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(150)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(180)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(210)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(240)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(270)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(300)"/>
+                <rect x="-7" y="-66" width="14" height="16" rx="2.5" transform="rotate(330)"/>
+              </g>
+              <circle cx="0" cy="0" r="54" fill="#0c182c" stroke="url(#goDevGold)" stroke-width="7"/>
+              <circle cx="0" cy="0" r="44" fill="#091324" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5"/>
+            </g>
+            <rect x="64" y="76" width="292" height="62" rx="8" fill="#07101f" fill-opacity="0.84"/>
+            <text x="210" y="97" text-anchor="middle" fill="#f8d889" font-family="Segoe UI, sans-serif" font-size="16" font-weight="600">Разработчик:</text>
+            <text x="210" y="129" text-anchor="middle" fill="url(#goDevGold)" font-family="Segoe UI, sans-serif" font-size="34" font-weight="800">ИП Моисеев</text>
+            <line x1="106" y1="192" x2="146" y2="192" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.2"/>
+            <text x="210" y="196" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4">АСУ ТП · MODBUS LAB</text>
+            <line x1="274" y1="192" x2="314" y2="192" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <h2>ИП МОИСЕЕВ • MODBUS VFD &amp; SENSOR LAB</h2>
+        <p>Профессиональный программный стенд для пусконаладки и диагностики частотных преобразователей (ЧРП), эталонных датчиков давления и кориолисовых расходомеров по шине RS-485.</p>
+        <div class="dev-tags">
+          <span class="dev-tag">Modbus RTU · RS-485 (FC 03/04/06/10)</span>
+          <span class="dev-tag">ЧРП: ONI, Delta, Веспер</span>
+          <span class="dev-tag">Датчики: LFT2800, Кориолис (Sure / KROHNE / ЭМИС)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dev-card">
+      <div class="dev-support-body">
+        <div class="dev-support-top">
+          <div class="dev-phone-box">
+            <div class="dev-phone-ico">☎</div>
+            <div>
+              <div class="dev-phone-lbl">ТЕХПОДДЕРЖКА РАЗРАБОТЧИКА:</div>
+              <div class="dev-phone-num">87760014411</div>
+            </div>
+          </div>
+          <button type="button" class="dev-close-btn" id="btnDevCloseBottom">ЗАКРЫТЬ</button>
+        </div>
+        <div class="dev-divider"></div>
+        <div class="dev-channels-head">
+          <span style="color:#fbbf24;font-weight:700;">КАНАЛЫ СВЯЗИ С ТЕХПОДДЕРЖКОЙ:</span>
+          <span style="color:#cbd5e1;">+7 (776) 001-44-11</span>
+        </div>
+        <div class="dev-channels-grid">
+          <a class="dev-ch-item" href="tel:+77760014411">
+            <div>
+              <div class="dev-ch-title">Телефон / Звонок</div>
+              <div class="dev-ch-sub">Открыть приложение набора</div>
+            </div>
+            <span class="dev-ch-badge green">Вызов</span>
+          </a>
+          <a class="dev-ch-item" href="https://wa.me/77760014411" target="_blank" rel="noopener noreferrer">
+            <div>
+              <div class="dev-ch-title">WhatsApp</div>
+              <div class="dev-ch-sub">Открыть чат или звонок</div>
+            </div>
+            <span class="dev-ch-badge green">Мессенджер</span>
+          </a>
+          <a class="dev-ch-item" href="https://t.me/+77760014411" target="_blank" rel="noopener noreferrer">
+            <div>
+              <div class="dev-ch-title">Telegram</div>
+              <div class="dev-ch-sub">Написать разработчику</div>
+            </div>
+            <span class="dev-ch-badge cyan">Telegram</span>
+          </a>
+          <button type="button" class="dev-ch-item" id="btnDevCopyPhone">
+            <div>
+              <div class="dev-ch-title" id="devCopyTitle">Скопировать номер</div>
+              <div class="dev-ch-sub" style="font-family:var(--mono);">+7 (776) 001-44-11</div>
+            </div>
+            <span class="dev-ch-badge amber" id="devCopyBadge">Буфер</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4249,6 +4632,41 @@
     const rows = sensorTrendPoints.map((pt) => [pt.ts, ...(pt.row || [])].join(';'));
     downloadFile(`sensor-id${sensorCfg.slaveId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
     setSensorDiag(`Экспортирован CSV-журнал датчика (${sensorTrendPoints.length} замеров).`, 'ok');
+  });
+
+  // Модальное окно разработчика ИП Моисеев
+  function closeDevModal() {
+    $('devModalBackdrop').classList.add('hidden');
+  }
+  $('btnOpenDevModal').addEventListener('click', () => {
+    $('devModalBackdrop').classList.remove('hidden');
+  });
+  $('btnDevCloseX').addEventListener('click', closeDevModal);
+  $('btnDevCloseBottom').addEventListener('click', closeDevModal);
+  $('devModalBackdrop').addEventListener('click', (e) => {
+    if (e.target === $('devModalBackdrop')) closeDevModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('devModalBackdrop').classList.contains('hidden')) closeDevModal();
+  });
+  $('btnDevCopyPhone').addEventListener('click', async () => {
+    const phone = '+7 (776) 001-44-11';
+    try {
+      await navigator.clipboard.writeText(phone);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = phone;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    $('devCopyTitle').textContent = 'Номер скопирован';
+    $('devCopyBadge').textContent = 'Готово';
+    setTimeout(() => {
+      $('devCopyTitle').textContent = 'Скопировать номер';
+      $('devCopyBadge').textContent = 'Буфер';
+    }, 1800);
   });
 
   // Инициализация

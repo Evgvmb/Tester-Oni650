@@ -1,4 +1,4 @@
-module oni-a650-tester
+module modbus-vfd-sensor-lab
 
 go 1.22
 

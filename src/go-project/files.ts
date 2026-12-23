@@ -26,14 +26,14 @@ export const GO_PROJECT_FILES: ProjectFile[] = [
   {
     path: 'build.bat',
     language: 'batch',
-    summary: 'Скрипт сборки oni-modbus-tester.exe и установщика через Inno Setup',
+    summary: 'Скрипт сборки modbus-vfd-sensor-lab.exe и установщика через Inno Setup',
     content: normalizeDisplay(buildBatContent),
     crlf: true,
   },
   {
     path: 'installer.iss',
     language: 'iss',
-    summary: 'Сценарий Inno Setup 6 для сборки установщика ONI-A650-Modbus-Tester-Setup.exe',
+    summary: 'Сценарий Inno Setup 6 для сборки установщика Modbus-VFD-Sensor-Lab-Setup.exe',
     content: normalizeDisplay(installerIssContent),
     crlf: true,
     bom: true,
@@ -41,19 +41,19 @@ export const GO_PROJECT_FILES: ProjectFile[] = [
   {
     path: 'gen_icon.go',
     language: 'go',
-    summary: 'Генератор индустриальной иконки ЧРП app.ico (64×64, 32-bit BGRA)',
+    summary: 'Генератор индустриальной иконки app.ico (64×64, 32-bit BGRA)',
     content: normalizeDisplay(genIconGoContent),
   },
   {
     path: 'main.go',
     language: 'go',
-    summary: 'WebView2 окно, HTTP/SSE сервер, sync.Mutex Modbus RTU, сниффер и сканер',
+    summary: 'WebView2 окно, HTTP/SSE сервер, sync.Mutex Modbus RTU, ЧРП, датчики и сканер',
     content: normalizeDisplay(mainGoContent),
   },
   {
     path: 'index.html',
     language: 'html',
-    summary: 'Встраиваемый через go:embed офлайн HMI + экран сканера Modbus',
+    summary: 'Встраиваемый через go:embed офлайн HMI для ЧРП, датчиков LFT2800 / Кориолис и сканера',
     content: normalizeDisplay(embeddedIndexHtmlContent),
   },
 ];

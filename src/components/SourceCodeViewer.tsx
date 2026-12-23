@@ -37,7 +37,7 @@ export function SourceCodeViewer({ onDownloadZip }: SourceCodeViewerProps) {
           <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
             <div className="mb-3 flex items-center gap-2 border-b border-[#1d2a3d] pb-2">
               <FolderTree className="h-4 w-4 text-cyan-400" />
-              <h2 className="text-sm font-semibold text-slate-100">Структура проекта (oni-a650-tester/)</h2>
+              <h2 className="text-sm font-semibold text-slate-100">Структура проекта (modbus-vfd-sensor-lab/)</h2>
             </div>
 
             <div className="space-y-1">
@@ -115,13 +115,13 @@ export function SourceCodeViewer({ onDownloadZip }: SourceCodeViewerProps) {
               <li>
                 Распакуйте архив (или склонируйте репозиторий) и запустите{' '}
                 <span className="font-mono text-slate-100">build.bat</span> двойным кликом — соберётся портативный{' '}
-                <span className="font-mono text-slate-100">oni-modbus-tester.exe</span>.
+                <span className="font-mono text-slate-100">modbus-vfd-sensor-lab.exe</span>.
               </li>
               <li>
                 Для сборки установщика <span className="font-mono text-slate-100">Setup.exe</span> установите Inno Setup
                 6: <span className="font-mono text-slate-100">build.bat</span> автоматически скомпилирует{' '}
                 <span className="font-mono text-slate-100">installer.iss</span> в{' '}
-                <span className="font-mono text-slate-100">Output\ONI-A650-Modbus-Tester-Setup.exe</span>.
+                <span className="font-mono text-slate-100">Output\Modbus-VFD-Sensor-Lab-Setup.exe</span>.
               </li>
             </ol>
           </section>

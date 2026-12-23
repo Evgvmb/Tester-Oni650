@@ -281,7 +281,7 @@ export function SensorsWorkspace({
   const pollSensorOnce = useCallback(
     (silent = false) => {
       if (!connected) {
-        if (!silent) setDiag({ text: 'COM-порт отключен. Подключите порт на вкладке «HMI-стенд ONI A650».', tone: 'err' });
+        if (!silent) setDiag({ text: 'COM-порт отключен. Подключите порт на вкладке «Управление ЧРП».', tone: 'err' });
         return;
       }
       const enabled = sensor.channels.filter((c) => c.enabled);

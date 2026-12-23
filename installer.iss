@@ -1,10 +1,10 @@
-﻿; Скрипт Inno Setup 6 для сборки установщика ONI A650 Modbus Tester из корня репозитория
-; Перед компиляцией выполните build.bat — он соберёт oni-a650-tester\oni-modbus-tester.exe и app.ico
+; Скрипт Inno Setup 6 для сборки установщика Modbus VFD & Sensor Lab из корня репозитория
+; Перед компиляцией выполните build.bat — он соберёт oni-a650-tester\modbus-vfd-sensor-lab.exe и app.ico
 
-#define MyAppName "ONI A650 Modbus Tester"
-#define MyAppVersion "1.0.0"
-#define MyAppPublisher "ONI A650 Diagnostic Tools"
-#define MyAppExeName "oni-modbus-tester.exe"
+#define MyAppName "Modbus VFD & Sensor Lab"
+#define MyAppVersion "2.0.0"
+#define MyAppPublisher "ИП Моисеев"
+#define MyAppExeName "modbus-vfd-sensor-lab.exe"
 #define SourceDir "oni-a650-tester"
 
 [Setup]
@@ -21,7 +21,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=Output
-OutputBaseFilename=ONI-A650-Modbus-Tester-Setup
+OutputBaseFilename=Modbus-VFD-Sensor-Lab-Setup
 SetupIconFile={#SourceDir}\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max

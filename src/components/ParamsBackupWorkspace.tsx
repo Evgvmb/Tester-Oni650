@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, FileSpreadsheet, Play, Square, Upload } from 'lucide-react';
+import { AlertTriangle, Download, FileSpreadsheet, Play, ShieldAlert, Square, Upload } from 'lucide-react';
 import {
   AppConfig,
   FaultMode,
@@ -10,6 +10,7 @@ import {
   parseUint16,
   simulateModbusExchange,
 } from '../lib/modbusSim';
+import { BusScanHit } from './ScanSummaryModal';
 
 interface ParamRow {
   address: number;
@@ -27,7 +28,9 @@ interface ParamsBackupWorkspaceProps {
   connected: boolean;
   faultMode: FaultMode;
   vfdRef: React.MutableRefObject<VirtualVfdState>;
+  busScanHits: BusScanHit[];
   onPushLogs: (items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => void;
+  onGoToSensorParams: () => void;
 }
 
 const PARAM_GROUPS = [
@@ -43,7 +46,9 @@ export function ParamsBackupWorkspace({
   connected,
   faultMode,
   vfdRef,
+  busScanHits,
   onPushLogs,
+  onGoToSensorParams,
 }: ParamsBackupWorkspaceProps) {
   const [funcCode, setFuncCode] = useState<3 | 4>(3);
   const [startAddr, setStartAddr] = useState('0x0000');
@@ -53,13 +58,21 @@ export function ParamsBackupWorkspace({
   const [progress, setProgress] = useState(0);
   const [total, setTotal] = useState(0);
   const [confirmBatch, setConfirmBatch] = useState(false);
+  const [pendingSingleWrite, setPendingSingleWrite] = useState<ParamRow | null>(null);
   const [banner, setBanner] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
-    text: 'Выберите группу параметров и нажмите «Считать группу» или загрузите ранее сохранённый бэкап JSON.',
+    text: 'Выберите группу параметров ЧРП и нажмите «Считать группу» или загрузите ранее сохранённый бэкап ЧРП.',
     tone: 'idle',
   });
 
   const abortRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Страховка: на текущем Slave ID ЧРП ранее был обнаружен датчик (и не ЧРП)
+  const sensorConflict =
+    busScanHits.find((h) => h.slaveId === cfg.slaveId && h.recognizedKind === 'sensor') &&
+    !busScanHits.some((h) => h.slaveId === cfg.slaveId && h.recognizedKind === 'vfd')
+      ? busScanHits.find((h) => h.slaveId === cfg.slaveId && h.recognizedKind === 'sensor')
+      : undefined;
 
   const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -175,7 +188,8 @@ export function ParamsBackupWorkspace({
     });
   };
 
-  const handleWriteSingle = (row: ParamRow) => {
+  const executeWriteSingle = (row: ParamRow) => {
+    setPendingSingleWrite(null);
     if (!connected) {
       setBanner({ text: 'COM-порт не подключен.', tone: 'err' });
       return;
@@ -231,6 +245,14 @@ export function ParamsBackupWorkspace({
       )
     );
     setBanner({ text: `Параметр ${row.code} (${row.addrHex}) записан: ${parsed.value} (${res.latencyMs} мс).`, tone: 'ok' });
+  };
+
+  const handleWriteSingle = (row: ParamRow) => {
+    if (sensorConflict) {
+      setPendingSingleWrite(row);
+      return;
+    }
+    executeWriteSingle(row);
   };
 
   const handleBatchWrite = async () => {
@@ -300,6 +322,7 @@ export function ParamsBackupWorkspace({
       return;
     }
     const payload = {
+      deviceType: 'vfd',
       exportedAt: new Date().toISOString(),
       profile: cfg.profile,
       slaveId: cfg.slaveId,
@@ -341,6 +364,13 @@ export function ParamsBackupWorkspace({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
+        if (parsed.deviceType === 'sensor' || Boolean(parsed.sensorPreset)) {
+          setBanner({
+            text: 'Блокировка защиты: это бэкап от датчика, а не от ЧРП! Его нельзя загружать в «Параметры ЧРП» — откройте вкладку «Регистры датчика».',
+            tone: 'err',
+          });
+          return;
+        }
         const list = Array.isArray(parsed.parameters) ? parsed.parameters : [];
         if (list.length === 0) {
           setBanner({ text: 'В JSON-файле не найден массив parameters.', tone: 'err' });
@@ -361,7 +391,7 @@ export function ParamsBackupWorkspace({
         });
         setItems(loaded);
         setBanner({
-          text: `Загружен бэкап «${file.name}» (${loaded.length} параметров). Нажмите «Записать всё в ЧРП» для клонирования.`,
+          text: `Загружен бэкап ЧРП «${file.name}» (${loaded.length} параметров). Нажмите «Записать всё в ЧРП» для клонирования.`,
           tone: 'ok',
         });
       } catch (err) {
@@ -375,11 +405,40 @@ export function ParamsBackupWorkspace({
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 space-y-4">
+      {sensorConflict && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/70 bg-amber-950/40 px-4 py-3 text-xs text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div>
+              <p className="font-semibold text-amber-100">
+                Защита от ошибки: на Slave ID {cfg.slaveId} при сканировании обнаружен датчик (
+                {sensorConflict.recognizedName || 'Датчик Modbus'}), а не ЧРП!
+              </p>
+              <p className="mt-0.5 text-amber-200/85">
+                Чтение группы P00 вернёт регистры датчика, а запись параметров ЧРП может сбить скорость или Slave ID датчика.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToSensorParams}
+            className="rounded border border-emerald-400/70 bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 whitespace-nowrap shrink-0"
+          >
+            Перейти в «Регистры датчика»
+          </button>
+        </div>
+      )}
+
       <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1d2a3d] pb-2.5">
-          <h2 className="text-sm font-semibold text-slate-100">
-            Чтение/запись группы параметров ЧРП и бэкап (JSON / CSV)
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-semibold text-slate-100">
+              Параметры ЧРП и бэкап настроек (JSON / CSV)
+            </h2>
+            <span className="font-mono text-xs text-cyan-400">
+              Цель: ЧРП · Slave ID {cfg.slaveId}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -500,9 +559,38 @@ export function ParamsBackupWorkspace({
           ))}
         </div>
 
+        {pendingSingleWrite && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-600/80 bg-red-950/50 px-3 py-2 text-xs text-red-200">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+              На ID {cfg.slaveId} обнаружен датчик! Вы точно хотите записать {pendingSingleWrite.editValue} в адрес{' '}
+              {pendingSingleWrite.addrHex} ({pendingSingleWrite.code})?
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => executeWriteSingle(pendingSingleWrite)}
+                className="rounded border border-red-500 bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-500"
+              >
+                Да, записать всё равно
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingSingleWrite(null)}
+                className="rounded border border-[#2a3c57] bg-[#172233] px-3 py-1 text-xs text-slate-200 hover:bg-[#1f2e45]"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
+
         {confirmBatch && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/80 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
             <span>
+              {sensorConflict
+                ? `ВНИМАНИЕ: на ID ${cfg.slaveId} ранее обнаружен датчик (${sensorConflict.recognizedName || 'Датчик'})! `
+                : ''}
               Записать все {items.length} параметров из таблицы в ЧРП (Slave ID {cfg.slaveId})? Убедитесь, что двигатель
               остановлен.
             </span>

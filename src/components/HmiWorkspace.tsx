@@ -4,29 +4,52 @@ import {
   Check,
   Copy,
   Download,
+  Pencil,
   Plug,
+  Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Send,
+  Square,
   Trash2,
   Unplug,
 } from 'lucide-react';
 import {
   AppConfig,
+  BuiltInSensorPresetId,
+  BuiltInVfdProfileId,
+  CORIOLIS_MODELS,
+  CoriolisModelId,
   FaultMode,
+  SENSOR_PRESETS,
   SnifferEntry,
   VFD_PROFILES,
   VfdProfileId,
+  VirtualSensorDevice,
   VirtualVfdState,
   bytesToHex,
   decodeVfdFault,
   decodeVfdStatus,
   parseUint16,
   simulateModbusExchange,
+  simulateSensorExchange,
 } from '../lib/modbusSim';
+import {
+  CustomVfdProfile,
+  DeviceDatabase,
+  deleteVfdFromDb,
+  formatDeviceLabel,
+  mergeImportedDb,
+  recognizeSimulatedSensor,
+  recognizeSimulatedVfd,
+  upsertVfdInDb,
+} from '../lib/deviceDb';
+import { VfdConstructorModal } from './DeviceConstructorModal';
 import { FrequencyDial } from './FrequencyDial';
 import { LiveVfdVisual } from './LiveVfdVisual';
+import { BusScanHit, ScanSummaryModal, countBusScanHits, formatBusHitOption } from './ScanSummaryModal';
 import { TrendChart, TrendSample } from './TrendChart';
 
 const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
@@ -34,12 +57,18 @@ const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
 interface HmiWorkspaceProps {
   cfg: AppConfig;
   setCfg: React.Dispatch<React.SetStateAction<AppConfig>>;
+  deviceDb: DeviceDatabase;
+  setDeviceDb: React.Dispatch<React.SetStateAction<DeviceDatabase>>;
   connected: boolean;
   setConnected: React.Dispatch<React.SetStateAction<boolean>>;
   faultMode: FaultMode;
   setFaultMode: React.Dispatch<React.SetStateAction<FaultMode>>;
   vfdRef: React.MutableRefObject<VirtualVfdState>;
+  sensorsRef: React.MutableRefObject<VirtualSensorDevice[]>;
   vfdRunning: boolean;
+  busScanHits: BusScanHit[];
+  setBusScanHits: React.Dispatch<React.SetStateAction<BusScanHit[]>>;
+  onSwitchToSensors: () => void;
   logs: SnifferEntry[];
   onPushLogs: (items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => void;
   onClearLogs: () => void;
@@ -51,12 +80,18 @@ interface HmiWorkspaceProps {
 export function HmiWorkspace({
   cfg,
   setCfg,
+  deviceDb,
+  setDeviceDb,
   connected,
   setConnected,
   faultMode,
   setFaultMode,
   vfdRef,
+  sensorsRef,
   vfdRunning,
+  busScanHits,
+  setBusScanHits,
+  onSwitchToSensors,
   logs,
   onPushLogs,
   onClearLogs,
@@ -64,6 +99,7 @@ export function HmiWorkspace({
   setDiag,
   onSaveConfig,
 }: HmiWorkspaceProps) {
+  const activeCustomVfd = deviceDb.vfds.find((v) => v.id === cfg.profile) ?? null;
   const [availablePorts, setAvailablePorts] = useState<string[]>(SIM_PORTS);
 
   const [currentFreq, setCurrentFreq] = useState<number | null>(0.0);
@@ -89,6 +125,25 @@ export function HmiWorkspace({
   const [rawValue, setRawValue] = useState('1');
   const [rawResult, setRawResult] = useState<{ text: string; isErr: boolean } | null>(null);
   const [copiedLog, setCopiedLog] = useState(false);
+
+  // Конструктор ЧРП (база ПК)
+  const [vfdModalOpen, setVfdModalOpen] = useState(false);
+  const [vfdModalEdit, setVfdModalEdit] = useState<CustomVfdProfile | null>(null);
+  const [vfdModalAllowDraft, setVfdModalAllowDraft] = useState(false);
+  const [confirmDeleteVfdId, setConfirmDeleteVfdId] = useState<string | null>(null);
+
+  // Умный поиск ЧРП (FC43 + база + автоперебор скоростей)
+  const [vfdScanStart, setVfdScanStart] = useState(1);
+  const [vfdScanEnd, setVfdScanEnd] = useState(16);
+  const [vfdScanAddr, setVfdScanAddr] = useState('0x2100');
+  const [vfdScanRecognize, setVfdScanRecognize] = useState(true);
+  const [vfdScanBauds, setVfdScanBauds] = useState(false);
+  const [vfdScanning, setVfdScanning] = useState(false);
+  const [vfdScanProgress, setVfdScanProgress] = useState(0);
+  const [vfdScanTotal, setVfdScanTotal] = useState(0);
+  const [scanSummaryOpen, setScanSummaryOpen] = useState(false);
+  const [selectedBusHitIdx, setSelectedBusHitIdx] = useState(0);
+  const vfdScanAbortRef = useRef(false);
 
   const logBoxRef = useRef<HTMLDivElement | null>(null);
   const dialDebounceRef = useRef<number | null>(null);
@@ -449,12 +504,48 @@ export function HmiWorkspace({
     }
   };
 
+  const applyCustomVfdProfile = (cv: CustomVfdProfile, overrideSlaveId?: number, overrideBaud?: number) => {
+    const nextCfg: AppConfig = {
+      ...cfg,
+      profile: cv.id,
+      slaveId: overrideSlaveId ?? cv.defaultSlaveId ?? cfg.slaveId,
+      baudRate: overrideBaud ?? cv.defaultBaud ?? cfg.baudRate,
+      parity: cv.defaultParity ?? cfg.parity,
+      maxFreqHz: cv.maxFreqHz || 50,
+      registers: { ...cv.registers },
+    };
+    setCfg(nextCfg);
+    saveConfig(nextCfg, false);
+    setDiag({
+      text: `Загружен профиль ЧРП из вашей базы «★ ${formatDeviceLabel(cv)}» (Slave ID=${nextCfg.slaveId}, ${nextCfg.baudRate} 8${nextCfg.parity}1).`,
+      tone: 'ok',
+    });
+  };
+
   const handleProfileChange = (profileId: VfdProfileId) => {
+    setConfirmDeleteVfdId(null);
+    if (profileId === '__add_new_vfd__') {
+      setVfdModalEdit(null);
+      setVfdModalAllowDraft(false);
+      setVfdModalOpen(true);
+      return;
+    }
     if (profileId === 'custom') {
+      setVfdModalEdit(null);
+      setVfdModalAllowDraft(true);
+      setVfdModalOpen(true);
+      return;
+    }
+    const customMatch = deviceDb.vfds.find((v) => v.id === profileId);
+    if (customMatch) {
+      applyCustomVfdProfile(customMatch);
+      return;
+    }
+    if (!(profileId in VFD_PROFILES)) {
       setCfg((p) => ({ ...p, profile: 'custom' }));
       return;
     }
-    const preset = VFD_PROFILES[profileId];
+    const preset = VFD_PROFILES[profileId as BuiltInVfdProfileId];
     setCfg((p) => ({
       ...p,
       profile: profileId,
@@ -465,6 +556,300 @@ export function HmiWorkspace({
       text: `Применён профиль ЧРП «${preset.name}». Нажмите «Сохранить в config.json» для закрепления.`,
       tone: 'idle',
     });
+  };
+
+  const handleSaveVfdToDb = (
+    item: Omit<CustomVfdProfile, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => {
+    const { db: nextDb, saved } = upsertVfdInDb(deviceDb, item);
+    setDeviceDb(nextDb);
+    setVfdModalOpen(false);
+    setVfdModalEdit(null);
+    const nextCfg: AppConfig = {
+      ...cfg,
+      profile: saved.id,
+      slaveId: saved.defaultSlaveId,
+      baudRate: saved.defaultBaud,
+      parity: saved.defaultParity,
+      maxFreqHz: saved.maxFreqHz,
+      registers: { ...saved.registers },
+    };
+    setCfg(nextCfg);
+    saveConfig(nextCfg, false);
+    pushLogs([
+      {
+        kind: 'INFO',
+        text: `Профиль ЧРП «★ ${formatDeviceLabel(saved)}» сохранён в локальную базу (отпечаток: ${saved.fingerprint?.length ?? 0}).`,
+      },
+    ]);
+    setDiag({
+      text: `ЧРП «★ ${formatDeviceLabel(saved)}» сохранён в вашу базу и применён (ID=${saved.defaultSlaveId}).`,
+      tone: 'ok',
+    });
+  };
+
+  const handleDeleteCustomVfd = (id: string) => {
+    const target = deviceDb.vfds.find((v) => v.id === id);
+    const nextDb = deleteVfdFromDb(deviceDb, id);
+    setDeviceDb(nextDb);
+    setConfirmDeleteVfdId(null);
+    if (cfg.profile === id) {
+      setCfg((p) => ({ ...p, profile: 'custom' }));
+    }
+    pushLogs([{ kind: 'INFO', text: `Профиль ЧРП «${formatDeviceLabel(target)}» удалён из базы.` }]);
+    setDiag({ text: `Профиль ЧРП «${formatDeviceLabel(target)}» удалён из вашей базы.`, tone: 'idle' });
+  };
+
+  const handleImportVfdDbJson = (rawJson: string) => {
+    try {
+      const parsed = JSON.parse(rawJson) as Partial<DeviceDatabase>;
+      const res = mergeImportedDb(deviceDb, parsed);
+      setDeviceDb(res.db);
+      pushLogs([
+        {
+          kind: 'INFO',
+          text: `Импорт базы выполнен: добавлено ЧРП ${res.addedVfds}, датчиков ${res.addedSensors}.`,
+        },
+      ]);
+      setDiag({
+        text: `База устройств импортирована (новых ЧРП: ${res.addedVfds}, датчиков: ${res.addedSensors}).`,
+        tone: 'ok',
+      });
+    } catch {
+      setDiag({ text: 'Не удалось прочитать JSON-файл базы устройств.', tone: 'err' });
+    }
+  };
+
+  const handleSmartVfdScan = async () => {
+    if (!connected) {
+      setDiag({ text: 'COM-порт не подключен. Нажмите «Подключиться».', tone: 'err' });
+      return;
+    }
+    const sId = Math.max(1, Math.min(247, vfdScanStart));
+    const eId = Math.max(sId, Math.min(247, vfdScanEnd));
+    const parsedAddr = parseUint16(vfdScanAddr);
+    const testAddr = parsedAddr.ok ? parsedAddr.value : 0x2100;
+    const baudsToScan = vfdScanBauds
+      ? Array.from(new Set([cfg.baudRate, 9600, 19200, 38400]))
+      : [cfg.baudRate];
+
+    setAutoPoll(false);
+    vfdScanAbortRef.current = false;
+    setVfdScanning(true);
+    setBusScanHits([]);
+    setSelectedBusHitIdx(0);
+    setVfdScanProgress(0);
+    setVfdScanTotal((eId - sId + 1) * baudsToScan.length);
+    pushLogs([
+      {
+        kind: 'INFO',
+        text: `Умный поиск на шине RS-485: ID ${sId}..${eId}, адрес 0x${testAddr.toString(16).toUpperCase().padStart(4, '0')}, скорости [${baudsToScan.join('/')}]${vfdScanRecognize ? ', распознавание FC43 + база' : ''}`,
+      },
+    ]);
+
+    const hits: BusScanHit[] = [];
+    const seenKey = new Set<string>();
+    let step = 0;
+
+    for (const baud of baudsToScan) {
+      for (let id = sId; id <= eId; id++) {
+        if (vfdScanAbortRef.current) break;
+        await new Promise((r) => window.setTimeout(r, 16));
+        if (vfdScanAbortRef.current) break;
+        step++;
+
+        if (baud === cfg.baudRate) {
+          // 1) Проверка виртуального ЧРП на шине
+          const vfdRes = simulateModbusExchange({
+            slaveId: id,
+            expectedSlaveId: cfg.slaveId,
+            funcCode: 3,
+            address: testAddr,
+            quantity: 1,
+            faultMode,
+            timeoutMs: 120,
+            vfd: vfdRef.current,
+            regMap: cfg.registers,
+          });
+          if (vfdRes.ok) {
+            const vKey = `${baud}:${id}:vfd`;
+            if (!seenKey.has(vKey)) {
+              seenKey.add(vKey);
+              const rec = vfdScanRecognize ? recognizeSimulatedVfd(id, cfg.profile, deviceDb.vfds) : null;
+              hits.push({
+                slaveId: id,
+                funcCode: 'FC 03',
+                latencyMs: vfdRes.latencyMs,
+                baudRate: baud,
+                recognizedKind: vfdScanRecognize ? 'vfd' : '',
+                recognizedProfileId: rec?.profileId,
+                recognizedName: rec?.name,
+                confidence: rec?.confidence,
+                idSource: rec?.idSource,
+                deviceVendor: rec?.deviceVendor,
+                deviceProduct: rec?.deviceProduct,
+              });
+              setBusScanHits([...hits]);
+            }
+          }
+        }
+
+        // 2) Проверка виртуальных датчиков на шине (для сводного отчёта ЧРП + Датчики)
+        const customSensorAtBaud = deviceDb.sensors.find((cs) => cs.defaultSlaveId === id && cs.defaultBaud === baud);
+        if (baud === cfg.baudRate || Boolean(customSensorAtBaud)) {
+          let sRes = simulateSensorExchange({
+            slaveId: id,
+            funcCode: 3,
+            address: 0x0000,
+            quantity: 1,
+            faultMode,
+            timeoutMs: 120,
+            sensors: sensorsRef.current,
+            preferredKind: cfg.sensor.preset,
+          });
+          let fcLabel: 'FC 03' | 'FC 04' = 'FC 03';
+          if (!sRes.ok) {
+            const sRes4 = simulateSensorExchange({
+              slaveId: id,
+              funcCode: 4,
+              address: 0x0000,
+              quantity: 1,
+              faultMode,
+              timeoutMs: 120,
+              sensors: sensorsRef.current,
+              preferredKind: cfg.sensor.preset,
+            });
+            if (sRes4.ok) {
+              sRes = sRes4;
+              fcLabel = 'FC 04';
+            }
+          }
+          if (sRes.ok && sRes.values) {
+            const sKey = `${baud}:${id}:sensor`;
+            if (!seenKey.has(sKey)) {
+              seenKey.add(sKey);
+              const v = sRes.values[0] ?? 0;
+              const recS = vfdScanRecognize
+                ? recognizeSimulatedSensor(id, fcLabel === 'FC 04' ? '04' : '03', sensorsRef.current, deviceDb.sensors)
+                : null;
+              hits.push({
+                slaveId: id,
+                funcCode: fcLabel,
+                latencyMs: sRes.latencyMs,
+                baudRate: baud,
+                sampleValue: `${v} (0x${v.toString(16).toUpperCase().padStart(4, '0')})`,
+                recognizedKind: vfdScanRecognize ? 'sensor' : '',
+                recognizedProfileId: recS?.profileId,
+                recognizedName: recS?.name,
+                confidence: recS?.confidence,
+                idSource: recS?.idSource,
+                deviceVendor: recS?.deviceVendor,
+                deviceProduct: recS?.deviceProduct,
+              });
+              setBusScanHits([...hits]);
+            }
+          }
+        }
+        setVfdScanProgress(step);
+      }
+      if (vfdScanAbortRef.current) break;
+    }
+
+    setVfdScanning(false);
+    const cnt = countBusScanHits(hits);
+    pushLogs([
+      {
+        kind: 'INFO',
+        text: `Поиск завершен: всего ${cnt.total} (ЧРП: ${cnt.vfd}, датчиков: ${cnt.sensor}, неизвестных: ${cnt.unknown}).`,
+      },
+    ]);
+    if (!vfdScanAbortRef.current) {
+      setSelectedBusHitIdx(0);
+      setScanSummaryOpen(true);
+    }
+  };
+
+  const handleApplyScannedVfd = (h: BusScanHit, allowSwitchTab = true) => {
+    if (allowSwitchTab && h.recognizedKind === 'sensor') {
+      const pid = h.recognizedProfileId;
+      let nextSensor = { ...cfg.sensor, slaveId: h.slaveId };
+      if (pid && pid.startsWith('coriolis:')) {
+        const corKey = pid.slice('coriolis:'.length) as Exclude<CoriolisModelId, 'custom_coriolis'>;
+        const model = CORIOLIS_MODELS[corKey] ?? CORIOLIS_MODELS.sure_smf;
+        nextSensor = {
+          ...nextSensor,
+          preset: 'coriolis',
+          coriolisModel: corKey in CORIOLIS_MODELS ? corKey : 'sure_smf',
+          gaugeMax: model.gaugeMax,
+          idRegAddr: model.idRegAddr,
+          channels: model.channels.map((c) => ({ ...c })),
+        };
+      } else if (pid) {
+        const customS = deviceDb.sensors.find((s) => s.id === pid);
+        if (customS) {
+          nextSensor = {
+            ...nextSensor,
+            preset: customS.id,
+            gaugeMax: customS.gaugeMax || 100,
+            idRegAddr: customS.idRegAddr || '0x0005',
+            channels: customS.channels.map((c) => ({ ...c })),
+          };
+        } else if (pid in SENSOR_PRESETS) {
+          const pr = SENSOR_PRESETS[pid as BuiltInSensorPresetId];
+          nextSensor = {
+            ...nextSensor,
+            preset: pid,
+            gaugeMax: pr.gaugeMax,
+            idRegAddr: pr.idRegAddr,
+            channels: pr.channels.map((c) => ({ ...c })),
+          };
+        }
+      }
+      const nextCfg: AppConfig = {
+        ...cfg,
+        baudRate: h.baudRate || cfg.baudRate,
+        sensor: nextSensor,
+      };
+      setCfg(nextCfg);
+      saveConfig(nextCfg, false);
+      setDiag({
+        text: `Выбран датчик Slave ID=${h.slaveId} (${h.recognizedName || h.funcCode}). Переход на вкладку «Датчики Modbus».`,
+        tone: 'ok',
+      });
+      onSwitchToSensors();
+      return;
+    }
+
+    const pid = h.recognizedProfileId;
+    if (pid) {
+      const custom = deviceDb.vfds.find((v) => v.id === pid);
+      if (custom) {
+        applyCustomVfdProfile(custom, h.slaveId, h.baudRate);
+        return;
+      }
+      if (pid in VFD_PROFILES) {
+        const preset = VFD_PROFILES[pid as BuiltInVfdProfileId];
+        const nextCfg: AppConfig = {
+          ...cfg,
+          profile: pid,
+          slaveId: h.slaveId,
+          baudRate: h.baudRate || cfg.baudRate,
+          maxFreqHz: preset.maxFreqHz,
+          registers: { ...preset.registers },
+        };
+        setCfg(nextCfg);
+        saveConfig(nextCfg, false);
+        setDiag({
+          text: `Применён распознанный ЧРП «${preset.name}» (ID=${h.slaveId}, ${nextCfg.baudRate} бод).`,
+          tone: 'ok',
+        });
+        return;
+      }
+    }
+    const nextCfg: AppConfig = { ...cfg, slaveId: h.slaveId, baudRate: h.baudRate || cfg.baudRate };
+    setCfg(nextCfg);
+    saveConfig(nextCfg, false);
+    setDiag({ text: `Выбран найденный ЧРП Slave ID=${h.slaveId} (${nextCfg.baudRate} бод).`, tone: 'ok' });
   };
 
   const handleRawFuncChange = (fc: 3 | 4 | 6 | 16) => {
@@ -884,12 +1269,102 @@ export function HmiWorkspace({
                   onChange={(e) => handleProfileChange(e.target.value as VfdProfileId)}
                   className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
                 >
-                  <option value="oni_a650">ONI A650 (по умолчанию)</option>
-                  <option value="oni_a400">ONI A400</option>
-                  <option value="delta_vfd">Delta VFD-M / E / MS300</option>
-                  <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
-                  <option value="custom">Пользовательский</option>
+                  {deviceDb.vfds.length > 0 && (
+                    <optgroup label="★ Моя база ЧРП">
+                      {deviceDb.vfds.map((cv) => (
+                        <option key={cv.id} value={cv.id}>
+                          ★ {formatDeviceLabel(cv)} (ID {cv.defaultSlaveId})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Заводские профили ЧРП">
+                    <option value="oni_a650">ONI A650 (по умолчанию)</option>
+                    <option value="oni_a400">ONI A400</option>
+                    <option value="delta_vfd">Delta VFD-M / E / MS300</option>
+                    <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
+                  </optgroup>
+                  <optgroup label="Пользовательский">
+                    <option value="custom">Пользовательский (конструктор)</option>
+                    <option value="__add_new_vfd__">+ Добавить свой ЧРП в базу...</option>
+                  </optgroup>
                 </select>
+
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVfdModalEdit(null);
+                      setVfdModalAllowDraft(false);
+                      setVfdModalOpen(true);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-cyan-500/50 bg-cyan-950/50 px-2 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-900/60 whitespace-nowrap"
+                  >
+                    <Plus className="h-3 w-3" />
+                    В базу
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVfdModalEdit(activeCustomVfd);
+                      setVfdModalAllowDraft(false);
+                      setVfdModalOpen(true);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2a3c57] bg-[#162235] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-[#1f314d] whitespace-nowrap"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    {activeCustomVfd ? 'Изменить' : 'Копия в базу'}
+                  </button>
+                  {activeCustomVfd && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteVfdId(activeCustomVfd.id)}
+                      className="inline-flex items-center justify-center gap-1 rounded border border-red-900/80 bg-red-950/50 px-2 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-900/60"
+                      title="Удалить ЧРП из базы"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                {activeCustomVfd && (
+                  <div className="mt-2 rounded border border-cyan-900/70 bg-[#0b1322] px-2.5 py-1.5 text-[11px] text-slate-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-cyan-300">★ {formatDeviceLabel(activeCustomVfd)}</span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        {activeCustomVfd.defaultBaud} 8{activeCustomVfd.defaultParity}1
+                      </span>
+                    </div>
+                    {activeCustomVfd.note && (
+                      <div className="mt-0.5 text-[10.5px] text-slate-400">{activeCustomVfd.note}</div>
+                    )}
+                    <div className="mt-0.5 font-mono text-[10px] text-emerald-400/90">
+                      Макс. {activeCustomVfd.maxFreqHz} Гц · Отпечаток: {activeCustomVfd.fingerprint?.length ?? 0} т.
+                    </div>
+                  </div>
+                )}
+
+                {confirmDeleteVfdId && activeCustomVfd?.id === confirmDeleteVfdId && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded border border-red-800/80 bg-red-950/40 px-2.5 py-1.5 text-[11px] text-red-200">
+                    <span>Удалить ЧРП из базы?</span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomVfd(confirmDeleteVfdId)}
+                        className="rounded border border-red-700 bg-red-800/80 px-2 py-0.5 font-semibold text-white hover:bg-red-700"
+                      >
+                        Да
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteVfdId(null)}
+                        className="rounded border border-[#2a3c57] bg-[#162235] px-2 py-0.5 text-slate-200"
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -904,9 +1379,13 @@ export function HmiWorkspace({
                   }
                   className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
                 >
-                  <option value="06">FC 0x06 (Write Single Register)</option>
-                  <option value="05">FC 0x05 (Write Single Coil)</option>
+                  <option value="06">FC 0x06 — регистр (новые ЧРП, 95% моделей)</option>
+                  <option value="05">FC 0x05 — бит/катушка (старые ЧРП / реле)</option>
                 </select>
+                <div className="mt-1.5 rounded border border-[#1d2d44] bg-[#0a1322] px-2.5 py-1.5 text-[10.5px] leading-snug text-slate-400">
+                  <strong className="text-sky-300">FC 0x06</strong> — запись кода команды в регистр (почти все современные ЧРП: ONI, Delta, Веспер).{' '}
+                  <strong className="text-sky-300">FC 0x05</strong> — включение 1 бита (катушки) для старых ЧРП и релейных модулей.
+                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
@@ -1212,10 +1691,180 @@ export function HmiWorkspace({
               </button>
             </div>
           </section>
+
+          {/* Умный поиск ЧРП (FC43 + база) */}
+          <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
+            <h2 className="mb-3 border-b border-[#1d2a3d] pb-2 text-sm font-semibold text-slate-100">
+              Умный поиск ЧРП (FC43 + база)
+            </h2>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">От ID</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={247}
+                  value={vfdScanStart}
+                  onChange={(e) => setVfdScanStart(Number(e.target.value) || 1)}
+                  className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1 font-mono text-xs text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">До ID</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={247}
+                  value={vfdScanEnd}
+                  onChange={(e) => setVfdScanEnd(Number(e.target.value) || 16)}
+                  className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1 font-mono text-xs text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">Регистр</label>
+                <input
+                  value={vfdScanAddr}
+                  onChange={(e) => setVfdScanAddr(e.target.value)}
+                  className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1 font-mono text-xs text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="mt-2.5 space-y-1.5">
+              <label className="flex cursor-pointer items-center gap-2 text-[11.5px] text-slate-300 select-none">
+                <input
+                  type="checkbox"
+                  checked={vfdScanRecognize}
+                  onChange={(e) => setVfdScanRecognize(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-cyan-400"
+                />
+                <span>Распознавать марку/модель (FC43 + база)</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-[11.5px] text-slate-300 select-none">
+                <input
+                  type="checkbox"
+                  checked={vfdScanBauds}
+                  onChange={(e) => setVfdScanBauds(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-cyan-400"
+                />
+                <span>Автоперебор скоростей (9600 / 19200 / 38400)</span>
+              </label>
+            </div>
+
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={vfdScanning}
+                onClick={handleSmartVfdScan}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-500 disabled:opacity-50"
+              >
+                <Search className="h-3.5 w-3.5" />
+                {vfdScanning ? `Поиск ${vfdScanProgress}/${vfdScanTotal}...` : 'Найти ЧРП'}
+              </button>
+              {vfdScanning && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    vfdScanAbortRef.current = true;
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-red-900 bg-red-950/70 px-2.5 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-900"
+                >
+                  <Square className="h-3 w-3" />
+                  Стоп
+                </button>
+              )}
+            </div>
+
+            {vfdScanTotal > 0 && (
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded border border-[#1d2b40] bg-[#070b12]">
+                <div
+                  className="h-full bg-cyan-400 transition-all"
+                  style={{ width: `${Math.round((vfdScanProgress / vfdScanTotal) * 100)}%` }}
+                />
+              </div>
+            )}
+
+            {busScanHits.length > 0 && (() => {
+              const cnt = countBusScanHits(busScanHits);
+              const safeIdx = Math.min(selectedBusHitIdx, busScanHits.length - 1);
+              return (
+                <div className="mt-2.5 rounded-md border border-[#1e314b] bg-[#0a1322] p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-semibold text-sky-300">
+                      На шине: ЧРП {cnt.vfd} · Датч. {cnt.sensor}
+                      {cnt.unknown > 0 ? ` · Неизв. ${cnt.unknown}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setScanSummaryOpen(true)}
+                      className="rounded border border-[#2a3c57] bg-[#162235] px-2 py-0.5 text-[10.5px] font-semibold text-slate-200 hover:bg-[#1f314d] whitespace-nowrap"
+                    >
+                      Итоги ({cnt.total})
+                    </button>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <select
+                      aria-label="Выбор найденного устройства на шине"
+                      value={safeIdx}
+                      onChange={(e) => {
+                        const idx = Number(e.target.value);
+                        setSelectedBusHitIdx(idx);
+                        const chosen = busScanHits[idx];
+                        if (chosen) handleApplyScannedVfd(chosen, true);
+                      }}
+                      className="min-w-0 flex-1 rounded border border-[#2b3d58] bg-[#070b12] px-2 py-1 font-mono text-[11px] text-slate-100"
+                    >
+                      {busScanHits.map((h, i) => (
+                        <option key={`${h.baudRate}-${h.slaveId}-${h.recognizedKind || 'u'}-${i}`} value={i}>
+                          {formatBusHitOption(h)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen = busScanHits[safeIdx];
+                        if (chosen) handleApplyScannedVfd(chosen, true);
+                      }}
+                      className="shrink-0 rounded border border-cyan-500/70 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/70"
+                    >
+                      Выбрать
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </section>
         </aside>
 
         {/* Правая область: Основной HMI, График, Ручной запрос, Сниффер */}
         <div className="flex flex-col gap-4 min-w-0">
+          {(() => {
+            const sensorHit = busScanHits.find((h) => h.slaveId === cfg.slaveId && h.recognizedKind === 'sensor');
+            const vfdHit = busScanHits.find((h) => h.slaveId === cfg.slaveId && h.recognizedKind === 'vfd');
+            if (!sensorHit || vfdHit) return null;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/70 bg-amber-950/40 px-4 py-2.5 text-xs text-amber-200">
+                <div>
+                  <span className="font-semibold text-amber-100">
+                    Защита от ошибки: на Slave ID {cfg.slaveId} обнаружен датчик (
+                    {sensorHit.recognizedName || 'Датчик Modbus'}), а не ЧРП.
+                  </span>{' '}
+                  <span className="text-amber-200/85">
+                    Не нажимайте «Пуск» и не записывайте частоту по этому ID, чтобы не сбить настройки датчика.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSwitchToSensors}
+                  className="rounded border border-emerald-400/70 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 whitespace-nowrap shrink-0"
+                >
+                  Перейти к датчикам
+                </button>
+              </div>
+            );
+          })()}
+
           <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1d2a3d] pb-2.5">
               <h2 className="text-sm font-semibold text-slate-100">Управление, телеметрия и тренд ЧРП</h2>
@@ -1673,6 +2322,48 @@ export function HmiWorkspace({
           </section>
         </div>
       </div>
+
+      <VfdConstructorModal
+        open={vfdModalOpen}
+        editItem={vfdModalEdit}
+        initialRegs={cfg.registers}
+        initialMaxFreqHz={cfg.maxFreqHz}
+        initialBaud={cfg.baudRate}
+        initialParity={cfg.parity}
+        initialSlaveId={cfg.slaveId}
+        allowDraftBtn={vfdModalAllowDraft}
+        connected={connected}
+        db={deviceDb}
+        onClose={() => {
+          setVfdModalOpen(false);
+          setVfdModalEdit(null);
+        }}
+        onKeepDraft={() => {
+          setVfdModalOpen(false);
+          setVfdModalEdit(null);
+          setCfg((p) => ({ ...p, profile: 'custom' }));
+          setDiag({ text: 'Включён пользовательский режим ЧРП (черновик). Вы можете сохранить профиль в базу позже.', tone: 'idle' });
+        }}
+        onSave={handleSaveVfdToDb}
+        onImportDb={handleImportVfdDbJson}
+      />
+
+      <ScanSummaryModal
+        open={scanSummaryOpen}
+        hits={busScanHits}
+        onClose={() => setScanSummaryOpen(false)}
+        onSelectHit={(h) => handleApplyScannedVfd(h, true)}
+        onAddToDb={(h) => {
+          if (h.recognizedKind === 'sensor') {
+            handleApplyScannedVfd(h, true);
+            return;
+          }
+          setCfg((p) => ({ ...p, slaveId: h.slaveId, baudRate: h.baudRate || p.baudRate }));
+          setVfdModalEdit(null);
+          setVfdModalAllowDraft(false);
+          setVfdModalOpen(true);
+        }}
+      />
     </div>
   );
 }

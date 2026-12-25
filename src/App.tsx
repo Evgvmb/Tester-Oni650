@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Code2, Download, FileSliders, Gauge, Radar, SlidersHorizontal, TableProperties } from 'lucide-react';
 import { GO_PROJECT_FILES } from './go-project/files';
 import { buildZipBlob } from './lib/zipBuilder';
 import {
@@ -13,15 +13,18 @@ import {
   formatTimestamp,
   parseUint16,
 } from './lib/modbusSim';
+import { DeviceDatabase, loadDeviceDb } from './lib/deviceDb';
 import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
 import { HmiWorkspace } from './components/HmiWorkspace';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
+import { BusScanHit } from './components/ScanSummaryModal';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
+import { SensorParamsWorkspace } from './components/SensorParamsWorkspace';
 import { SensorsWorkspace } from './components/SensorsWorkspace';
 import { SourceCodeViewer } from './components/SourceCodeViewer';
 
-type ActiveView = 'hmi' | 'params' | 'scanner' | 'sensors' | 'source';
+type ActiveView = 'hmi' | 'params' | 'sensors' | 'sensor_params' | 'scanner' | 'source';
 
 const STORAGE_KEY = 'oni_a650_tester_config_v2';
 
@@ -95,10 +98,12 @@ function loadSavedConfig(): AppConfig {
 export default function App() {
   const [view, setView] = useState<ActiveView>('hmi');
   const [cfg, setCfg] = useState<AppConfig>(loadSavedConfig);
+  const [deviceDb, setDeviceDb] = useState<DeviceDatabase>(loadDeviceDb);
   const [connected, setConnected] = useState(true);
   const [faultMode, setFaultMode] = useState<FaultMode>('normal');
   const [vfdRunning, setVfdRunning] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
+  const [busScanHits, setBusScanHits] = useState<BusScanHit[]>([]);
 
   const [diag, setDiag] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
     text: 'Modbus VFD & Sensor Lab готов: эмулятор ЧРП ONI A650 подключен на COM3 (9600 8N1, Slave ID 1). Покрутите колёсико частоты или нажмите «ПУСК ВПЕРЁД».',
@@ -214,8 +219,16 @@ export default function App() {
     const updated: AppConfig = { ...cfg, slaveId };
     setCfg(updated);
     saveConfig(updated, false);
-    setDiag({ text: `Выбран Slave ID ${slaveId} и сохранён в настройках подключения.`, tone: 'ok' });
+    setDiag({ text: `Выбран Slave ID ЧРП = ${slaveId} и сохранён в настройках подключения.`, tone: 'ok' });
     setView('hmi');
+  };
+
+  const handleApplySensorSlaveId = (slaveId: number) => {
+    const updated: AppConfig = { ...cfg, sensor: { ...cfg.sensor, slaveId } };
+    setCfg(updated);
+    saveConfig(updated, false);
+    pushLogs([{ kind: 'INFO', text: `Из сканера назначен независимый Slave ID датчика = ${slaveId}.` }]);
+    setView('sensors');
   };
 
   const handleDownloadZip = () => {
@@ -247,60 +260,77 @@ export default function App() {
             Modbus VFD &amp; Sensor Lab
           </span>
 
-          <nav className="flex items-center gap-5 text-sm font-medium overflow-x-auto">
+          <nav className="flex items-center gap-4 text-[13px] font-medium overflow-x-auto">
             <button
               type="button"
               onClick={() => setView('hmi')}
-              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
                 view === 'hmi'
                   ? 'border-cyan-400 text-slate-50'
                   : 'border-transparent text-slate-400 hover:text-slate-100'
               }`}
             >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 opacity-85" />
               Управление ЧРП
             </button>
             <button
               type="button"
               onClick={() => setView('params')}
-              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
                 view === 'params'
                   ? 'border-cyan-400 text-slate-50'
                   : 'border-transparent text-slate-400 hover:text-slate-100'
               }`}
             >
-              Параметры / Бэкап
+              <FileSliders className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              Параметры ЧРП
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('sensors')}
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'sensors'
+                  ? 'border-emerald-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Gauge className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              Датчики Modbus
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('sensor_params')}
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'sensor_params'
+                  ? 'border-emerald-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <TableProperties className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              Регистры датчика
             </button>
             <button
               type="button"
               onClick={() => setView('scanner')}
-              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
                 view === 'scanner'
                   ? 'border-cyan-400 text-slate-50'
                   : 'border-transparent text-slate-400 hover:text-slate-100'
               }`}
             >
+              <Radar className="h-3.5 w-3.5 shrink-0 opacity-85" />
               Сканер Modbus
             </button>
             <button
               type="button"
-              onClick={() => setView('sensors')}
-              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
-                view === 'sensors'
-                  ? 'border-cyan-400 text-slate-50'
-                  : 'border-transparent text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              Датчики Modbus
-            </button>
-            <button
-              type="button"
               onClick={() => setView('source')}
-              className={`border-b-2 pb-0.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
                 view === 'source'
                   ? 'border-cyan-400 text-slate-50'
                   : 'border-transparent text-slate-400 hover:text-slate-100'
               }`}
             >
+              <Code2 className="h-3.5 w-3.5 shrink-0 opacity-85" />
               Исходный код Go
             </button>
           </nav>
@@ -324,12 +354,18 @@ export default function App() {
           <HmiWorkspace
             cfg={cfg}
             setCfg={setCfg}
+            deviceDb={deviceDb}
+            setDeviceDb={setDeviceDb}
             connected={connected}
             setConnected={setConnected}
             faultMode={faultMode}
             setFaultMode={setFaultMode}
             vfdRef={vfdRef}
+            sensorsRef={sensorsRef}
             vfdRunning={vfdRunning}
+            busScanHits={busScanHits}
+            setBusScanHits={setBusScanHits}
+            onSwitchToSensors={() => setView('sensors')}
             logs={logs}
             onPushLogs={pushLogs}
             onClearLogs={() => setLogs([])}
@@ -344,7 +380,22 @@ export default function App() {
             connected={connected}
             faultMode={faultMode}
             vfdRef={vfdRef}
+            busScanHits={busScanHits}
             onPushLogs={pushLogs}
+            onGoToSensorParams={() => setView('sensor_params')}
+          />
+        )}
+        {view === 'sensor_params' && (
+          <SensorParamsWorkspace
+            cfg={cfg}
+            setCfg={setCfg}
+            connected={connected}
+            faultMode={faultMode}
+            sensorsRef={sensorsRef}
+            busScanHits={busScanHits}
+            onPushLogs={pushLogs}
+            onSaveConfig={saveConfig}
+            onGoToVfdParams={() => setView('params')}
           />
         )}
         {view === 'scanner' && (
@@ -353,9 +404,12 @@ export default function App() {
             connected={connected}
             faultMode={faultMode}
             vfdRef={vfdRef}
+            busScanHits={busScanHits}
             onPushLogs={pushLogs}
             onApplyFreqRegister={handleApplyFreqRegister}
             onApplySlaveId={handleApplySlaveId}
+            onApplySensorSlaveId={handleApplySensorSlaveId}
+            onGoToSensorParams={() => setView('sensor_params')}
             onGoToHmi={() => setView('hmi')}
           />
         )}
@@ -363,9 +417,15 @@ export default function App() {
           <SensorsWorkspace
             cfg={cfg}
             setCfg={setCfg}
+            deviceDb={deviceDb}
+            setDeviceDb={setDeviceDb}
             connected={connected}
             faultMode={faultMode}
             sensorsRef={sensorsRef}
+            vfdRef={vfdRef}
+            busScanHits={busScanHits}
+            setBusScanHits={setBusScanHits}
+            onSwitchToHmi={() => setView('hmi')}
             logs={logs}
             onPushLogs={pushLogs}
             onClearLogs={() => setLogs([])}

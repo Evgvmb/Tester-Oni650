@@ -316,10 +316,19 @@ type ScanRegItem struct {
 
 // ScanSlaveItem описывает найденное устройство на шине RS-485.
 type ScanSlaveItem struct {
-	SlaveID     byte   `json:"slaveId"`
-	LatencyMs   int64  `json:"latencyMs"`
-	Status      string `json:"status"`
-	SampleValue string `json:"sampleValue"`
+	SlaveID             byte   `json:"slaveId"`
+	BaudRate            int    `json:"baudRate,omitempty"`
+	LatencyMs           int64  `json:"latencyMs"`
+	Status              string `json:"status"`
+	SampleValue         string `json:"sampleValue"`
+	RecognizedKind      string `json:"recognizedKind,omitempty"`
+	RecognizedProfileID string `json:"recognizedProfileId,omitempty"`
+	RecognizedName      string `json:"recognizedName,omitempty"`
+	Confidence          int    `json:"confidence,omitempty"`
+	IdSource            string `json:"idSource,omitempty"`
+	DeviceVendor        string `json:"deviceVendor,omitempty"`
+	DeviceProduct       string `json:"deviceProduct,omitempty"`
+	DeviceRevision      string `json:"deviceRevision,omitempty"`
 }
 
 // ScanState хранит текущее состояние и результаты фонового сканирования.
@@ -345,10 +354,12 @@ type ParamItem struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// ParamState хранит прогресс и результаты массового чтения/записи параметров ЧРП.
+// ParamState хранит прогресс и результаты массового чтения/записи параметров ЧРП или регистров датчика.
 type ParamState struct {
 	Running      bool        `json:"running"`
-	Mode         string      `json:"mode"` // "read" | "write"
+	Mode         string      `json:"mode"`       // "read" | "write"
+	TargetKind   string      `json:"targetKind"` // "vfd" | "sensor"
+	SlaveID      byte        `json:"slaveId"`
 	Progress     int         `json:"progress"`
 	Total        int         `json:"total"`
 	CurrentLabel string      `json:"currentLabel"`
@@ -382,22 +393,88 @@ type TelemetrySnapshot struct {
 	RpmRaw      *uint16  `json:"rpmRaw,omitempty"`
 }
 
-// SensorScanItem описывает найденный на линии RS-485 датчик.
-type SensorScanItem struct {
-	SlaveID     byte   `json:"slaveId"`
-	FuncCode    string `json:"funcCode"`
-	LatencyMs   int64  `json:"latencyMs"`
-	Status      string `json:"status"`
-	SampleValue string `json:"sampleValue"`
+// FingerprintProbe описывает одну контрольную точку (регистр) для автоопределения модели.
+type FingerprintProbe struct {
+	FuncCode    string `json:"funcCode"` // "03" | "04"
+	Addr        string `json:"addr"`
+	Qty         uint16 `json:"qty"`
+	MatchMode   string `json:"matchMode"` // "ok" | "exact" | "range"
+	ExpectedVal uint16 `json:"expectedVal,omitempty"`
+	MinVal      uint16 `json:"minVal,omitempty"`
+	MaxVal      uint16 `json:"maxVal,omitempty"`
 }
 
-// SensorScanState хранит прогресс быстрого поиска датчиков.
+// CustomSensorProfile описывает пользовательский датчик, сохранённый в локальной базе ПК (devices_db.json).
+type CustomSensorProfile struct {
+	ID             string             `json:"id"`
+	Brand          string             `json:"brand"`
+	Model          string             `json:"model"`
+	Category       string             `json:"category"` // "pressure" | "level" | "temp" | "humidity" | "flow" | "power" | "io_module" | "gas_chem" | "weight_vib" | "other"
+	CustomCategory string             `json:"customCategory,omitempty"`
+	Note           string             `json:"note"`
+	DefaultBaud    int                `json:"defaultBaud"`
+	DefaultParity  string             `json:"defaultParity"`
+	DefaultSlaveID byte               `json:"defaultSlaveId"`
+	GaugeMax       float64            `json:"gaugeMax"`
+	IdRegAddr      string             `json:"idRegAddr"`
+	Channels       []SensorChannel    `json:"channels"`
+	Fingerprint    []FingerprintProbe `json:"fingerprint,omitempty"`
+	CreatedAt      string             `json:"createdAt"`
+	UpdatedAt      string             `json:"updatedAt"`
+}
+
+// CustomVfdProfile описывает пользовательский ЧРП, сохранённый в локальной базе ПК (devices_db.json).
+type CustomVfdProfile struct {
+	ID             string             `json:"id"`
+	Brand          string             `json:"brand"`
+	Model          string             `json:"model"`
+	Note           string             `json:"note"`
+	DefaultBaud    int                `json:"defaultBaud"`
+	DefaultParity  string             `json:"defaultParity"`
+	DefaultSlaveID byte               `json:"defaultSlaveId"`
+	MaxFreqHz      float64            `json:"maxFreqHz"`
+	Registers      RegisterMap        `json:"registers"`
+	Fingerprint    []FingerprintProbe `json:"fingerprint,omitempty"`
+	CreatedAt      string             `json:"createdAt"`
+	UpdatedAt      string             `json:"updatedAt"`
+}
+
+// DeviceDatabase — постоянная база пользовательских датчиков и ЧРП на диске ПК.
+type DeviceDatabase struct {
+	Version int                   `json:"version"`
+	Sensors []CustomSensorProfile `json:"sensors"`
+	VFDs    []CustomVfdProfile    `json:"vfds"`
+}
+
+// SensorScanItem описывает найденное на линии RS-485 устройство (датчик или ЧРП).
+type SensorScanItem struct {
+	SlaveID             byte   `json:"slaveId"`
+	BaudRate            int    `json:"baudRate,omitempty"`
+	FuncCode            string `json:"funcCode"`
+	LatencyMs           int64  `json:"latencyMs"`
+	Status              string `json:"status"`
+	SampleValue         string `json:"sampleValue"`
+	RecognizedKind      string `json:"recognizedKind,omitempty"`      // "sensor" | "vfd"
+	RecognizedProfileID string `json:"recognizedProfileId,omitempty"` // ID профиля (встроенного или usr_...)
+	RecognizedName      string `json:"recognizedName,omitempty"`
+	Confidence          int    `json:"confidence,omitempty"` // 0..100
+	IdSource            string `json:"idSource,omitempty"`   // "FC43" | "FC17" | "База"
+	DeviceVendor        string `json:"deviceVendor,omitempty"`
+	DeviceProduct       string `json:"deviceProduct,omitempty"`
+	DeviceRevision      string `json:"deviceRevision,omitempty"`
+}
+
+// SensorScanState хранит прогресс быстрого поиска датчиков / ЧРП.
 type SensorScanState struct {
 	Running      bool             `json:"running"`
+	TargetKind   string           `json:"targetKind,omitempty"`
 	Progress     int              `json:"progress"`
 	Total        int              `json:"total"`
 	CurrentLabel string           `json:"currentLabel"`
 	Error        string           `json:"error"`
+	VfdCount     int              `json:"vfdCount"`
+	SensorCount  int              `json:"sensorCount"`
+	UnknownCount int              `json:"unknownCount"`
 	Results      []SensorScanItem `json:"results"`
 }
 
@@ -406,6 +483,9 @@ type App struct {
 	mu               sync.Mutex
 	cfgPath          string
 	cfg              AppConfig
+	dbMu             sync.Mutex
+	dbPath           string
+	db               DeviceDatabase
 	handler          *modbus.RTUClientHandler
 	client           modbus.Client
 	connected        bool
@@ -425,9 +505,16 @@ type App struct {
 
 func newApp() *App {
 	cfgPath := resolveConfigPath()
+	dbPath := resolveDeviceDBPath()
 	a := &App{
-		cfgPath:     cfgPath,
-		cfg:         defaultConfig(),
+		cfgPath: cfgPath,
+		cfg:     defaultConfig(),
+		dbPath:  dbPath,
+		db: DeviceDatabase{
+			Version: 1,
+			Sensors: make([]CustomSensorProfile, 0),
+			VFDs:    make([]CustomVfdProfile, 0),
+		},
 		logs:        newLogBroker(),
 		lastRegSnap: make(map[uint16]uint16),
 		scanState: ScanState{
@@ -442,6 +529,7 @@ func newApp() *App {
 		},
 	}
 	a.loadConfig()
+	a.loadDeviceDB()
 	return a
 }
 
@@ -451,6 +539,52 @@ func resolveConfigPath() string {
 		return "config.json"
 	}
 	return filepath.Join(filepath.Dir(exe), "config.json")
+}
+
+func resolveDeviceDBPath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "devices_db.json"
+	}
+	return filepath.Join(filepath.Dir(exe), "devices_db.json")
+}
+
+func (a *App) loadDeviceDB() {
+	data, err := os.ReadFile(a.dbPath)
+	if err != nil {
+		return
+	}
+	var loaded DeviceDatabase
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		return
+	}
+	if loaded.Version <= 0 {
+		loaded.Version = 1
+	}
+	if loaded.Sensors == nil {
+		loaded.Sensors = make([]CustomSensorProfile, 0)
+	}
+	if loaded.VFDs == nil {
+		loaded.VFDs = make([]CustomVfdProfile, 0)
+	}
+	a.dbMu.Lock()
+	a.db = loaded
+	a.dbMu.Unlock()
+}
+
+func (a *App) saveDeviceDBLocked() error {
+	a.db.Version = 1
+	if a.db.Sensors == nil {
+		a.db.Sensors = make([]CustomSensorProfile, 0)
+	}
+	if a.db.VFDs == nil {
+		a.db.VFDs = make([]CustomVfdProfile, 0)
+	}
+	data, err := json.MarshalIndent(a.db, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(a.dbPath, data, 0644)
 }
 
 func (a *App) loadConfig() {
@@ -1727,11 +1861,22 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) readRegBlock(fc int, addr, qty uint16) ([]byte, error) {
+	return a.readRegBlockWithSlaveID(0, fc, addr, qty)
+}
+
+func (a *App) readRegBlockWithSlaveID(slaveID byte, fc int, addr, qty uint16) ([]byte, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.connected || a.client == nil {
+	if !a.connected || a.client == nil || a.handler == nil {
 		return nil, errors.New("COM-порт не подключен")
 	}
+	origID := a.handler.SlaveId
+	if slaveID >= 1 && slaveID <= 247 {
+		a.handler.SlaveId = slaveID
+	}
+	defer func() {
+		a.handler.SlaveId = origID
+	}()
 	if fc == 4 {
 		return a.client.ReadInputRegisters(addr, qty)
 	}
@@ -2011,15 +2156,24 @@ func (a *App) handleParamsStop(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func formatTargetParamCode(addr uint16, targetKind string) string {
+	if targetKind == "sensor" {
+		return fmt.Sprintf("Reg 0x%04X", addr)
+	}
+	return formatParamCode(addr)
+}
+
 func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	var req struct {
-		StartAddr string `json:"startAddr"`
-		EndAddr   string `json:"endAddr"`
-		FuncCode  int    `json:"funcCode"`
+		StartAddr  string `json:"startAddr"`
+		EndAddr    string `json:"endAddr"`
+		FuncCode   int    `json:"funcCode"`
+		SlaveID    byte   `json:"slaveId"`
+		TargetKind string `json:"targetKind"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры чтения группы"})
@@ -2027,6 +2181,10 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.FuncCode != 3 && req.FuncCode != 4 {
 		req.FuncCode = 3
+	}
+	targetKind := "vfd"
+	if req.TargetKind == "sensor" {
+		targetKind = "sensor"
 	}
 	startAddr, err := parseUint16(req.StartAddr)
 	if err != nil {
@@ -2044,12 +2202,16 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	}
 	total := int(endAddr) - int(startAddr) + 1
 	if total > 256 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 параметров за один проход"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 регистров за один проход"})
 		return
 	}
 
 	a.mu.Lock()
 	isConn := a.connected && a.client != nil
+	effSlaveID := req.SlaveID
+	if effSlaveID < 1 || effSlaveID > 247 {
+		effSlaveID = a.cfg.SlaveID
+	}
 	a.mu.Unlock()
 	if !isConn {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
@@ -2064,6 +2226,8 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	a.paramState = ParamState{
 		Running:      true,
 		Mode:         "read",
+		TargetKind:   targetKind,
+		SlaveID:      effSlaveID,
 		Progress:     0,
 		Total:        total,
 		CurrentLabel: fmt.Sprintf("0x%04X", startAddr),
@@ -2071,12 +2235,16 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	}
 	a.paramMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Чтение группы параметров ЧРП: 0x%04X..0x%04X (%d шт.)", startAddr, endAddr, total))
-	go a.runParamsRead(ctx, req.FuncCode, startAddr, endAddr)
+	if targetKind == "sensor" {
+		a.logs.Publish("INFO", fmt.Sprintf("Чтение регистров датчика ID=%d (FC %02d): 0x%04X..0x%04X (%d шт.)", effSlaveID, req.FuncCode, startAddr, endAddr, total))
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Чтение группы параметров ЧРП ID=%d: 0x%04X..0x%04X (%d шт.)", effSlaveID, startAddr, endAddr, total))
+	}
+	go a.runParamsRead(ctx, targetKind, effSlaveID, req.FuncCode, startAddr, endAddr)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func (a *App) runParamsRead(ctx context.Context, fc int, startAddr, endAddr uint16) {
+func (a *App) runParamsRead(ctx context.Context, targetKind string, slaveID byte, fc int, startAddr, endAddr uint16) {
 	var jobErr string
 	processed := 0
 	okCount := 0
@@ -2087,11 +2255,12 @@ func (a *App) runParamsRead(ctx context.Context, fc int, startAddr, endAddr uint
 			break
 		}
 		regAddr := uint16(cur)
+		codeLabel := formatTargetParamCode(regAddr, targetKind)
 		a.paramMu.Lock()
-		a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X)", formatParamCode(regAddr), regAddr)
+		a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X)", codeLabel, regAddr)
 		a.paramMu.Unlock()
 
-		raw, err := a.readRegBlock(fc, regAddr, 1)
+		raw, err := a.readRegBlockWithSlaveID(slaveID, fc, regAddr, 1)
 		if err == nil && len(raw) >= 2 {
 			v := binary.BigEndian.Uint16(raw[:2])
 			okCount++
@@ -2099,7 +2268,7 @@ func (a *App) runParamsRead(ctx context.Context, fc int, startAddr, endAddr uint
 			a.paramState.Items = append(a.paramState.Items, ParamItem{
 				Address:  regAddr,
 				AddrHex:  fmt.Sprintf("0x%04X", regAddr),
-				Code:     formatParamCode(regAddr),
+				Code:     codeLabel,
 				Value:    v,
 				ValueHex: fmt.Sprintf("0x%04X", v),
 				Status:   "ok",
@@ -2130,10 +2299,14 @@ func (a *App) runParamsRead(ctx context.Context, fc int, startAddr, endAddr uint
 	a.paramCancel = nil
 	a.paramMu.Unlock()
 
+	targetWord := "параметров ЧРП"
+	if targetKind == "sensor" {
+		targetWord = fmt.Sprintf("регистров датчика ID=%d", slaveID)
+	}
 	if jobErr != "" {
-		a.logs.Publish("ERR", "Чтение параметров прервано: "+jobErr)
+		a.logs.Publish("ERR", "Чтение "+targetWord+" прервано: "+jobErr)
 	} else {
-		a.logs.Publish("INFO", fmt.Sprintf("Чтение параметров завершено: считано %d, пропущено %d.", okCount, failCount))
+		a.logs.Publish("INFO", fmt.Sprintf("Чтение %s завершено: считано %d, пропущено %d.", targetWord, okCount, failCount))
 	}
 }
 
@@ -2143,8 +2316,10 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Address string `json:"address"`
-		Value   string `json:"value"`
+		Address    string `json:"address"`
+		Value      string `json:"value"`
+		SlaveID    byte   `json:"slaveId"`
+		TargetKind string `json:"targetKind"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
@@ -2160,26 +2335,43 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Значение: " + err.Error()})
 		return
 	}
+	targetKind := "vfd"
+	if req.TargetKind == "sensor" {
+		targetKind = "sensor"
+	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.connected || a.client == nil {
+	if !a.connected || a.client == nil || a.handler == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
 		return
 	}
 
+	origID := a.handler.SlaveId
+	effSlaveID := origID
+	if req.SlaveID >= 1 && req.SlaveID <= 247 {
+		effSlaveID = req.SlaveID
+		a.handler.SlaveId = effSlaveID
+	}
 	start := time.Now()
 	_, err = a.client.WriteSingleRegister(addr, val)
 	ms := time.Since(start).Milliseconds()
+	a.handler.SlaveId = origID
+
 	if err != nil {
 		msg := formatModbusError(err)
-		a.logs.Publish("ERR", fmt.Sprintf("Запись параметра 0x%04X: %s", addr, msg))
+		a.logs.Publish("ERR", fmt.Sprintf("Запись (ID=%d, 0x%04X): %s", effSlaveID, addr, msg))
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
 		return
 	}
 
-	a.logs.Publish("INFO", fmt.Sprintf("Параметр %s (0x%04X) записан: %d (0x%04X), %d мс",
-		formatParamCode(addr), addr, val, val, ms))
+	if targetKind == "sensor" {
+		a.logs.Publish("INFO", fmt.Sprintf("Регистр датчика ID=%d (0x%04X) записан: %d (0x%04X), %d мс",
+			effSlaveID, addr, val, val, ms))
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Параметр ЧРП ID=%d %s (0x%04X) записан: %d (0x%04X), %d мс",
+			effSlaveID, formatParamCode(addr), addr, val, val, ms))
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "address": addr, "value": val, "latencyMs": ms})
 }
 
@@ -2189,22 +2381,32 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Items []struct {
+		SlaveID    byte   `json:"slaveId"`
+		TargetKind string `json:"targetKind"`
+		Items      []struct {
 			Address uint16 `json:"address"`
 			Value   uint16 `json:"value"`
 		} `json:"items"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Items) == 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Передайте список параметров для записи"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Передайте список регистров для записи"})
 		return
 	}
 	if len(req.Items) > 256 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 параметров за один пакет"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Максимум 256 регистров за один пакет"})
 		return
+	}
+	targetKind := "vfd"
+	if req.TargetKind == "sensor" {
+		targetKind = "sensor"
 	}
 
 	a.mu.Lock()
 	isConn := a.connected && a.client != nil
+	effSlaveID := req.SlaveID
+	if effSlaveID < 1 || effSlaveID > 247 {
+		effSlaveID = a.cfg.SlaveID
+	}
 	a.mu.Unlock()
 	if !isConn {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
@@ -2219,6 +2421,8 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 	a.paramState = ParamState{
 		Running:      true,
 		Mode:         "write",
+		TargetKind:   targetKind,
+		SlaveID:      effSlaveID,
 		Progress:     0,
 		Total:        len(req.Items),
 		CurrentLabel: fmt.Sprintf("0x%04X", req.Items[0].Address),
@@ -2226,7 +2430,11 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 	}
 	a.paramMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись параметров ЧРП: %d шт.", len(req.Items)))
+	if targetKind == "sensor" {
+		a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись регистров датчика ID=%d: %d шт.", effSlaveID, len(req.Items)))
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись параметров ЧРП ID=%d: %d шт.", effSlaveID, len(req.Items)))
+	}
 
 	go func() {
 		okCount := 0
@@ -2236,23 +2444,27 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 			if ctx.Err() != nil {
 				break
 			}
+			codeLabel := formatTargetParamCode(item.Address, targetKind)
 			a.paramMu.Lock()
-			a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X) = %d", formatParamCode(item.Address), item.Address, item.Value)
+			a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X) = %d", codeLabel, item.Address, item.Value)
 			a.paramMu.Unlock()
 
 			a.mu.Lock()
-			if !a.connected || a.client == nil {
+			if !a.connected || a.client == nil || a.handler == nil {
 				a.mu.Unlock()
 				fatalErr = "COM-порт отключен"
 				break
 			}
+			origID := a.handler.SlaveId
+			a.handler.SlaveId = effSlaveID
 			_, err := a.client.WriteSingleRegister(item.Address, item.Value)
+			a.handler.SlaveId = origID
 			a.mu.Unlock()
 
 			resItem := ParamItem{
 				Address:  item.Address,
 				AddrHex:  fmt.Sprintf("0x%04X", item.Address),
-				Code:     formatParamCode(item.Address),
+				Code:     codeLabel,
 				Value:    item.Value,
 				ValueHex: fmt.Sprintf("0x%04X", item.Value),
 				Status:   "written",
@@ -2290,7 +2502,7 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 		if fatalErr != "" {
 			a.logs.Publish("ERR", "Пакетная запись прервана: "+fatalErr)
 		} else {
-			a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись завершена: успешно %d, ошибок %d.", okCount, failCount))
+			a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись (ID=%d) завершена: успешно %d, ошибок %d.", effSlaveID, okCount, failCount))
 		}
 	}()
 
@@ -2600,6 +2812,1042 @@ func (a *App) handleSensorSetID(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "newSlaveId": req.NewSlaveID, "latencyMs": ms})
 }
 
+// --- Локальная база пользовательских устройств (devices_db.json) и умное распознавание ---
+
+func formatSensorCategoryLabelGo(category, customCategory string) string {
+	switch strings.TrimSpace(category) {
+	case "pressure":
+		return "Давление"
+	case "level":
+		return "Уровень"
+	case "temp":
+		return "Температура / PT-100"
+	case "humidity":
+		return "Влажность"
+	case "flow":
+		return "Расходомер"
+	case "power":
+		return "Электросчётчик"
+	case "io_module":
+		return "Модуль входов"
+	case "gas_chem":
+		return "Газ / Среда"
+	case "weight_vib":
+		return "Вес / Вибрация"
+	case "other":
+		c := strings.TrimSpace(customCategory)
+		if c != "" {
+			return c
+		}
+		return "Другой датчик"
+	default:
+		return strings.TrimSpace(customCategory)
+	}
+}
+
+func sanitizeSensorProfile(p *CustomSensorProfile) {
+	p.Brand = strings.TrimSpace(p.Brand)
+	p.Model = strings.TrimSpace(p.Model)
+	p.Category = strings.TrimSpace(p.Category)
+	if p.Category == "" {
+		p.Category = "pressure"
+	}
+	p.CustomCategory = strings.TrimSpace(p.CustomCategory)
+	if p.Category != "other" {
+		p.CustomCategory = ""
+	}
+	p.Note = strings.TrimSpace(p.Note)
+	if p.DefaultBaud <= 0 {
+		p.DefaultBaud = 9600
+	}
+	if p.DefaultParity != "E" && p.DefaultParity != "O" {
+		p.DefaultParity = "N"
+	}
+	if p.DefaultSlaveID < 1 || p.DefaultSlaveID > 247 {
+		p.DefaultSlaveID = 1
+	}
+	if p.GaugeMax <= 0 {
+		p.GaugeMax = 100
+	}
+	if strings.TrimSpace(p.IdRegAddr) == "" {
+		p.IdRegAddr = "0x0005"
+	}
+	for i := range p.Channels {
+		if strings.TrimSpace(p.Channels[i].ID) == "" {
+			p.Channels[i].ID = fmt.Sprintf("ch%d", i+1)
+		}
+		if p.Channels[i].FuncCode != "04" {
+			p.Channels[i].FuncCode = "03"
+		}
+		if p.Channels[i].Scale <= 0 {
+			p.Channels[i].Scale = 1
+		}
+		if p.Channels[i].Multiplier <= 0 {
+			p.Channels[i].Multiplier = 1
+		}
+		if strings.TrimSpace(p.Channels[i].Addr) == "" {
+			p.Channels[i].Addr = fmt.Sprintf("0x%04X", i)
+		}
+		if strings.TrimSpace(p.Channels[i].DataType) == "" {
+			p.Channels[i].DataType = "UINT16"
+		}
+	}
+}
+
+func sanitizeVfdProfile(p *CustomVfdProfile) {
+	p.Brand = strings.TrimSpace(p.Brand)
+	p.Model = strings.TrimSpace(p.Model)
+	p.Note = strings.TrimSpace(p.Note)
+	if p.DefaultBaud <= 0 {
+		p.DefaultBaud = 9600
+	}
+	if p.DefaultParity != "E" && p.DefaultParity != "O" {
+		p.DefaultParity = "N"
+	}
+	if p.DefaultSlaveID < 1 || p.DefaultSlaveID > 247 {
+		p.DefaultSlaveID = 1
+	}
+	if p.MaxFreqHz < 5 || p.MaxFreqHz > 400 {
+		p.MaxFreqHz = 50
+	}
+	tmp := defaultConfig()
+	tmp.Registers = p.Registers
+	sanitizeConfig(&tmp)
+	p.Registers = tmp.Registers
+}
+
+func (a *App) handleDevicesGet(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	a.dbMu.Lock()
+	snapshot := a.db
+	a.dbMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"db":     snapshot,
+		"dbPath": a.dbPath,
+	})
+}
+
+func (a *App) handleDeviceSensor(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPost:
+		var item CustomSensorProfile
+		if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные данные датчика: " + err.Error()})
+			return
+		}
+		sanitizeSensorProfile(&item)
+		if item.Model == "" && item.Brand == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Укажите марку или модель датчика"})
+			return
+		}
+		if len(item.Channels) == 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Добавьте хотя бы один канал опроса"})
+			return
+		}
+		now := time.Now().Format(time.RFC3339)
+		a.dbMu.Lock()
+		if strings.TrimSpace(item.ID) == "" {
+			item.ID = fmt.Sprintf("usr_s_%d", time.Now().UnixMilli())
+			item.CreatedAt = now
+		}
+		item.UpdatedAt = now
+		updated := false
+		for i := range a.db.Sensors {
+			if a.db.Sensors[i].ID == item.ID {
+				if item.CreatedAt == "" {
+					item.CreatedAt = a.db.Sensors[i].CreatedAt
+				}
+				a.db.Sensors[i] = item
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			if item.CreatedAt == "" {
+				item.CreatedAt = now
+			}
+			a.db.Sensors = append(a.db.Sensors, item)
+		}
+		err := a.saveDeviceDBLocked()
+		dbCopy := a.db
+		a.dbMu.Unlock()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Ошибка записи devices_db.json: " + err.Error()})
+			return
+		}
+		label := strings.TrimSpace(item.Brand + " " + item.Model)
+		a.logs.Publish("INFO", fmt.Sprintf("Датчик «%s» сохранён в локальную базу (%s).", label, a.dbPath))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "item": item, "db": dbCopy})
+
+	case http.MethodDelete:
+		id := strings.TrimSpace(r.URL.Query().Get("id"))
+		if id == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Не указан ID датчика"})
+			return
+		}
+		a.dbMu.Lock()
+		next := make([]CustomSensorProfile, 0, len(a.db.Sensors))
+		removedName := ""
+		for _, s := range a.db.Sensors {
+			if s.ID == id {
+				removedName = strings.TrimSpace(s.Brand + " " + s.Model)
+				continue
+			}
+			next = append(next, s)
+		}
+		a.db.Sensors = next
+		err := a.saveDeviceDBLocked()
+		dbCopy := a.db
+		a.dbMu.Unlock()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Ошибка сохранения devices_db.json: " + err.Error()})
+			return
+		}
+		if removedName != "" {
+			a.logs.Publish("INFO", fmt.Sprintf("Датчик «%s» удалён из локальной базы.", removedName))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "db": dbCopy})
+
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (a *App) handleDeviceVfd(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPost:
+		var item CustomVfdProfile
+		if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные данные ЧРП: " + err.Error()})
+			return
+		}
+		sanitizeVfdProfile(&item)
+		if item.Model == "" && item.Brand == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Укажите марку или модель ЧРП"})
+			return
+		}
+		if err := validateRegisterMap(item.Registers); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		now := time.Now().Format(time.RFC3339)
+		a.dbMu.Lock()
+		if strings.TrimSpace(item.ID) == "" {
+			item.ID = fmt.Sprintf("usr_v_%d", time.Now().UnixMilli())
+			item.CreatedAt = now
+		}
+		item.UpdatedAt = now
+		updated := false
+		for i := range a.db.VFDs {
+			if a.db.VFDs[i].ID == item.ID {
+				if item.CreatedAt == "" {
+					item.CreatedAt = a.db.VFDs[i].CreatedAt
+				}
+				a.db.VFDs[i] = item
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			if item.CreatedAt == "" {
+				item.CreatedAt = now
+			}
+			a.db.VFDs = append(a.db.VFDs, item)
+		}
+		err := a.saveDeviceDBLocked()
+		dbCopy := a.db
+		a.dbMu.Unlock()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Ошибка записи devices_db.json: " + err.Error()})
+			return
+		}
+		label := strings.TrimSpace(item.Brand + " " + item.Model)
+		a.logs.Publish("INFO", fmt.Sprintf("ЧРП «%s» сохранён в локальную базу (%s).", label, a.dbPath))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "item": item, "db": dbCopy})
+
+	case http.MethodDelete:
+		id := strings.TrimSpace(r.URL.Query().Get("id"))
+		if id == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Не указан ID профиля ЧРП"})
+			return
+		}
+		a.dbMu.Lock()
+		next := make([]CustomVfdProfile, 0, len(a.db.VFDs))
+		removedName := ""
+		for _, v := range a.db.VFDs {
+			if v.ID == id {
+				removedName = strings.TrimSpace(v.Brand + " " + v.Model)
+				continue
+			}
+			next = append(next, v)
+		}
+		a.db.VFDs = next
+		err := a.saveDeviceDBLocked()
+		dbCopy := a.db
+		a.dbMu.Unlock()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Ошибка сохранения devices_db.json: " + err.Error()})
+			return
+		}
+		if removedName != "" {
+			a.logs.Publish("INFO", fmt.Sprintf("ЧРП «%s» удалён из локальной базы.", removedName))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "db": dbCopy})
+
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (a *App) handleDevicesImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Mode    string                `json:"mode"` // "merge" | "replace"
+		Sensors []CustomSensorProfile `json:"sensors"`
+		VFDs    []CustomVfdProfile    `json:"vfds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON-файл базы: " + err.Error()})
+		return
+	}
+	a.dbMu.Lock()
+	if req.Mode == "replace" {
+		a.db.Sensors = make([]CustomSensorProfile, 0, len(req.Sensors))
+		a.db.VFDs = make([]CustomVfdProfile, 0, len(req.VFDs))
+	}
+	addedS, addedV := 0, 0
+	for _, s := range req.Sensors {
+		sanitizeSensorProfile(&s)
+		if s.Brand == "" && s.Model == "" {
+			continue
+		}
+		if s.ID == "" {
+			s.ID = fmt.Sprintf("usr_s_%d_%d", time.Now().UnixMilli(), addedS)
+		}
+		replaced := false
+		for i := range a.db.Sensors {
+			if a.db.Sensors[i].ID == s.ID {
+				a.db.Sensors[i] = s
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			a.db.Sensors = append(a.db.Sensors, s)
+			addedS++
+		}
+	}
+	for _, v := range req.VFDs {
+		sanitizeVfdProfile(&v)
+		if v.Brand == "" && v.Model == "" {
+			continue
+		}
+		if v.ID == "" {
+			v.ID = fmt.Sprintf("usr_v_%d_%d", time.Now().UnixMilli(), addedV)
+		}
+		replaced := false
+		for i := range a.db.VFDs {
+			if a.db.VFDs[i].ID == v.ID {
+				a.db.VFDs[i] = v
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			a.db.VFDs = append(a.db.VFDs, v)
+			addedV++
+		}
+	}
+	err := a.saveDeviceDBLocked()
+	dbCopy := a.db
+	a.dbMu.Unlock()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Ошибка сохранения базы: " + err.Error()})
+		return
+	}
+	a.logs.Publish("INFO", fmt.Sprintf("Импорт базы устройств: добавлено датчиков %d, ЧРП %d.", addedS, addedV))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "db": dbCopy, "addedSensors": addedS, "addedVfds": addedV})
+}
+
+// crc16Modbus вычисляет стандартную контрольную сумму Modbus RTU (CRC-16/IBM, полином 0xA001).
+func crc16Modbus(data []byte) uint16 {
+	crc := uint16(0xFFFF)
+	for _, b := range data {
+		crc ^= uint16(b)
+		for i := 0; i < 8; i++ {
+			if crc&1 != 0 {
+				crc = (crc >> 1) ^ 0xA001
+			} else {
+				crc >>= 1
+			}
+		}
+	}
+	return crc
+}
+
+func appendModbusCRC(pdu []byte) []byte {
+	crc := crc16Modbus(pdu)
+	out := make([]byte, len(pdu)+2)
+	copy(out, pdu)
+	out[len(pdu)] = byte(crc & 0xFF)
+	out[len(pdu)+1] = byte((crc >> 8) & 0xFF)
+	return out
+}
+
+func verifyModbusCRC(frame []byte) bool {
+	if len(frame) < 4 {
+		return false
+	}
+	calc := crc16Modbus(frame[:len(frame)-2])
+	got := uint16(frame[len(frame)-2]) | (uint16(frame[len(frame)-1]) << 8)
+	return calc == got
+}
+
+func extractPrintableASCII(b []byte) string {
+	var sb strings.Builder
+	for _, c := range b {
+		if c >= 32 && c <= 126 {
+			sb.WriteByte(c)
+		}
+	}
+	return strings.TrimSpace(sb.String())
+}
+
+func rawReadSerialResponse(port serial.Port, maxWait time.Duration) []byte {
+	_ = port.SetReadTimeout(60 * time.Millisecond)
+	deadline := time.Now().Add(maxWait)
+	out := make([]byte, 0, 128)
+	buf := make([]byte, 64)
+	for time.Now().Before(deadline) {
+		n, err := port.Read(buf)
+		if n > 0 {
+			out = append(out, buf[:n]...)
+			if len(out) >= 4 && verifyModbusCRC(out) {
+				return out
+			}
+		}
+		if err != nil {
+			break
+		}
+		if n == 0 && len(out) > 0 {
+			break
+		}
+	}
+	return out
+}
+
+// tryReadDeviceIDRawLocked отправляет стандартные Modbus FC 43/MEI 14 (Read Device Identification)
+// и FC 17 (Report Server ID) напрямую через COM-порт. Вызывается только для уже найденного устройства.
+func (a *App) tryReadDeviceIDRawLocked(slaveID byte, baud int) (vendor, product, revision, source string) {
+	if !a.connected || a.handler == nil {
+		return "", "", "", ""
+	}
+	portRaw := strings.TrimPrefix(strings.TrimSpace(a.cfg.Port), `\\.\`)
+	dataBits := a.cfg.DataBits
+	parityStr := a.cfg.Parity
+	stopBitsCfg := a.cfg.StopBits
+
+	// Кратковременно освобождаем порт от goburrow/modbus, чтобы прочитать нестандартную длину ответа FC43/FC17
+	_ = a.handler.Close()
+	defer func() {
+		devPath := normalizeSerialPort(a.cfg.Port)
+		h := modbus.NewRTUClientHandler(devPath)
+		h.BaudRate = baud
+		h.DataBits = dataBits
+		h.Parity = parityStr
+		h.StopBits = stopBitsCfg
+		h.SlaveId = a.cfg.SlaveID
+		h.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+		h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
+		if err := h.Connect(); err == nil {
+			a.handler = h
+			a.client = modbus.NewClient(h)
+			a.connected = true
+		} else {
+			a.handler = nil
+			a.client = nil
+			a.connected = false
+		}
+	}()
+
+	var parityVal serial.Parity = serial.NoParity
+	if parityStr == "E" {
+		parityVal = serial.EvenParity
+	} else if parityStr == "O" {
+		parityVal = serial.OddParity
+	}
+	var stopVal serial.StopBits = serial.OneStopBit
+	if stopBitsCfg == 2 {
+		stopVal = serial.TwoStopBits
+	}
+
+	port, err := serial.Open(portRaw, &serial.Mode{
+		BaudRate: baud,
+		DataBits: dataBits,
+		Parity:   parityVal,
+		StopBits: stopVal,
+	})
+	if err != nil {
+		return "", "", "", ""
+	}
+	defer func() { _ = port.Close() }()
+
+	// 1) Пробуем FC 43 / MEI 14 (0x2B 0x0E 0x01 0x00) — Read Basic Device Identification
+	_ = port.ResetInputBuffer()
+	req43 := appendModbusCRC([]byte{slaveID, 0x2B, 0x0E, 0x01, 0x00})
+	if _, wErr := port.Write(req43); wErr == nil {
+		resp := rawReadSerialResponse(port, 210*time.Millisecond)
+		if len(resp) >= 10 && verifyModbusCRC(resp) && resp[0] == slaveID && resp[1] == 0x2B && resp[2] == 0x0E {
+			numObjs := int(resp[7])
+			idx := 8
+			payloadEnd := len(resp) - 2
+			for o := 0; o < numObjs && idx+2 <= payloadEnd; o++ {
+				objID := resp[idx]
+				objLen := int(resp[idx+1])
+				idx += 2
+				if idx+objLen > payloadEnd {
+					break
+				}
+				val := extractPrintableASCII(resp[idx : idx+objLen])
+				idx += objLen
+				switch objID {
+				case 0x00:
+					vendor = val
+				case 0x01:
+					product = val
+				case 0x02:
+					revision = val
+				}
+			}
+			if vendor != "" || product != "" {
+				return vendor, product, revision, "FC43"
+			}
+		}
+	}
+
+	// 2) Если FC 43 не поддержан — пробуем FC 17 (0x11) Report Server ID
+	_ = port.ResetInputBuffer()
+	req17 := appendModbusCRC([]byte{slaveID, 0x11})
+	if _, wErr := port.Write(req17); wErr == nil {
+		resp := rawReadSerialResponse(port, 190*time.Millisecond)
+		if len(resp) >= 6 && verifyModbusCRC(resp) && resp[0] == slaveID && resp[1] == 0x11 {
+			byteCount := int(resp[2])
+			if 3+byteCount <= len(resp)-2 && byteCount >= 2 {
+				txt := extractPrintableASCII(resp[3 : 3+byteCount])
+				if len(txt) >= 3 {
+					return "", txt, "", "FC17"
+				}
+			}
+		}
+	}
+	return "", "", "", ""
+}
+
+type regCacheEntry struct {
+	ok   bool
+	regs []uint16
+}
+
+type recognitionResult struct {
+	Kind      string
+	ProfileID string
+	Name      string
+	Score     int
+	Source    string
+	Vendor    string
+	Product   string
+	Revision  string
+}
+
+func (a *App) reconnectBaudLocked(baud int) error {
+	if !a.connected && strings.TrimSpace(a.cfg.Port) == "" {
+		return errors.New("порт не задан")
+	}
+	if a.handler != nil {
+		_ = a.handler.Close()
+		a.handler = nil
+		a.client = nil
+	}
+	devPath := normalizeSerialPort(a.cfg.Port)
+	h := modbus.NewRTUClientHandler(devPath)
+	h.BaudRate = baud
+	h.DataBits = a.cfg.DataBits
+	h.Parity = a.cfg.Parity
+	h.StopBits = a.cfg.StopBits
+	h.SlaveId = a.cfg.SlaveID
+	h.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+	h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
+	if err := h.Connect(); err != nil {
+		a.connected = false
+		return err
+	}
+	a.handler = h
+	a.client = modbus.NewClient(h)
+	a.connected = true
+	return nil
+}
+
+// identifySlaveLocked выполняет 2-ступенчатое распознавание найденного Slave ID:
+// 1) проверка по пользовательской базе (devices_db.json) и встроенным сигнатурам (FC03/04)
+// 2) прямое чтение паспорта по Modbus FC43 (MEI 14) / FC17.
+func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) recognitionResult {
+	res := recognitionResult{}
+	if !a.connected || a.handler == nil || a.client == nil {
+		return res
+	}
+
+	origID := a.handler.SlaveId
+	origTimeout := a.handler.Timeout
+	a.handler.SlaveId = slaveID
+	if origTimeout > 150*time.Millisecond {
+		a.handler.Timeout = 150 * time.Millisecond
+	}
+
+	cache := make(map[string]regCacheEntry)
+	probeRegs := func(fc string, addr uint16, qty uint16) regCacheEntry {
+		if qty == 0 {
+			qty = 1
+		}
+		key := fmt.Sprintf("%s:%04X:%d", fc, addr, qty)
+		if e, ok := cache[key]; ok {
+			return e
+		}
+		var raw []byte
+		var err error
+		if fc == "04" {
+			raw, err = a.client.ReadInputRegisters(addr, qty)
+		} else {
+			raw, err = a.client.ReadHoldingRegisters(addr, qty)
+		}
+		if err != nil || len(raw) < int(qty)*2 {
+			cache[key] = regCacheEntry{ok: false}
+			return cache[key]
+		}
+		vals := make([]uint16, qty)
+		for i := uint16(0); i < qty; i++ {
+			vals[i] = binary.BigEndian.Uint16(raw[i*2 : i*2+2])
+		}
+		e := regCacheEntry{ok: true, regs: vals}
+		cache[key] = e
+		return e
+	}
+
+	isValidFloat32 := func(r0, r1 uint16, cdab bool, minV, maxV float64) bool {
+		var u32 uint32
+		if cdab {
+			u32 = (uint32(r1) << 16) | uint32(r0)
+		} else {
+			u32 = (uint32(r0) << 16) | uint32(r1)
+		}
+		f := float64(math.Float32frombits(u32))
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return false
+		}
+		return f >= minV && f <= maxV
+	}
+
+	bestScore := 0
+	updateBest := func(kind, profID, name string, score int) {
+		if score > bestScore {
+			bestScore = score
+			res.Kind = kind
+			res.ProfileID = profID
+			res.Name = name
+			res.Score = score
+			res.Source = "База"
+		}
+	}
+
+	// Копируем пользовательскую базу
+	a.dbMu.Lock()
+	customSensors := make([]CustomSensorProfile, len(a.db.Sensors))
+	copy(customSensors, a.db.Sensors)
+	customVFDs := make([]CustomVfdProfile, len(a.db.VFDs))
+	copy(customVFDs, a.db.VFDs)
+	a.dbMu.Unlock()
+
+	// 1. Проверяем пользовательские датчики из devices_db.json
+	if targetKind == "" || targetKind == "any" || targetKind == "sensor" {
+		for _, cs := range customSensors {
+			earned, total := 0, 0
+			for _, fp := range cs.Fingerprint {
+				addr, err := parseUint16(fp.Addr)
+				if err != nil {
+					continue
+				}
+				qty := fp.Qty
+				if qty == 0 {
+					qty = 1
+				}
+				w := 25
+				if fp.MatchMode == "exact" {
+					w = 45
+				}
+				total += w
+				e := probeRegs(fp.FuncCode, addr, qty)
+				if e.ok && len(e.regs) > 0 {
+					switch fp.MatchMode {
+					case "exact":
+						if e.regs[0] == fp.ExpectedVal {
+							earned += w
+						}
+					case "range":
+						if e.regs[0] >= fp.MinVal && e.regs[0] <= fp.MaxVal {
+							earned += w
+						}
+					default:
+						earned += w
+					}
+				}
+			}
+			checkedCh := 0
+			for _, ch := range cs.Channels {
+				if !ch.Enabled || checkedCh >= 3 {
+					continue
+				}
+				addr, err := parseUint16(ch.Addr)
+				if err != nil {
+					continue
+				}
+				qty := uint16(1)
+				if strings.HasPrefix(ch.DataType, "FLOAT32") || strings.HasPrefix(ch.DataType, "UINT32") || strings.HasPrefix(ch.DataType, "INT32") {
+					qty = 2
+				}
+				total += 20
+				e := probeRegs(ch.FuncCode, addr, qty)
+				if e.ok {
+					if strings.HasPrefix(ch.DataType, "FLOAT32") && len(e.regs) >= 2 {
+						if isValidFloat32(e.regs[0], e.regs[1], strings.HasSuffix(ch.DataType, "CDAB"), -1e6, 1e6) {
+							earned += 20
+						} else {
+							earned += 8
+						}
+					} else {
+						earned += 20
+					}
+				}
+				checkedCh++
+			}
+			if total > 0 {
+				pct := (earned * 100) / total
+				if len(cs.Fingerprint) > 0 && pct >= 70 && pct < 98 {
+					pct += 2
+				}
+				if pct >= 60 {
+					label := strings.TrimSpace(cs.Brand + " " + cs.Model)
+					catLabel := formatSensorCategoryLabelGo(cs.Category, cs.CustomCategory)
+					if catLabel != "" {
+						label = label + " (" + catLabel + ")"
+					}
+					updateBest("sensor", cs.ID, "★ "+label, pct)
+				}
+			}
+		}
+	}
+
+	// 2. Проверяем пользовательские ЧРП из devices_db.json
+	if targetKind == "" || targetKind == "any" || targetKind == "vfd" {
+		for _, cv := range customVFDs {
+			earned, total := 0, 0
+			for _, fp := range cv.Fingerprint {
+				addr, err := parseUint16(fp.Addr)
+				if err != nil {
+					continue
+				}
+				qty := fp.Qty
+				if qty == 0 {
+					qty = 1
+				}
+				w := 25
+				if fp.MatchMode == "exact" {
+					w = 45
+				}
+				total += w
+				e := probeRegs(fp.FuncCode, addr, qty)
+				if e.ok && len(e.regs) > 0 {
+					switch fp.MatchMode {
+					case "exact":
+						if e.regs[0] == fp.ExpectedVal {
+							earned += w
+						}
+					case "range":
+						if e.regs[0] >= fp.MinVal && e.regs[0] <= fp.MaxVal {
+							earned += w
+						}
+					default:
+						earned += w
+					}
+				}
+			}
+			checkAddrs := []struct {
+				fc   string
+				addr string
+			}{
+				{cv.Registers.FreqReadFunc, cv.Registers.FreqReadAddr},
+				{cv.Registers.StatusReadFunc, cv.Registers.StatusReadAddr},
+				{"03", cv.Registers.CurrReadAddr},
+			}
+			for _, ca := range checkAddrs {
+				addr, err := parseUint16(ca.addr)
+				if err != nil {
+					continue
+				}
+				total += 20
+				if probeRegs(ca.fc, addr, 1).ok {
+					earned += 20
+				}
+			}
+			if total > 0 {
+				pct := (earned * 100) / total
+				if len(cv.Fingerprint) > 0 && pct >= 70 && pct < 98 {
+					pct += 2
+				}
+				if pct >= 60 {
+					label := strings.TrimSpace(cv.Brand + " " + cv.Model)
+					updateBest("vfd", cv.ID, "★ "+label, pct)
+				}
+			}
+		}
+	}
+
+	// 3. Встроенные сигнатуры датчиков
+	if targetKind == "" || targetKind == "any" || targetKind == "sensor" {
+		lftScore := 0
+		if probeRegs("03", 0x0000, 2).ok {
+			lftScore += 25
+		}
+		if e5 := probeRegs("03", 0x0005, 1); e5.ok && len(e5.regs) > 0 && e5.regs[0] == uint16(slaveID) {
+			lftScore += 35
+		}
+		if eA := probeRegs("03", 0x000A, 2); eA.ok && len(eA.regs) >= 2 && isValidFloat32(eA.regs[0], eA.regs[1], false, -1000, 100000) {
+			lftScore += 35
+		}
+		if lftScore >= 60 {
+			updateBest("sensor", "pressure_lft2800", "Датчик давления LFT2800", lftScore)
+		}
+
+		if eCor := probeRegs("04", 0x00A7, 6); eCor.ok && len(eCor.regs) >= 6 {
+			s := 55
+			if isValidFloat32(eCor.regs[4], eCor.regs[5], false, -50, 200) {
+				s += 37
+			}
+			updateBest("sensor", "coriolis:sure_smf", "Кориолис Sure / SMF", s)
+		}
+
+		if eMm := probeRegs("03", 0x00F6, 6); eMm.ok && len(eMm.regs) >= 6 {
+			s := 55
+			if isValidFloat32(eMm.regs[4], eMm.regs[5], false, -50, 200) {
+				s += 35
+			}
+			updateBest("sensor", "coriolis:emerson_micromotion", "Emerson Micro Motion", s)
+		}
+
+		if eEh := probeRegs("03", 0x07D6, 2); eEh.ok && len(eEh.regs) >= 2 {
+			if isValidFloat32(eEh.regs[0], eEh.regs[1], false, -1e5, 1e5) {
+				updateBest("sensor", "coriolis:eh_promass", "Endress+Hauser Promass", 84)
+			}
+		}
+
+		if eXy := probeRegs("04", 0x0001, 2); eXy.ok && len(eXy.regs) >= 2 {
+			t := int16(eXy.regs[0])
+			h := eXy.regs[1]
+			if t >= -400 && t <= 1250 && h <= 1000 && !probeRegs("04", 0x00A7, 2).ok {
+				updateBest("sensor", "temp_hum_xy", "Датчик темп./влажн. XY-MD02", 86)
+			}
+		}
+
+		if eSdmV := probeRegs("04", 0x0000, 2); eSdmV.ok && len(eSdmV.regs) >= 2 && isValidFloat32(eSdmV.regs[0], eSdmV.regs[1], false, 80, 450) {
+			s := 62
+			if eSdmF := probeRegs("04", 0x0046, 2); eSdmF.ok && len(eSdmF.regs) >= 2 && isValidFloat32(eSdmF.regs[0], eSdmF.regs[1], false, 45, 65) {
+				s = 95
+			}
+			updateBest("sensor", "sdm_meter", "Счётчик / Анализатор SDM", s)
+		}
+
+		if lftScore < 60 {
+			if eOv := probeRegs("03", 0x0004, 2); eOv.ok && len(eOv.regs) >= 2 && isValidFloat32(eOv.regs[0], eOv.regs[1], true, -1000, 100000) {
+				if eOv2 := probeRegs("03", 0x000A, 2); eOv2.ok && len(eOv2.regs) >= 2 && isValidFloat32(eOv2.regs[0], eOv2.regs[1], true, -200, 1000) {
+					updateBest("sensor", "oven_mv110", "ОВЕН МВ110 (Float32 CDAB)", 78)
+				}
+			}
+		}
+	}
+
+	// 4. Встроенные сигнатуры ЧРП
+	if targetKind == "" || targetKind == "any" || targetKind == "vfd" {
+		oniScore := 0
+		if probeRegs("03", 0x2100, 2).ok {
+			oniScore += 30
+		}
+		if probeRegs("03", 0x3000, 1).ok {
+			oniScore += 30
+		}
+		if eDc := probeRegs("03", 0x3002, 1); eDc.ok && len(eDc.regs) > 0 {
+			oniScore += 25
+			if eDc.regs[0] >= 2000 && eDc.regs[0] <= 8000 {
+				oniScore += 10
+			}
+		}
+		if oniScore >= 60 {
+			updateBest("vfd", "oni_a650", "ЧРП ONI A650 / A400", oniScore)
+		}
+
+		if oniScore < 75 {
+			deltaScore := 0
+			if probeRegs("03", 0x2100, 2).ok {
+				deltaScore += 30
+			}
+			if probeRegs("03", 0x2103, 3).ok {
+				deltaScore += 52
+			}
+			if deltaScore >= 70 {
+				updateBest("vfd", "delta_vfd", "ЧРП Delta VFD-M / E / MS300", deltaScore)
+			}
+		}
+
+		vesperScore := 0
+		if probeRegs("03", 0x0010, 2).ok {
+			vesperScore += 35
+		}
+		if eVdc := probeRegs("03", 0x0014, 1); eVdc.ok && len(eVdc.regs) > 0 {
+			vesperScore += 35
+			if eVdc.regs[0] >= 200 && eVdc.regs[0] <= 800 {
+				vesperScore += 16
+			}
+		}
+		if vesperScore >= 65 {
+			updateBest("vfd", "vesper_e2", "ЧРП Веспер E2-8300 / EI-7011", vesperScore)
+		}
+	}
+
+	a.handler.SlaveId = origID
+	a.handler.Timeout = origTimeout
+
+	// 5. Прямая идентификация по стандарту Modbus (FC43 MEI 14 / FC17)
+	vendor, product, rev, src := a.tryReadDeviceIDRawLocked(slaveID, curBaud)
+	if src != "" {
+		res.Vendor = vendor
+		res.Product = product
+		res.Revision = rev
+		res.Source = src
+		fullFactory := strings.TrimSpace(vendor + " " + product)
+		if fullFactory != "" {
+			if res.Name == "" || res.Score < 85 {
+				res.Name = fullFactory
+				if res.Score < 96 {
+					res.Score = 96
+				}
+			}
+			if res.Kind == "" {
+				low := strings.ToLower(fullFactory)
+				switch {
+				case strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
+					strings.Contains(low, "oni") || strings.Contains(low, "delta") || strings.Contains(low, "vesper") ||
+					strings.Contains(low, "danfoss") || strings.Contains(low, "inovance") || strings.Contains(low, "atv") ||
+					strings.Contains(low, "sinamics") || strings.Contains(low, "чрп") || strings.Contains(low, "пчв"):
+					res.Kind = "vfd"
+				case strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
+					strings.Contains(low, "coriolis") || strings.Contains(low, "krohne") || strings.Contains(low, "promass") ||
+					strings.Contains(low, "micro motion") || strings.Contains(low, "lft") || strings.Contains(low, "sdm") ||
+					strings.Contains(low, "oven") || strings.Contains(low, "овен") || strings.Contains(low, "sure") ||
+					strings.Contains(low, "датчик") || strings.Contains(low, "расход"):
+					res.Kind = "sensor"
+				}
+			}
+		}
+	}
+
+	return res
+}
+
+// handleDeviceFingerprint снимает живой отпечаток с подключенного устройства (для сохранения в базу).
+func (a *App) handleDeviceFingerprint(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID byte `json:"slaveId"`
+		Targets []struct {
+			FuncCode string `json:"funcCode"`
+			Addr     string `json:"addr"`
+			Qty      uint16 `json:"qty"`
+			Exact    bool   `json:"exact"`
+		} `json:"targets"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный запрос снятия отпечатка"})
+		return
+	}
+	if req.SlaveID < 1 || req.SlaveID > 247 {
+		req.SlaveID = 1
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.connected || a.handler == nil || a.client == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		return
+	}
+
+	origID := a.handler.SlaveId
+	a.handler.SlaveId = req.SlaveID
+
+	probes := make([]FingerprintProbe, 0, len(req.Targets))
+	for _, t := range req.Targets {
+		addr, err := parseUint16(t.Addr)
+		if err != nil {
+			continue
+		}
+		fc := t.FuncCode
+		if fc != "04" {
+			fc = "03"
+		}
+		qty := t.Qty
+		if qty == 0 || qty > 2 {
+			qty = 1
+		}
+		var raw []byte
+		if fc == "04" {
+			raw, err = a.client.ReadInputRegisters(addr, qty)
+		} else {
+			raw, err = a.client.ReadHoldingRegisters(addr, qty)
+		}
+		if err == nil && len(raw) >= int(qty)*2 {
+			v0 := binary.BigEndian.Uint16(raw[:2])
+			mode := "ok"
+			if t.Exact {
+				mode = "exact"
+			}
+			probes = append(probes, FingerprintProbe{
+				FuncCode:    fc,
+				Addr:        fmt.Sprintf("0x%04X", addr),
+				Qty:         qty,
+				MatchMode:   mode,
+				ExpectedVal: v0,
+			})
+		}
+	}
+	a.handler.SlaveId = origID
+
+	vendor, product, rev, idSrc := a.tryReadDeviceIDRawLocked(req.SlaveID, a.cfg.BaudRate)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"probes":         probes,
+		"deviceVendor":   vendor,
+		"deviceProduct":  product,
+		"deviceRevision": rev,
+		"idSource":       idSrc,
+	})
+}
+
 func (a *App) handleSensorScanStatus(w http.ResponseWriter, r *http.Request) {
 	a.sensorScanMu.Lock()
 	st := a.sensorScanState
@@ -2613,7 +3861,7 @@ func (a *App) handleSensorScanStop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.stopSensorScan()
-	a.logs.Publish("INFO", "Поиск датчиков остановлен пользователем.")
+	a.logs.Publish("INFO", "Поиск устройств остановлен пользователем.")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -2623,12 +3871,16 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		StartID  int    `json:"startId"`
-		EndID    int    `json:"endId"`
-		TestAddr string `json:"testAddr"`
+		StartID    int    `json:"startId"`
+		EndID      int    `json:"endId"`
+		TestAddr   string `json:"testAddr"`
+		Recognize  *bool  `json:"recognize"`
+		ScanBauds  bool   `json:"scanBauds"`
+		Bauds      []int  `json:"bauds"`
+		TargetKind string `json:"targetKind"` // "sensor" | "vfd" | "any"
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры поиска датчиков"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры поиска устройств"})
 		return
 	}
 	if req.StartID < 1 {
@@ -2641,111 +3893,198 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный ID меньше начального"})
 		return
 	}
+	recognize := true
+	if req.Recognize != nil {
+		recognize = *req.Recognize
+	}
+	targetKind := strings.TrimSpace(req.TargetKind)
+	if targetKind == "" {
+		targetKind = "sensor"
+	}
 	testAddr, err := parseUint16(req.TestAddr)
 	if err != nil {
-		testAddr = 0x0000
+		if targetKind == "vfd" {
+			testAddr = 0x2100
+		} else {
+			testAddr = 0x0000
+		}
 	}
 
 	a.mu.Lock()
 	isConn := a.connected && a.client != nil
+	origBaud := a.cfg.BaudRate
 	a.mu.Unlock()
 	if !isConn {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
 		return
 	}
 
+	baudList := []int{origBaud}
+	if req.ScanBauds {
+		candidates := req.Bauds
+		if len(candidates) == 0 {
+			candidates = []int{9600, 19200, 38400}
+		}
+		seen := map[int]bool{origBaud: true}
+		for _, b := range candidates {
+			if b > 0 && !seen[b] {
+				baudList = append(baudList, b)
+				seen[b] = true
+			}
+		}
+	}
+
 	a.stopSensorScan()
 	ctx, cancel := context.WithCancel(context.Background())
 
+	totalSteps := (req.EndID - req.StartID + 1) * len(baudList)
 	a.sensorScanMu.Lock()
 	a.sensorScanCancel = cancel
 	a.sensorScanState = SensorScanState{
 		Running:      true,
+		TargetKind:   targetKind,
 		Progress:     0,
-		Total:        req.EndID - req.StartID + 1,
-		CurrentLabel: fmt.Sprintf("ID %d", req.StartID),
+		Total:        totalSteps,
+		CurrentLabel: fmt.Sprintf("%d бод · ID %d", baudList[0], req.StartID),
 		Results:      make([]SensorScanItem, 0, 8),
 	}
 	a.sensorScanMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Быстрый поиск датчиков Modbus: ID %d..%d (адрес 0x%04X, FC 03/04)", req.StartID, req.EndID, testAddr))
+	a.logs.Publish("INFO", fmt.Sprintf("Умный поиск (%s): ID %d..%d, скорости %v, распознавание=%v", targetKind, req.StartID, req.EndID, baudList, recognize))
 
 	go func() {
-		for id := req.StartID; id <= req.EndID; id++ {
+		step := 0
+		switchedBaud := false
+		for bi, curBaud := range baudList {
 			if ctx.Err() != nil {
 				break
 			}
-			a.sensorScanMu.Lock()
-			a.sensorScanState.CurrentLabel = fmt.Sprintf("ID %d", id)
-			a.sensorScanMu.Unlock()
-
-			a.mu.Lock()
-			if !a.connected || a.handler == nil || a.client == nil {
+			if bi > 0 {
+				a.mu.Lock()
+				rErr := a.reconnectBaudLocked(curBaud)
 				a.mu.Unlock()
-				break
-			}
-			origID := a.handler.SlaveId
-			origTimeout := a.handler.Timeout
-			a.handler.SlaveId = byte(id)
-			if origTimeout > 160*time.Millisecond {
-				a.handler.Timeout = 160 * time.Millisecond
-			}
-
-			// Проба 1: FC 03
-			start := time.Now()
-			raw, rErr := a.client.ReadHoldingRegisters(testAddr, 1)
-			ms := time.Since(start).Milliseconds()
-			hitFC := "03"
-			var mbErr *modbus.ModbusError
-			hit := (rErr == nil && len(raw) >= 2) || errors.As(rErr, &mbErr)
-
-			// Если FC 03 промолчал, пробуем FC 04 (для датчиков с Input Registers, напр. XY-MD02 / SDM)
-			if !hit && ctx.Err() == nil {
-				start2 := time.Now()
-				raw2, rErr2 := a.client.ReadInputRegisters(testAddr, 1)
-				ms2 := time.Since(start2).Milliseconds()
-				var mbErr2 *modbus.ModbusError
-				if (rErr2 == nil && len(raw2) >= 2) || errors.As(rErr2, &mbErr2) {
-					raw, rErr, ms, mbErr = raw2, rErr2, ms2, mbErr2
-					hitFC = "04"
-					hit = true
+				if rErr != nil {
+					a.logs.Publish("ERR", fmt.Sprintf("Не удалось переключить порт на %d бод: %v", curBaud, rErr))
+					step += (req.EndID - req.StartID + 1)
+					continue
 				}
+				switchedBaud = true
 			}
 
-			a.handler.SlaveId = origID
-			a.handler.Timeout = origTimeout
-			a.mu.Unlock()
-
-			if hit {
-				item := SensorScanItem{
-					SlaveID:   byte(id),
-					FuncCode:  "FC " + hitFC,
-					LatencyMs: ms,
-				}
-				if rErr == nil && len(raw) >= 2 {
-					v := binary.BigEndian.Uint16(raw[:2])
-					item.Status = "Датчик ответил (OK)"
-					item.SampleValue = fmt.Sprintf("%d (0x%04X)", v, v)
-				} else if mbErr != nil {
-					item.Status = fmt.Sprintf("Устройство на шине (Exc 0x%02X)", mbErr.ExceptionCode)
-					item.SampleValue = "—"
+			for id := req.StartID; id <= req.EndID; id++ {
+				if ctx.Err() != nil {
+					break
 				}
 				a.sensorScanMu.Lock()
-				a.sensorScanState.Results = append(a.sensorScanState.Results, item)
+				if len(baudList) > 1 {
+					a.sensorScanState.CurrentLabel = fmt.Sprintf("%d бод · ID %d", curBaud, id)
+				} else {
+					a.sensorScanState.CurrentLabel = fmt.Sprintf("ID %d", id)
+				}
+				a.sensorScanMu.Unlock()
+
+				a.mu.Lock()
+				if !a.connected || a.handler == nil || a.client == nil {
+					a.mu.Unlock()
+					break
+				}
+				origID := a.handler.SlaveId
+				origTimeout := a.handler.Timeout
+				a.handler.SlaveId = byte(id)
+				if origTimeout > 160*time.Millisecond {
+					a.handler.Timeout = 160 * time.Millisecond
+				}
+
+				start := time.Now()
+				raw, rErr := a.client.ReadHoldingRegisters(testAddr, 1)
+				ms := time.Since(start).Milliseconds()
+				hitFC := "03"
+				var mbErr *modbus.ModbusError
+				hit := (rErr == nil && len(raw) >= 2) || errors.As(rErr, &mbErr)
+
+				if !hit && ctx.Err() == nil {
+					start2 := time.Now()
+					raw2, rErr2 := a.client.ReadInputRegisters(testAddr, 1)
+					ms2 := time.Since(start2).Milliseconds()
+					var mbErr2 *modbus.ModbusError
+					if (rErr2 == nil && len(raw2) >= 2) || errors.As(rErr2, &mbErr2) {
+						raw, rErr, ms, mbErr = raw2, rErr2, ms2, mbErr2
+						hitFC = "04"
+						hit = true
+					}
+				}
+
+				a.handler.SlaveId = origID
+				a.handler.Timeout = origTimeout
+
+				var rec recognitionResult
+				if hit && recognize && ctx.Err() == nil {
+					a.sensorScanMu.Lock()
+					a.sensorScanState.CurrentLabel = fmt.Sprintf("Распознавание ID %d (%d бод)...", id, curBaud)
+					a.sensorScanMu.Unlock()
+					// Классифицируем все типы устройств на шине (и ЧРП, и датчики), чтобы сводка была точной
+					rec = a.identifySlaveLocked(byte(id), curBaud, "any")
+				}
+				a.mu.Unlock()
+
+				if hit {
+					item := SensorScanItem{
+						SlaveID:             byte(id),
+						BaudRate:            curBaud,
+						FuncCode:            "FC " + hitFC,
+						LatencyMs:           ms,
+						RecognizedKind:      rec.Kind,
+						RecognizedProfileID: rec.ProfileID,
+						RecognizedName:      rec.Name,
+						Confidence:          rec.Score,
+						IdSource:            rec.Source,
+						DeviceVendor:        rec.Vendor,
+						DeviceProduct:       rec.Product,
+						DeviceRevision:      rec.Revision,
+					}
+					if rErr == nil && len(raw) >= 2 {
+						v := binary.BigEndian.Uint16(raw[:2])
+						item.Status = "Ответил (OK)"
+						item.SampleValue = fmt.Sprintf("%d (0x%04X)", v, v)
+					} else if mbErr != nil {
+						item.Status = fmt.Sprintf("На шине (Exc 0x%02X)", mbErr.ExceptionCode)
+						item.SampleValue = "—"
+					}
+					a.sensorScanMu.Lock()
+					a.sensorScanState.Results = append(a.sensorScanState.Results, item)
+					switch item.RecognizedKind {
+					case "vfd":
+						a.sensorScanState.VfdCount++
+					case "sensor":
+						a.sensorScanState.SensorCount++
+					default:
+						a.sensorScanState.UnknownCount++
+					}
+					a.sensorScanMu.Unlock()
+				}
+
+				step++
+				a.sensorScanMu.Lock()
+				a.sensorScanState.Progress = step
 				a.sensorScanMu.Unlock()
 			}
+		}
 
-			a.sensorScanMu.Lock()
-			a.sensorScanState.Progress = id - req.StartID + 1
-			a.sensorScanMu.Unlock()
+		if switchedBaud {
+			a.mu.Lock()
+			_ = a.reconnectBaudLocked(origBaud)
+			a.mu.Unlock()
 		}
 
 		a.sensorScanMu.Lock()
 		found := len(a.sensorScanState.Results)
+		vfdCnt := a.sensorScanState.VfdCount
+		sensCnt := a.sensorScanState.SensorCount
+		unkCnt := a.sensorScanState.UnknownCount
 		a.sensorScanState.Running = false
 		a.sensorScanCancel = nil
 		a.sensorScanMu.Unlock()
-		a.logs.Publish("INFO", fmt.Sprintf("Поиск датчиков завершен: найдено %d.", found))
+		a.logs.Publish("INFO", fmt.Sprintf("Умный поиск завершен: всего %d (ЧРП: %d, датчиков: %d, неизвестных: %d).", found, vfdCnt, sensCnt, unkCnt))
 	}()
 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -2787,6 +4126,11 @@ func main() {
 	mux.HandleFunc("/api/sensor/scan", app.handleSensorScan)
 	mux.HandleFunc("/api/sensor/scan/status", app.handleSensorScanStatus)
 	mux.HandleFunc("/api/sensor/scan/stop", app.handleSensorScanStop)
+	mux.HandleFunc("/api/devices", app.handleDevicesGet)
+	mux.HandleFunc("/api/devices/sensor", app.handleDeviceSensor)
+	mux.HandleFunc("/api/devices/vfd", app.handleDeviceVfd)
+	mux.HandleFunc("/api/devices/import", app.handleDevicesImport)
+	mux.HandleFunc("/api/devices/fingerprint", app.handleDeviceFingerprint)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

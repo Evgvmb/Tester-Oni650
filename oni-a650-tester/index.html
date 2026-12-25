@@ -91,10 +91,13 @@
   .top-tabs {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 16px;
   }
 
   .tab-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     background: transparent;
     border: none;
     border-bottom: 2px solid transparent;
@@ -104,9 +107,64 @@
     font-weight: 600;
     padding: 12px 2px 10px;
     cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-link svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    opacity: 0.85;
   }
   .tab-link:hover { background: transparent; color: var(--text); }
   .tab-link.active { color: #f8fafc; border-bottom-color: var(--cyan); }
+  .tab-link.sensor-tab.active { border-bottom-color: #34d399; }
+
+  .safety-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(120, 53, 15, 0.35);
+    border: 1px solid rgba(245, 158, 11, 0.7);
+    border-radius: 7px;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: #fde68a;
+  }
+  .safety-banner strong { color: #fef3c7; }
+  .safety-banner-danger {
+    background: rgba(127, 29, 29, 0.42);
+    border-color: rgba(239, 68, 68, 0.75);
+    color: #fecaca;
+  }
+  .btn-sensor-primary {
+    background: #10b981;
+    border-color: #34d399;
+    color: #022c22;
+    font-weight: 700;
+  }
+  .btn-sensor-primary:hover { background: #34d399; }
+  .btn-sensor-outline {
+    background: #0d2620;
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #a7f3d0;
+  }
+  .btn-sensor-outline:hover { background: #12362d; border-color: #34d399; }
+  .btn-vfd-outline {
+    background: #122236;
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #bae6fd;
+  }
+  .btn-vfd-outline:hover { background: #18304d; border-color: #38bdf8; }
+  .target-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: #38bdf8;
+    margin-left: 10px;
+  }
+  .target-tag.sensor { color: #34d399; }
 
   .workspace {
     display: grid;
@@ -1183,6 +1241,396 @@
   .dev-ch-badge.green { color: #86efac; border: 1px solid rgba(34, 197, 94, 0.5); background: rgba(22, 163, 74, 0.16); }
   .dev-ch-badge.cyan { color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(14, 116, 144, 0.22); }
   .dev-ch-badge.amber { color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(180, 83, 9, 0.2); }
+
+  /* Локальная база устройств и Конструктор профилей */
+  .db-action-bar {
+    display: flex;
+    gap: 5px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .db-action-bar button {
+    flex: 1;
+    min-width: 68px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .db-btn-accent {
+    background: rgba(14, 165, 233, 0.16);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+  }
+  .db-btn-accent:hover {
+    background: rgba(14, 165, 233, 0.28);
+    border-color: #38bdf8;
+    color: #e0f2fe;
+  }
+  .db-custom-banner {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(14, 116, 144, 0.14);
+    font-size: 11px;
+    color: #bae6fd;
+    line-height: 1.35;
+  }
+  .db-custom-banner strong { color: #38bdf8; }
+  .db-inline-confirm {
+    margin-top: 6px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    background: rgba(127, 29, 29, 0.25);
+    font-size: 11px;
+    color: #fecaca;
+  }
+  .db-inline-confirm-btns {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .scan-opts-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 6px 0 7px;
+  }
+  .mini-scan-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .mini-scan-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .mini-scan-rec {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 10.5px;
+    padding-top: 3px;
+    border-top: 1px dashed rgba(51, 65, 85, 0.65);
+  }
+  .rec-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(14, 116, 144, 0.22);
+    color: #7dd3fc;
+  }
+  .rec-tag.fc43 {
+    border-color: rgba(34, 197, 94, 0.5);
+    background: rgba(22, 163, 74, 0.18);
+    color: #86efac;
+  }
+  .rec-tag.custom {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(180, 83, 9, 0.22);
+    color: #fcd34d;
+  }
+
+  /* Подсказка по функциям FC 0x06 / FC 0x05 */
+  .fc-help-note {
+    margin-top: 4px;
+    padding: 5px 7px;
+    border-radius: 5px;
+    border: 1px solid #1d2c42;
+    background: #070d18;
+    font-size: 10.5px;
+    line-height: 1.38;
+    color: #94a3b8;
+  }
+  .fc-help-note strong { color: #cbd5e1; }
+
+  /* Быстрый выбор найденного ID на шине */
+  .scan-picker-box {
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #1e334d;
+    background: #08101c;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .scan-picker-box.hidden { display: none; }
+  .scan-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #7dd3fc;
+  }
+  .scan-picker-row {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .scan-picker-row select {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+
+  /* Сводное модальное окно итогов сканирования шины */
+  .scan-sum-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .scan-stat-card {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #1d2f49;
+    background: #08101e;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .scan-stat-card.vfd { border-color: rgba(56, 189, 248, 0.45); background: rgba(14, 116, 144, 0.14); }
+  .scan-stat-card.sensor { border-color: rgba(74, 222, 128, 0.45); background: rgba(21, 128, 61, 0.14); }
+  .scan-stat-card.unknown { border-color: rgba(251, 191, 36, 0.42); background: rgba(180, 83, 9, 0.14); }
+  .scan-stat-val {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #f8fafc;
+  }
+  .scan-stat-card.vfd .scan-stat-val { color: #38bdf8; }
+  .scan-stat-card.sensor .scan-stat-val { color: #4ade80; }
+  .scan-stat-card.unknown .scan-stat-val { color: #fbbf24; }
+  .scan-stat-lbl {
+    font-size: 11px;
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+  .scan-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .scan-filter-btn {
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 1px solid #263a56;
+    background: #101a2c;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .scan-filter-btn.active {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.2);
+    color: #e0f2fe;
+  }
+  .scan-sum-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  .scan-sum-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid #1e2f48;
+    background: #0a1220;
+  }
+  .scan-sum-left {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .scan-sum-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #e2e8f0;
+  }
+  .scan-sum-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .kind-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .kind-badge.vfd { background: rgba(14, 165, 233, 0.2); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+  .kind-badge.sensor { background: rgba(34, 197, 94, 0.18); border: 1px solid rgba(74, 222, 128, 0.5); color: #86efac; }
+  .kind-badge.unknown { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.5); color: #fde68a; }
+
+  /* Модальное окно конструктора устройства (датчик / ЧРП) */
+  .db-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: rgba(4, 8, 16, 0.82);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .db-modal-backdrop.hidden { display: none; }
+  .db-modal {
+    width: 100%;
+    max-width: 780px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    border: 1px solid #263c5a;
+    background: #0b1424;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    overflow: hidden;
+  }
+  .db-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #1e2f47;
+    background: #0f1b2f;
+  }
+  .db-modal-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: #f1f5f9;
+    letter-spacing: 0.02em;
+  }
+  .db-modal-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .db-modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .db-section-box {
+    border: 1px solid #1c2d45;
+    border-radius: 9px;
+    background: #08101e;
+    padding: 11px 12px;
+  }
+  .db-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #38bdf8;
+    margin-bottom: 9px;
+  }
+  .db-ch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .db-ch-item {
+    border: 1px solid #1e2d45;
+    border-radius: 7px;
+    background: #0d182b;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .db-ch-top {
+    display: grid;
+    grid-template-columns: 20px 1fr 78px 92px 72px 26px;
+    gap: 6px;
+    align-items: center;
+  }
+  .db-ch-bot {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr 0.8fr;
+    gap: 6px;
+    align-items: center;
+  }
+  .db-fp-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .db-fp-pill {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    background: rgba(14, 116, 144, 0.16);
+    color: #bae6fd;
+  }
+  .db-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 11px 16px;
+    border-top: 1px solid #1e2f47;
+    background: #0f1b2f;
+  }
+  .db-foot-left, .db-foot-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .db-err-box {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    background: rgba(127, 29, 29, 0.25);
+    color: #fecaca;
+    font-size: 11.5px;
+  }
 </style>
 </head>
 <body>
@@ -1210,10 +1658,26 @@
       <span>Modbus VFD &amp; Sensor Lab</span>
     </div>
     <nav class="top-tabs">
-      <button type="button" class="tab-link active" id="tabHmi">Управление ЧРП</button>
-      <button type="button" class="tab-link" id="tabParams">Параметры / Бэкап</button>
-      <button type="button" class="tab-link" id="tabScanner">Сканер Modbus</button>
-      <button type="button" class="tab-link" id="tabSensors">Датчики Modbus</button>
+      <button type="button" class="tab-link active" id="tabHmi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/><line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="16" y1="18" x2="16" y2="22"/></svg>
+        <span>Управление ЧРП</span>
+      </button>
+      <button type="button" class="tab-link" id="tabParams">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>Параметры ЧРП</span>
+      </button>
+      <button type="button" class="tab-link sensor-tab" id="tabSensors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+        <span>Датчики Modbus</span>
+      </button>
+      <button type="button" class="tab-link sensor-tab" id="tabSensorParams">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+        <span>Регистры датчика</span>
+      </button>
+      <button type="button" class="tab-link" id="tabScanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
+        <span>Сканер Modbus</span>
+      </button>
     </nav>
     <div class="topbar-right">
       <div class="conn-status">
@@ -1331,20 +1795,43 @@
         <div class="field">
           <label for="vfdProfile">Профиль модели ЧРП</label>
           <select id="vfdProfile">
-            <option value="oni_a650">ONI A650 (по умолчанию)</option>
-            <option value="oni_a400">ONI A400</option>
-            <option value="delta_vfd">Delta VFD-M / E / MS300</option>
-            <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
-            <option value="custom">Пользовательский</option>
+            <optgroup label="★ Моя база ЧРП (ПК)" id="vfdCustomGroup"></optgroup>
+            <optgroup label="Заводские профили ЧРП">
+              <option value="oni_a650">ONI A650 (по умолчанию)</option>
+              <option value="oni_a400">ONI A400</option>
+              <option value="delta_vfd">Delta VFD-M / E / MS300</option>
+              <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
+            </optgroup>
+            <optgroup label="Пользовательский">
+              <option value="custom">Пользовательский (открыть конструктор)</option>
+              <option value="__add_new_vfd__">+ Добавить свой ЧРП в базу...</option>
+            </optgroup>
           </select>
+          <div class="db-action-bar">
+            <button type="button" class="db-btn-accent" id="btnVfdAddDb">+ В базу</button>
+            <button type="button" id="btnVfdEditDb">Изменить</button>
+            <button type="button" class="btn-danger-outline hidden" id="btnVfdDelDb">Удалить</button>
+          </div>
+          <div class="db-custom-banner hidden" id="vfdCustomBanner"></div>
+          <div class="db-inline-confirm hidden" id="vfdDelConfirm">
+            <div id="vfdDelConfirmText">Удалить профиль ЧРП из базы?</div>
+            <div class="db-inline-confirm-btns">
+              <button type="button" class="btn-danger-outline btn-small" id="btnVfdDelYes">Да, удалить</button>
+              <button type="button" class="btn-small" id="btnVfdDelNo">Отмена</button>
+            </div>
+          </div>
         </div>
 
         <div class="field">
           <label for="cmdFunc">Управление — функция</label>
           <select id="cmdFunc">
-            <option value="06">FC 0x06 (Write Single Register)</option>
-            <option value="05">FC 0x05 (Write Single Coil)</option>
+            <option value="06">FC 0x06 — регистр (новые ЧРП, 95% моделей)</option>
+            <option value="05">FC 0x05 — бит/катушка (старые ЧРП / реле)</option>
           </select>
+          <div class="fc-help-note">
+            <strong>FC 0x06</strong> — для большинства современных ЧРП (передаёт числовой код: Пуск/Реверс/Стоп).
+            <strong>FC 0x05</strong> — для старых ЧРП и релейных модулей (включает 1 бит как контакт).
+          </div>
         </div>
 
         <div class="grid-3">
@@ -1407,9 +1894,52 @@
 
         <button type="button" class="btn-full" style="margin-top:8px;" id="btnSaveConfig">Сохранить в config.json</button>
       </section>
+
+      <!-- Умный поиск и распознавание ЧРП -->
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Умный поиск ЧРП (FC43 + база)</div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label for="vfdScanStart">От ID</label><input type="number" id="vfdScanStart" min="1" max="247" value="1" /></div>
+          <div class="field"><label for="vfdScanEnd">До ID</label><input type="number" id="vfdScanEnd" min="1" max="247" value="16" /></div>
+          <div class="field"><label for="vfdScanAddr">Регистр</label><input id="vfdScanAddr" value="0x2100" /></div>
+        </div>
+        <div class="scan-opts-col">
+          <label class="check-line">
+            <input type="checkbox" id="vfdScanRecognize" checked />
+            <span>Распознавать марку/модель (FC43 + база)</span>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" id="vfdScanBauds" />
+            <span>Автоперебор скоростей (9600 / 19200 / 38400)</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <button type="button" class="btn-primary btn-full" id="btnVfdScanStart">Найти и распознать ЧРП</button>
+          <button type="button" class="btn-danger-outline hidden" id="btnVfdScanStop">Стоп</button>
+        </div>
+        <div class="progress-wrap"><div class="progress-fill" id="vfdScanFill"></div></div>
+        <div class="hint" id="vfdScanInfo" style="margin-top:5px;">Ищет ЧРП и датчики на линии, читает паспорт FC43 и сверяет с базой.</div>
+        <div class="scan-picker-box hidden" id="vfdScanPickerWrap">
+          <div class="scan-picker-head">
+            <span id="vfdScanPickerTitle">Найденные на шине</span>
+            <button type="button" class="btn-small db-btn-accent" id="btnVfdScanSummary">Итоги (0)</button>
+          </div>
+          <div class="scan-picker-row">
+            <select id="vfdScanSelect"></select>
+            <button type="button" class="btn-small" id="btnVfdScanApplySel">Выбрать</button>
+          </div>
+        </div>
+        <div class="mini-scan-list hidden" id="vfdScanList"></div>
+      </section>
     </aside>
 
     <main class="main">
+      <div class="safety-banner hidden" id="hmiSensorConflictBanner">
+        <div id="hmiSensorConflictText"></div>
+        <button type="button" class="btn-small btn-sensor-outline" id="btnHmiJumpToSensors">Перейти к датчикам</button>
+      </div>
       <!-- Основная HMI-панель управления, телеметрии и графика -->
       <section class="section">
         <div class="section-head">
@@ -1672,13 +2202,20 @@
 
   <!-- Экран 2: Параметры ЧРП и Бэкап настроек -->
   <div class="screen-wrap hidden" id="screenParams">
+    <div class="safety-banner hidden" id="vfdParamsConflictBanner">
+      <div id="vfdParamsConflictText"></div>
+      <button type="button" class="btn-small btn-sensor-outline" id="btnVfdParamsJumpToSensor">Перейти в «Регистры датчика»</button>
+    </div>
     <section class="section">
       <div class="section-head">
-        <div class="section-title">Чтение/запись группы параметров ЧРП и бэкап (JSON / CSV)</div>
+        <div class="section-title">
+          Параметры ЧРП и бэкап настроек (JSON / CSV)
+          <span class="target-tag" id="vfdParamsTargetBadge">Цель: ЧРП · Slave ID 1</span>
+        </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn-small" id="btnExportParamsJson">Экспорт JSON (бэкап)</button>
           <button type="button" class="btn-small" id="btnExportParamsCsv">Экспорт CSV (протокол)</button>
-          <button type="button" class="btn-small" id="btnImportParamsJson">Загрузить JSON</button>
+          <button type="button" class="btn-small" id="btnImportParamsJson">Загрузить JSON ЧРП</button>
           <button type="button" class="btn-primary btn-small" id="btnWriteAllParams" disabled>Записать всё в ЧРП</button>
           <input type="file" id="paramFileInput" accept=".json" class="hidden" />
         </div>
@@ -1702,7 +2239,7 @@
         </div>
         <div class="field">
           <label>Подсказка</label>
-          <div class="hint" style="padding:6px 0;">Считайте группу, сохраните JSON для клонирования на другой ЧРП или CSV-протокол.</div>
+          <div class="hint" style="padding:6px 0;">Работает только со Slave ID ЧРП. Бэкапы от датчиков сюда не принимаются.</div>
         </div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn-primary" id="btnReadParams">Считать группу</button>
@@ -1720,6 +2257,14 @@
         <button type="button" class="preset-btn" data-pstart="0x3000" data-pend="0x3010">Монитор (0x3000–0x3010)</button>
       </div>
 
+      <div class="safety-banner safety-banner-danger hidden" id="vfdSingleWriteConfirm" style="margin-top:8px;">
+        <span id="vfdSingleWriteText"></span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-small btn-danger-outline" id="btnConfirmVfdSingleWrite">Да, записать всё равно</button>
+          <button type="button" class="btn-small" id="btnCancelVfdSingleWrite">Отмена</button>
+        </div>
+      </div>
+
       <div class="confirm-bar hidden" id="batchWriteConfirm">
         <span id="batchWriteConfirmText">Записать все параметры из таблицы в подключённый ЧРП? Убедитесь, что двигатель остановлен.</span>
         <div style="display:flex;gap:6px;">
@@ -1729,7 +2274,7 @@
       </div>
 
       <div class="progress-wrap"><div class="progress-fill" id="paramProgressFill"></div></div>
-      <div class="diag-banner" id="paramStatusBanner">Выберите группу параметров и нажмите «Считать группу» или загрузите ранее сохранённый бэкап JSON.</div>
+      <div class="diag-banner" id="paramStatusBanner">Выберите группу параметров ЧРП и нажмите «Считать группу» или загрузите бэкап ЧРП (JSON).</div>
     </section>
 
     <div class="table-wrap">
@@ -1747,7 +2292,108 @@
           </tr>
         </thead>
         <tbody id="paramTbody">
-          <tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап.</td></tr>
+          <tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап ЧРП.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Экран 2.5: Регистры датчика Modbus и бэкап -->
+  <div class="screen-wrap hidden" id="screenSensorParams">
+    <div class="safety-banner hidden" id="sensorParamsConflictBanner">
+      <div id="sensorParamsConflictText"></div>
+      <button type="button" class="btn-small btn-vfd-outline" id="btnSensorParamsJumpToVfd">Открыть «Параметры ЧРП»</button>
+    </div>
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">
+          Регистры датчика Modbus и бэкап настроек (JSON / CSV)
+          <span class="target-tag sensor" id="sensorParamsTargetBadge">Цель: Датчик · Slave ID 1</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-small" id="btnExportSensorParamsJson">Экспорт JSON (датчик)</button>
+          <button type="button" class="btn-small" id="btnExportSensorParamsCsv">Экспорт CSV</button>
+          <button type="button" class="btn-small" id="btnImportSensorParamsJson">Загрузить JSON датчика</button>
+          <button type="button" class="btn-small btn-sensor-primary" id="btnWriteAllSensorParams" disabled>Записать всё в датчик</button>
+          <input type="file" id="sensorParamFileInput" accept=".json" class="hidden" />
+        </div>
+      </div>
+
+      <div class="scan-bar" style="grid-template-columns: 110px 160px 120px 120px 1fr auto;">
+        <div class="field">
+          <label for="sensorParamSlaveId">Slave ID датчика</label>
+          <input type="number" id="sensorParamSlaveId" min="1" max="247" value="1" style="color:#6ee7b7;font-weight:700;" />
+        </div>
+        <div class="field">
+          <label for="sensorParamFunc">Функция чтения</label>
+          <select id="sensorParamFunc">
+            <option value="3">FC 03 — Holding</option>
+            <option value="4">FC 04 — Input</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sensorParamStart">Начальный адрес</label>
+          <input id="sensorParamStart" value="0x0000" />
+        </div>
+        <div class="field">
+          <label for="sensorParamEnd">Конечный адрес</label>
+          <input id="sensorParamEnd" value="0x0015" />
+        </div>
+        <div class="field">
+          <label>Подсказка</label>
+          <div class="hint" style="padding:6px 0;">Работает только со Slave ID датчика. Бэкапы от ЧРП сюда не принимаются.</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-sensor-primary" id="btnReadSensorParams">Считать регистры</button>
+          <button type="button" class="btn-danger-outline hidden" id="btnStopSensorParams">Стоп</button>
+        </div>
+      </div>
+
+      <div class="preset-row">
+        <span class="hint">Пресеты датчиков:</span>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">LFT2800 / T2800 (0x0000–0x0015)</button>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x000A" data-spend="0x000F" style="color:#6ee7b7;">LFT2800 Float32 (0x000A–0x000F)</button>
+        <button type="button" class="preset-btn" data-spfc="4" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис FC04 (0x0000–0x001F)</button>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис FC03 (0x0000–0x001F)</button>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Общий диапазон (0x0000–0x001F)</button>
+      </div>
+
+      <div class="safety-banner safety-banner-danger hidden" id="sensorSingleWriteConfirm" style="margin-top:8px;">
+        <span id="sensorSingleWriteText"></span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-small btn-danger-outline" id="btnConfirmSensorSingleWrite">Да, записать всё равно</button>
+          <button type="button" class="btn-small" id="btnCancelSensorSingleWrite">Отмена</button>
+        </div>
+      </div>
+
+      <div class="confirm-bar hidden" id="sensorBatchWriteConfirm">
+        <span id="sensorBatchWriteConfirmText">Записать все регистры из таблицы в датчик?</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-sensor-primary btn-small" id="btnConfirmSensorBatchWrite">Подтвердить запись</button>
+          <button type="button" class="btn-small" id="btnCancelSensorBatchWrite">Отмена</button>
+        </div>
+      </div>
+
+      <div class="progress-wrap"><div class="progress-fill" id="sensorParamProgressFill" style="background:#34d399;"></div></div>
+      <div class="diag-banner" id="sensorParamStatusBanner">Выберите диапазон и нажмите «Считать регистры» для чтения датчика или загрузите бэкап датчика (JSON).</div>
+    </section>
+
+    <div class="table-wrap">
+      <table class="scan-table">
+        <thead>
+          <tr>
+            <th>Назначение регистра</th>
+            <th>Адрес (HEX)</th>
+            <th>Адрес (DEC)</th>
+            <th>Считано (DEC)</th>
+            <th>HEX</th>
+            <th>Новое значение</th>
+            <th>Статус</th>
+            <th style="text-align:right;">Действие</th>
+          </tr>
+        </thead>
+        <tbody id="sensorParamTbody">
+          <tr><td colspan="8" class="empty-state">Нет данных. Нажмите «Считать регистры» или импортируйте JSON-бэкап датчика.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1827,7 +2473,7 @@
     <div class="table-wrap hidden" id="slaveTableWrap">
       <table class="scan-table">
         <thead>
-          <tr><th>Slave ID</th><th>Статус ответа</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Действие</th></tr>
+          <tr><th>Slave ID</th><th>Статус ответа / Подсказка</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Назначить устройство</th></tr>
         </thead>
         <tbody id="slaveScanTbody">
           <tr><td colspan="5" class="empty-state">Нажмите «Найти устройства», чтобы обнаружить активные Slave ID на линии RS-485.</td></tr>
@@ -1851,13 +2497,32 @@
         <div class="field">
           <label for="sensorPreset">Тип датчика (пресет карты регистров)</label>
           <select id="sensorPreset">
-            <option value="pressure_lft2800">Датчик давления LFT2800 (по умолчанию)</option>
-            <option value="coriolis">Кориолисовый расходомер (Кориолис)</option>
-            <option value="temp_hum_xy">Температура / Влажность (XY-MD02 / SHT20)</option>
-            <option value="oven_mv110">Модуль входов (ОВЕН МВ110, Float32 CDAB)</option>
-            <option value="sdm_meter">Счётчик / Анализатор сети (SDM, Float32)</option>
-            <option value="custom">Пользовательский</option>
+            <optgroup label="★ Моя база датчиков (ПК)" id="sensorCustomGroup"></optgroup>
+            <optgroup label="Заводские пресеты">
+              <option value="pressure_lft2800">Датчик давления LFT2800 (по умолчанию)</option>
+              <option value="coriolis">Кориолисовый расходомер (Кориолис)</option>
+              <option value="temp_hum_xy">Температура / Влажность (XY-MD02 / SHT20)</option>
+              <option value="oven_mv110">Модуль входов (ОВЕН МВ110, Float32 CDAB)</option>
+              <option value="sdm_meter">Счётчик / Анализатор сети (SDM, Float32)</option>
+            </optgroup>
+            <optgroup label="Пользовательский">
+              <option value="custom">Пользовательский (открыть конструктор)</option>
+              <option value="__add_new_sensor__">+ Добавить свой датчик в базу...</option>
+            </optgroup>
           </select>
+          <div class="db-action-bar">
+            <button type="button" class="db-btn-accent" id="btnSensorAddDb">+ В базу</button>
+            <button type="button" id="btnSensorEditDb">Изменить</button>
+            <button type="button" class="btn-danger-outline hidden" id="btnSensorDelDb">Удалить</button>
+          </div>
+          <div class="db-custom-banner hidden" id="sensorCustomBanner"></div>
+          <div class="db-inline-confirm hidden" id="sensorDelConfirm">
+            <div id="sensorDelConfirmText">Удалить датчик из базы?</div>
+            <div class="db-inline-confirm-btns">
+              <button type="button" class="btn-danger-outline btn-small" id="btnSensorDelYes">Да, удалить</button>
+              <button type="button" class="btn-small" id="btnSensorDelNo">Отмена</button>
+            </div>
+          </div>
         </div>
 
         <!-- Подменю выбора модели Кориолиса (по принципу ЧРП) -->
@@ -1907,19 +2572,39 @@
       <!-- Быстрый поиск датчика на шине -->
       <section class="section">
         <div class="section-head">
-          <div class="section-title">Быстрый поиск датчика (FC 03/04)</div>
+          <div class="section-title">Умный поиск датчика (FC43 + база)</div>
         </div>
         <div class="grid-3">
           <div class="field"><label for="sensorScanStart">От ID</label><input type="number" id="sensorScanStart" min="1" max="247" value="1" /></div>
           <div class="field"><label for="sensorScanEnd">До ID</label><input type="number" id="sensorScanEnd" min="1" max="247" value="32" /></div>
           <div class="field"><label for="sensorScanAddr">Регистр</label><input id="sensorScanAddr" value="0x0000" /></div>
         </div>
+        <div class="scan-opts-col">
+          <label class="check-line">
+            <input type="checkbox" id="sensorScanRecognize" checked />
+            <span>Распознавать марку/модель (FC43 + база)</span>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" id="sensorScanBauds" />
+            <span>Автоперебор скоростей (9600 / 19200 / 38400)</span>
+          </label>
+        </div>
         <div style="display:flex;gap:6px;margin-top:4px;">
-          <button type="button" class="btn-primary btn-full" id="btnSensorScanStart">Найти датчик</button>
+          <button type="button" class="btn-primary btn-full" id="btnSensorScanStart">Найти и распознать</button>
           <button type="button" class="btn-danger-outline hidden" id="btnSensorScanStop">Стоп</button>
         </div>
         <div class="progress-wrap"><div class="progress-fill" id="sensorScanFill"></div></div>
-        <div class="hint" id="sensorScanInfo" style="margin-top:5px;">Сканирует ID и пробует FC 03 и FC 04 автоматически.</div>
+        <div class="hint" id="sensorScanInfo" style="margin-top:5px;">Сканирует шину (датчики и ЧРП), читает паспорт FC43 и сверяет с базой.</div>
+        <div class="scan-picker-box hidden" id="sensorScanPickerWrap">
+          <div class="scan-picker-head">
+            <span id="sensorScanPickerTitle">Найденные на шине</span>
+            <button type="button" class="btn-small db-btn-accent" id="btnSensorScanSummary">Итоги (0)</button>
+          </div>
+          <div class="scan-picker-row">
+            <select id="sensorScanSelect"></select>
+            <button type="button" class="btn-small" id="btnSensorScanApplySel">Выбрать</button>
+          </div>
+        </div>
         <div class="mini-scan-list hidden" id="sensorScanList"></div>
       </section>
 
@@ -2369,6 +3054,286 @@
   </div>
 </div>
 
+<!-- Скрытый input для импорта JSON-базы устройств -->
+<input type="file" id="dbImportFileInput" accept=".json,application/json" class="hidden" />
+
+<!-- Модальное окно: Конструктор датчика (Моя база ПК) -->
+<div class="db-modal-backdrop hidden" id="sensorDbModalBackdrop" role="dialog" aria-modal="true">
+  <div class="db-modal">
+    <div class="db-modal-head">
+      <div>
+        <h3 id="sensorDbModalTitle">Конструктор датчика · Сохранение в базу ПК</h3>
+        <div class="db-modal-sub">Заполните паспортные данные (или из Bluetooth-приложения) — датчик сохранится в devices_db.json навсегда.</div>
+      </div>
+      <button type="button" class="btn-small" id="btnSensorDbCloseX">✕</button>
+    </div>
+    <div class="db-modal-body">
+      <div class="db-err-box hidden" id="sensorDbErr"></div>
+      <input type="hidden" id="sDbId" value="" />
+
+      <div class="db-section-box">
+        <div class="db-section-title"><span>1. Паспортные данные датчика</span></div>
+        <div class="grid-3">
+          <div class="field"><label for="sDbBrand">Марка / Производитель</label><input id="sDbBrand" placeholder="Напр. Lefoo / Krohne / ОВЕН" /></div>
+          <div class="field"><label for="sDbModel">Модель *</label><input id="sDbModel" placeholder="Напр. LFT2800-BLE" /></div>
+          <div class="field">
+            <label for="sDbCategory">Категория</label>
+            <select id="sDbCategory">
+              <option value="pressure">Давление</option>
+              <option value="level">Уровень (уровнемер)</option>
+              <option value="temp">Температура / PT-100 / Термопара</option>
+              <option value="humidity">Влажность / Климат</option>
+              <option value="flow">Расходомер</option>
+              <option value="power">Электросчётчик / Анализ сети</option>
+              <option value="io_module">Модуль входов / выходов (ОВЕН и др.)</option>
+              <option value="gas_chem">Газ / Качество среды (pH, O₂, CO₂)</option>
+              <option value="weight_vib">Вес / Тензодатчик / Вибрация</option>
+              <option value="other">Другой датчик (указать вручную...)</option>
+            </select>
+          </div>
+        </div>
+        <div class="hidden" id="sDbCustomCategoryWrap" style="margin-top:8px; padding:8px 10px; border-radius:8px; border:1px solid rgba(56,189,248,0.45); background:rgba(8,47,73,0.28);">
+          <div class="field">
+            <label for="sDbCustomCategory" style="color:#7dd3fc;">Укажите тип / категорию датчика *</label>
+            <input id="sDbCustomCategory" list="sDbCustomCategoryList" placeholder="Напр. Уровнемер, PT-100, Вибродатчик, Весовой модуль, pH-метр" />
+            <datalist id="sDbCustomCategoryList"></datalist>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:6px;">
+          <div class="field">
+            <label for="sDbBaud">Скорость по умолч.</label>
+            <select id="sDbBaud">
+              <option value="2400">2400</option>
+              <option value="4800">4800</option>
+              <option value="9600" selected>9600</option>
+              <option value="19200">19200</option>
+              <option value="38400">38400</option>
+              <option value="57600">57600</option>
+              <option value="115200">115200</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sDbParity">Чётность</label>
+            <select id="sDbParity">
+              <option value="N" selected>None (8N1)</option>
+              <option value="E">Even (8E1)</option>
+              <option value="O">Odd (8O1)</option>
+            </select>
+          </div>
+          <div class="field"><label for="sDbSlaveId">Slave ID по умолч.</label><input type="number" id="sDbSlaveId" min="1" max="247" value="1" /></div>
+        </div>
+        <div class="grid-3" style="margin-top:6px;">
+          <div class="field"><label for="sDbGaugeMax">Шкала прибора (макс.)</label><input type="number" id="sDbGaugeMax" min="0.1" step="any" value="100" /></div>
+          <div class="field"><label for="sDbIdRegAddr">Регистр смены Slave ID</label><input id="sDbIdRegAddr" value="0x0005" /></div>
+          <div class="field"><label for="sDbNote">Заметка (Bluetooth / паспорт)</label><input id="sDbNote" placeholder="Напр. данные взяты по Bluetooth" /></div>
+        </div>
+      </div>
+
+      <div class="db-section-box">
+        <div class="db-section-title">
+          <span>2. Каналы опроса Modbus (до 6)</span>
+          <button type="button" class="btn-small db-btn-accent" id="btnSDbAddCh">+ Добавить канал</button>
+        </div>
+        <div class="db-ch-list" id="sDbChannelsList"></div>
+      </div>
+
+      <div class="db-section-box">
+        <div class="db-section-title">
+          <span>3. Отпечаток для автоопределения на объектах</span>
+          <button type="button" class="btn-small db-btn-accent" id="btnSDbCaptureFp">Снять отпечаток с линии</button>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="sDbSigFc">Контр. регистр (функция)</label>
+            <select id="sDbSigFc"><option value="03">FC 03 (Holding)</option><option value="04">FC 04 (Input)</option></select>
+          </div>
+          <div class="field"><label for="sDbSigAddr">Адрес регистра модели/ID</label><input id="sDbSigAddr" placeholder="Напр. 0x0005 (необяз.)" /></div>
+          <div class="field"><label for="sDbSigVal">Ожидаемое значение (DEC/HEX)</label><input id="sDbSigVal" placeholder="Напр. 2 или 0x2800" /></div>
+        </div>
+        <div class="hint" id="sDbFpInfo" style="margin-top:5px;">Если датчик сейчас подключен, нажмите «Снять отпечаток с линии» — программа запомнит его рабочие регистры и паспорт FC43.</div>
+        <div class="db-fp-list" id="sDbFpPills"></div>
+      </div>
+    </div>
+    <div class="db-modal-foot">
+      <div class="db-foot-left">
+        <button type="button" class="btn-small" id="btnSDbExport">Экспорт базы (.json)</button>
+        <button type="button" class="btn-small" id="btnSDbImport">Импорт базы</button>
+      </div>
+      <div class="db-foot-right">
+        <button type="button" class="btn-small" id="btnSDbKeepDraft">Оставить как черновик</button>
+        <button type="button" class="btn-small" id="btnSDbCancel">Отмена</button>
+        <button type="button" class="btn-primary" id="btnSDbSave">Сохранить датчик в базу ПК</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: Конструктор ЧРП (Моя база ПК) -->
+<div class="db-modal-backdrop hidden" id="vfdDbModalBackdrop" role="dialog" aria-modal="true">
+  <div class="db-modal">
+    <div class="db-modal-head">
+      <div>
+        <h3 id="vfdDbModalTitle">Конструктор ЧРП · Сохранение в базу ПК</h3>
+        <div class="db-modal-sub">Заполните паспорт и карту регистров частотного преобразователя — профиль сохранится в devices_db.json навсегда.</div>
+      </div>
+      <button type="button" class="btn-small" id="btnVfdDbCloseX">✕</button>
+    </div>
+    <div class="db-modal-body">
+      <div class="db-err-box hidden" id="vfdDbErr"></div>
+      <input type="hidden" id="vDbId" value="" />
+
+      <div class="db-section-box">
+        <div class="db-section-title"><span>1. Паспортные данные ЧРП</span></div>
+        <div class="grid-3">
+          <div class="field"><label for="vDbBrand">Марка / Производитель</label><input id="vDbBrand" placeholder="Напр. Inovance / Danfoss / Schneider" /></div>
+          <div class="field"><label for="vDbModel">Модель *</label><input id="vDbModel" placeholder="Напр. MD200 / ATV320" /></div>
+          <div class="field"><label for="vDbMaxFreq">Макс. частота (Гц)</label><input type="number" id="vDbMaxFreq" min="5" max="400" step="1" value="50" /></div>
+        </div>
+        <div class="grid-3" style="margin-top:6px;">
+          <div class="field">
+            <label for="vDbBaud">Скорость по умолч.</label>
+            <select id="vDbBaud">
+              <option value="2400">2400</option>
+              <option value="4800">4800</option>
+              <option value="9600" selected>9600</option>
+              <option value="19200">19200</option>
+              <option value="38400">38400</option>
+              <option value="57600">57600</option>
+              <option value="115200">115200</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vDbParity">Чётность</label>
+            <select id="vDbParity">
+              <option value="N" selected>None (8N1)</option>
+              <option value="E">Even (8E1)</option>
+              <option value="O">Odd (8O1)</option>
+            </select>
+          </div>
+          <div class="field"><label for="vDbSlaveId">Slave ID по умолч.</label><input type="number" id="vDbSlaveId" min="1" max="247" value="1" /></div>
+        </div>
+        <div class="field" style="margin-top:6px;"><label for="vDbNote">Заметка (паспорт / объект)</label><input id="vDbNote" placeholder="Напр. объект Котельная №2, параметры Modbus" /></div>
+      </div>
+
+      <div class="db-section-box">
+        <div class="db-section-title"><span>2. Карта регистров ЧРП</span></div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="vDbCmdFunc">Функция команды</label>
+            <select id="vDbCmdFunc">
+              <option value="06">FC 0x06 — регистр (новые ЧРП)</option>
+              <option value="05">FC 0x05 — бит/катушка (старые ЧРП)</option>
+            </select>
+          </div>
+          <div class="field"><label for="vDbCmdAddr">Адрес команды</label><input id="vDbCmdAddr" value="0x2000" /></div>
+          <div class="field"><label for="vDbCmdStartVal">Пуск вперёд</label><input id="vDbCmdStartVal" value="0x0001" /></div>
+        </div>
+        <div class="fc-help-note" style="margin-top:4px;">
+          <strong>FC 0x06</strong> — стандарт для современных ЧРП (числовой код команды). <strong>FC 0x05</strong> — только если в паспорте старого ЧРП указано Coil (1 бит).
+        </div>
+        <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+          <div class="field"><label for="vDbCmdRevVal">Реверс</label><input id="vDbCmdRevVal" value="0x0002" /></div>
+          <div class="field"><label for="vDbCmdStopVal">Стоп</label><input id="vDbCmdStopVal" value="0x0005" /></div>
+          <div class="field"><label for="vDbCmdCoastVal">Выбег</label><input id="vDbCmdCoastVal" value="0x0006" /></div>
+          <div class="field"><label for="vDbCmdResetVal">Сброс аварии</label><input id="vDbCmdResetVal" value="0x0007" /></div>
+        </div>
+        <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+          <div class="field"><label for="vDbFreqSetAddr">Задание (FC06)</label><input id="vDbFreqSetAddr" value="0x2001" /></div>
+          <div class="field"><label for="vDbFreqSetScale">Множ. задания</label><input type="number" id="vDbFreqSetScale" min="1" value="100" /></div>
+          <div class="field"><label for="vDbFreqReadAddr">Чтение частоты</label><input id="vDbFreqReadAddr" value="0x3000" /></div>
+          <div class="field"><label for="vDbFreqReadScale">Дел. частоты</label><input type="number" id="vDbFreqReadScale" min="1" value="100" /></div>
+        </div>
+        <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+          <div class="field"><label for="vDbFreqReadFunc">FC частоты</label><select id="vDbFreqReadFunc"><option value="03">FC 03</option><option value="04">FC 04</option></select></div>
+          <div class="field"><label for="vDbStatusReadFunc">FC статуса</label><select id="vDbStatusReadFunc"><option value="03">FC 03</option><option value="04">FC 04</option></select></div>
+          <div class="field"><label for="vDbStatusReadAddr">Адрес статуса</label><input id="vDbStatusReadAddr" value="0x2100" /></div>
+          <div class="field"><label for="vDbFaultReadAddr">Адрес аварии</label><input id="vDbFaultReadAddr" value="0x2101" /></div>
+        </div>
+        <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+          <div class="field"><label for="vDbCurrReadAddr">Ток (адрес)</label><input id="vDbCurrReadAddr" value="0x3004" /></div>
+          <div class="field"><label for="vDbCurrReadScale">Дел. тока</label><input type="number" id="vDbCurrReadScale" min="1" value="10" /></div>
+          <div class="field"><label for="vDbVoltReadAddr">Напр. (адрес)</label><input id="vDbVoltReadAddr" value="0x3003" /></div>
+          <div class="field"><label for="vDbVoltReadScale">Дел. напр.</label><input type="number" id="vDbVoltReadScale" min="1" value="1" /></div>
+        </div>
+        <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+          <div class="field"><label for="vDbDcBusReadAddr">Шина DC</label><input id="vDbDcBusReadAddr" value="0x3002" /></div>
+          <div class="field"><label for="vDbDcBusReadScale">Дел. DC</label><input type="number" id="vDbDcBusReadScale" min="1" value="10" /></div>
+          <div class="field"><label for="vDbRpmReadAddr">Обороты (RPM)</label><input id="vDbRpmReadAddr" value="0x3005" /></div>
+          <div class="field"><label for="vDbRpmReadScale">Дел. RPM</label><input type="number" id="vDbRpmReadScale" min="1" value="1" /></div>
+        </div>
+      </div>
+
+      <div class="db-section-box">
+        <div class="db-section-title">
+          <span>3. Отпечаток для автоопределения на объектах</span>
+          <button type="button" class="btn-small db-btn-accent" id="btnVDbCaptureFp">Снять отпечаток с линии</button>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="vDbSigFc">Контр. регистр (функция)</label>
+            <select id="vDbSigFc"><option value="03">FC 03 (Holding)</option><option value="04">FC 04 (Input)</option></select>
+          </div>
+          <div class="field"><label for="vDbSigAddr">Адрес регистра модели/ID</label><input id="vDbSigAddr" placeholder="Напр. 0x0000 (необяз.)" /></div>
+          <div class="field"><label for="vDbSigVal">Ожидаемое значение</label><input id="vDbSigVal" placeholder="Напр. 650" /></div>
+        </div>
+        <div class="hint" id="vDbFpInfo" style="margin-top:5px;">Нажмите «Снять отпечаток с линии», если ЧРП подключен — программа запомнит его регистры и FC43-паспорт.</div>
+        <div class="db-fp-list" id="vDbFpPills"></div>
+      </div>
+    </div>
+    <div class="db-modal-foot">
+      <div class="db-foot-left">
+        <button type="button" class="btn-small" id="btnVDbExport">Экспорт базы (.json)</button>
+        <button type="button" class="btn-small" id="btnVDbImport">Импорт базы</button>
+      </div>
+      <div class="db-foot-right">
+        <button type="button" class="btn-small" id="btnVDbKeepDraft">Оставить как черновик</button>
+        <button type="button" class="btn-small" id="btnVDbCancel">Отмена</button>
+        <button type="button" class="btn-primary" id="btnVDbSave">Сохранить ЧРП в базу ПК</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Сводное всплывающее окно итогов сканирования шины RS-485 -->
+<div class="db-modal-backdrop hidden" id="scanSummaryModalBackdrop" role="dialog" aria-modal="true">
+  <div class="db-modal" style="max-width:680px;">
+    <div class="db-modal-head">
+      <div>
+        <h3>Итоги сканирования шины RS-485</h3>
+        <div class="db-modal-sub" id="scanSumSubtitle">Обнаруженные устройства на линии Modbus RTU</div>
+      </div>
+      <button type="button" class="btn-small" id="btnScanSumCloseX">✕</button>
+    </div>
+    <div class="db-modal-body">
+      <div class="scan-sum-stats">
+        <div class="scan-stat-card vfd">
+          <div class="scan-stat-val" id="scanSumVfdCnt">0</div>
+          <div class="scan-stat-lbl">ЧРП на шине</div>
+        </div>
+        <div class="scan-stat-card sensor">
+          <div class="scan-stat-val" id="scanSumSensorCnt">0</div>
+          <div class="scan-stat-lbl">Датчиков на шине</div>
+        </div>
+        <div class="scan-stat-card unknown">
+          <div class="scan-stat-val" id="scanSumUnknownCnt">0</div>
+          <div class="scan-stat-lbl">Неизвестных</div>
+        </div>
+      </div>
+      <div class="scan-filter-bar" id="scanSumFilters">
+        <button type="button" class="scan-filter-btn active" data-filter="all">Все</button>
+        <button type="button" class="scan-filter-btn" data-filter="vfd">ЧРП</button>
+        <button type="button" class="scan-filter-btn" data-filter="sensor">Датчики</button>
+        <button type="button" class="scan-filter-btn" data-filter="unknown">Неизвестные</button>
+      </div>
+      <div class="scan-sum-list" id="scanSumList"></div>
+    </div>
+    <div class="db-modal-foot">
+      <div class="hint" style="margin:0;">Выберите нужный ID для работы с регистрами или добавьте новый прибор в вашу базу.</div>
+      <button type="button" class="btn-small" id="btnScanSumCloseBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const $ = (id) => document.getElementById(id);
 
@@ -2609,10 +3574,19 @@
   let sensorErrCount = 0;
   let sensorTrendPoints = [];
   let sensorScanTimer = null;
+  let vfdScanTimer = null;
   let gaugeCurrentAngle = -135;
   let gaugeTargetAngle = -135;
   let corFlowRatio = 0;
   let corFlowOffset = 0;
+
+  // Локальная база пользовательских устройств (devices_db.json)
+  let deviceDb = { version: 1, sensors: [], vfds: [] };
+  let lastValidSensorPreset = 'pressure_lft2800';
+  let lastValidVfdProfile = 'oni_a650';
+  let modalSensorChannels = [];
+  let modalSensorFingerprint = [];
+  let modalVfdFingerprint = [];
 
   async function api(url, opts = {}) {
     const res = await fetch(url, {
@@ -2628,17 +3602,21 @@
     el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
+  let lastConnCfg = null;
   function updateConnUI(connected, cfg) {
     isConnected = connected;
+    if (cfg) lastConnCfg = cfg;
     $('connDot').classList.toggle('on', connected);
     $('connText').classList.toggle('on', connected);
     const btn = $('btnConnect');
-    if (connected && cfg) {
-      $('connText').textContent = `Подключено: ${cfg.port} · ${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits} · ID ${cfg.slaveId}`;
+    if (connected && (cfg || lastConnCfg)) {
+      const c = cfg || lastConnCfg;
+      const sId = ($('sensorSlaveId') && parseInt($('sensorSlaveId').value, 10)) || (sensorCfg && sensorCfg.slaveId) || 1;
+      $('connText').textContent = `Подключено: ${c.port} · ${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits} · ЧРП ID ${c.slaveId} · Датчик ID ${sId}`;
       btn.textContent = 'Отключиться';
       btn.className = 'btn-danger-outline btn-full';
       const hint = $('sensorPortHint');
-      if (hint) hint.textContent = `Активная линия: ${cfg.port} (${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits}). Slave ID датчика независим от ЧРП.`;
+      if (hint) hint.textContent = `Активная линия: ${c.port} (${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits}). Slave ID датчика независим от ЧРП.`;
     } else {
       $('connText').textContent = 'Отключено';
       btn.textContent = 'Подключиться';
@@ -2648,6 +3626,7 @@
       const hint = $('sensorPortHint');
       if (hint) hint.textContent = 'COM-порт отключен. Подключите порт на вкладке «Управление ЧРП».';
     }
+    if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
   }
 
   function applyConfigToForm(cfg) {
@@ -3180,20 +4159,31 @@
   function switchTab(tab) {
     $('tabHmi').classList.toggle('active', tab === 'hmi');
     $('tabParams').classList.toggle('active', tab === 'params');
-    $('tabScanner').classList.toggle('active', tab === 'scanner');
     $('tabSensors').classList.toggle('active', tab === 'sensors');
+    $('tabSensorParams').classList.toggle('active', tab === 'sensor_params');
+    $('tabScanner').classList.toggle('active', tab === 'scanner');
     $('screenHmi').classList.toggle('hidden', tab !== 'hmi');
     $('screenParams').classList.toggle('hidden', tab !== 'params');
-    $('screenScanner').classList.toggle('hidden', tab !== 'scanner');
     $('screenSensors').classList.toggle('hidden', tab !== 'sensors');
+    $('screenSensorParams').classList.toggle('hidden', tab !== 'sensor_params');
+    $('screenScanner').classList.toggle('hidden', tab !== 'scanner');
     if (tab === 'sensors') {
       drawSensorTrendChart();
     }
+    if (tab === 'sensor_params') {
+      const sid = parseInt($('sensorSlaveId').value, 10) || (sensorCfg && sensorCfg.slaveId) || 1;
+      $('sensorParamSlaveId').value = String(sid);
+    }
+    if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
   }
   $('tabHmi').addEventListener('click', () => switchTab('hmi'));
   $('tabParams').addEventListener('click', () => switchTab('params'));
-  $('tabScanner').addEventListener('click', () => switchTab('scanner'));
   $('tabSensors').addEventListener('click', () => switchTab('sensors'));
+  $('tabSensorParams').addEventListener('click', () => switchTab('sensor_params'));
+  $('tabScanner').addEventListener('click', () => switchTab('scanner'));
+  $('btnHmiJumpToSensors').addEventListener('click', () => switchTab('sensors'));
+  $('btnVfdParamsJumpToSensor').addEventListener('click', () => switchTab('sensor_params'));
+  $('btnSensorParamsJumpToVfd').addEventListener('click', () => switchTab('params'));
 
   // --- События HMI ---
   $('portSelect').addEventListener('change', () => {
@@ -3202,13 +4192,25 @@
   $('btnRefreshPorts').addEventListener('click', refreshPorts);
 
   $('vfdProfile').addEventListener('change', () => {
-    const prof = VFD_PROFILES[$('vfdProfile').value];
+    const val = $('vfdProfile').value;
+    if (val === '__add_new_vfd__' || val === 'custom') {
+      openVfdDbModal(null, val === 'custom');
+      return;
+    }
+    const customVfd = getCustomVfdById(val);
+    if (customVfd) {
+      applyCustomVfdProfile(customVfd);
+      return;
+    }
+    const prof = VFD_PROFILES[val];
     if (!prof) return;
+    lastValidVfdProfile = val;
     const cur = readConfigFromForm();
-    cur.profile = $('vfdProfile').value;
+    cur.profile = val;
     cur.maxFreqHz = prof.maxFreqHz;
     cur.registers = { ...prof.registers };
     applyConfigToForm(cur);
+    updateVfdDbControls();
     setDiag(`Выбран профиль «${prof.name}». Нажмите «Сохранить в config.json» для закрепления.`, '');
   });
 
@@ -3403,18 +4405,112 @@
   $('btnCopyLog2').addEventListener('click', () => $('btnCopyLog').click());
   $('btnExportLog2').addEventListener('click', () => $('btnExportLog').click());
 
+  // --- Страховка от перепутывания ЧРП и Датчика ---
+  function getSensorConflictForVfd(vfdId) {
+    if (!Array.isArray(lastBusScanResults) || lastBusScanResults.length === 0) return null;
+    const hasVfd = lastBusScanResults.some((h) => Number(h.slaveId) === vfdId && h.recognizedKind === 'vfd');
+    if (hasVfd) return null;
+    return lastBusScanResults.find((h) => Number(h.slaveId) === vfdId && h.recognizedKind === 'sensor') || null;
+  }
+
+  function getVfdConflictForSensor(sId) {
+    if (!Array.isArray(lastBusScanResults) || lastBusScanResults.length === 0) return null;
+    const hasSensor = lastBusScanResults.some((h) => Number(h.slaveId) === sId && h.recognizedKind === 'sensor');
+    if (hasSensor) return null;
+    return lastBusScanResults.find((h) => Number(h.slaveId) === sId && h.recognizedKind === 'vfd') || null;
+  }
+
+  function refreshSafetyBanners() {
+    const vfdId = parseInt($('slaveId')?.value, 10) || 1;
+    const sensorId = parseInt($('sensorSlaveId')?.value, 10) || (sensorCfg && sensorCfg.slaveId) || 1;
+
+    if ($('vfdParamsTargetBadge')) {
+      $('vfdParamsTargetBadge').textContent = `Цель: ЧРП · Slave ID ${vfdId}`;
+    }
+    if ($('sensorParamsTargetBadge')) {
+      $('sensorParamsTargetBadge').textContent = `Цель: Датчик · Slave ID ${sensorId}`;
+    }
+    if (isConnected && lastConnCfg) {
+      $('connText').textContent = `Подключено: ${lastConnCfg.port} · ${lastConnCfg.baudRate} ${lastConnCfg.dataBits}${lastConnCfg.parity}${lastConnCfg.stopBits} · ЧРП ID ${vfdId} · Датчик ID ${sensorId}`;
+    }
+
+    const sensorOnVfd = getSensorConflictForVfd(vfdId);
+    if ($('hmiSensorConflictBanner')) {
+      $('hmiSensorConflictBanner').classList.toggle('hidden', !sensorOnVfd);
+      if (sensorOnVfd) {
+        const name = sensorOnVfd.recognizedName || 'Датчик Modbus';
+        $('hmiSensorConflictText').innerHTML = `<strong>Защита от ошибки: на Slave ID ${vfdId} обнаружен датчик (${escapeHtml(name)}), а не ЧРП.</strong> Не нажимайте «Пуск» и не записывайте частоту по этому ID, чтобы не сбить настройки датчика.`;
+      }
+    }
+    if ($('vfdParamsConflictBanner')) {
+      $('vfdParamsConflictBanner').classList.toggle('hidden', !sensorOnVfd);
+      if (sensorOnVfd) {
+        const name = sensorOnVfd.recognizedName || 'Датчик Modbus';
+        $('vfdParamsConflictText').innerHTML = `<strong>Защита от ошибки: на Slave ID ${vfdId} обнаружен датчик (${escapeHtml(name)}), а не ЧРП!</strong> Чтение P00 вернёт регистры датчика, а запись параметров ЧРП может сбить скорость или Slave ID датчика.`;
+      }
+    }
+
+    const vfdOnSensor = getVfdConflictForSensor(sensorId);
+    if ($('sensorParamsConflictBanner')) {
+      $('sensorParamsConflictBanner').classList.toggle('hidden', !vfdOnSensor);
+      if (vfdOnSensor) {
+        const name = vfdOnSensor.recognizedName || 'ЧРП';
+        $('sensorParamsConflictText').innerHTML = `<strong>Защита устройства: на Slave ID ${sensorId} обнаружен ЧРП (${escapeHtml(name)}), а не датчик!</strong> Проверьте Slave ID датчика перед записью (FC06).`;
+      }
+    }
+  }
+
+  $('slaveId').addEventListener('change', refreshSafetyBanners);
+  $('slaveId').addEventListener('input', refreshSafetyBanners);
+
   // --- Модуль 2: Параметры ЧРП и Бэкап ---
+  let pendingVfdSingleWrite = null;
+
   function setParamBanner(text, type = '') {
     const el = $('paramStatusBanner');
     el.textContent = text;
     el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
+  async function executeVfdSingleWrite(item, valToWrite) {
+    pendingVfdSingleWrite = null;
+    $('vfdSingleWriteConfirm').classList.add('hidden');
+    if (!isConnected) { setParamBanner('COM-порт не подключен.', 'err'); return; }
+    const vfdId = parseInt($('slaveId').value, 10) || 1;
+    const res = await api('/api/params/write', {
+      method: 'POST',
+      body: JSON.stringify({ address: item.addrHex, value: valToWrite, slaveId: vfdId, targetKind: 'vfd' }),
+    });
+    if (res.ok) {
+      item.value = res.value;
+      item.valueHex = '0x' + Number(res.value).toString(16).toUpperCase().padStart(4, '0');
+      item.newValue = String(res.value);
+      item.status = 'written';
+      renderParamTable();
+      setParamBanner(`Параметр ЧРП ${item.code} (${item.addrHex}) записан: ${res.value} (${res.latencyMs} мс).`, 'ok');
+    } else {
+      item.status = 'error';
+      item.error = res.error;
+      renderParamTable();
+      setParamBanner(res.error || 'Ошибка записи параметра.', 'err');
+    }
+  }
+
+  $('btnConfirmVfdSingleWrite').addEventListener('click', () => {
+    if (pendingVfdSingleWrite) {
+      executeVfdSingleWrite(pendingVfdSingleWrite.item, pendingVfdSingleWrite.valToWrite);
+    }
+  });
+  $('btnCancelVfdSingleWrite').addEventListener('click', () => {
+    pendingVfdSingleWrite = null;
+    $('vfdSingleWriteConfirm').classList.add('hidden');
+  });
+
   function renderParamTable() {
     const tbody = $('paramTbody');
     $('btnWriteAllParams').disabled = paramItems.length === 0;
     if (paramItems.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Нет данных. Считайте группу параметров ЧРП или импортируйте JSON-бэкап ЧРП.</td></tr>';
       return;
     }
     tbody.innerHTML = '';
@@ -3437,23 +4533,15 @@
       tr.querySelector('button').addEventListener('click', async () => {
         if (!isConnected) { setParamBanner('COM-порт не подключен.', 'err'); return; }
         const valToWrite = String(inp.value).trim();
-        const res = await api('/api/params/write', {
-          method: 'POST',
-          body: JSON.stringify({ address: item.addrHex, value: valToWrite }),
-        });
-        if (res.ok) {
-          item.value = res.value;
-          item.valueHex = '0x' + Number(res.value).toString(16).toUpperCase().padStart(4, '0');
-          item.newValue = String(res.value);
-          item.status = 'written';
-          renderParamTable();
-          setParamBanner(`Параметр ${item.code} (${item.addrHex}) записан: ${res.value} (${res.latencyMs} мс).`, 'ok');
-        } else {
-          item.status = 'error';
-          item.error = res.error;
-          renderParamTable();
-          setParamBanner(res.error || 'Ошибка записи параметра.', 'err');
+        const vfdId = parseInt($('slaveId').value, 10) || 1;
+        const conflict = getSensorConflictForVfd(vfdId);
+        if (conflict) {
+          pendingVfdSingleWrite = { item, valToWrite };
+          $('vfdSingleWriteText').textContent = `ВНИМАНИЕ: на ID ${vfdId} обнаружен датчик (${conflict.recognizedName || 'Датчик'})! Вы точно хотите записать ${valToWrite} в адрес ${item.addrHex} (${item.code})?`;
+          $('vfdSingleWriteConfirm').classList.remove('hidden');
+          return;
         }
+        await executeVfdSingleWrite(item, valToWrite);
       });
       tbody.appendChild(tr);
     }
@@ -3461,6 +4549,7 @@
 
   async function pollParamStatus() {
     const st = await api('/api/params/status');
+    if (st.targetKind && st.targetKind !== 'vfd') return;
     const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
     $('paramProgressFill').style.width = pct + '%';
     $('btnReadParams').disabled = st.running;
@@ -3480,9 +4569,9 @@
       if (st.error) {
         setParamBanner(st.error, 'err');
       } else if (st.mode === 'write') {
-        setParamBanner(`Пакетная запись завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
+        setParamBanner(`Пакетная запись ЧРП завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
       } else {
-        setParamBanner(`Чтение завершено: считано ${st.successCount} параметров (пропущено ${st.failCount}).`, 'ok');
+        setParamBanner(`Чтение ЧРП завершено: считано ${st.successCount} параметров (пропущено ${st.failCount}).`, 'ok');
       }
     }
   }
@@ -3497,12 +4586,15 @@
   $('btnReadParams').addEventListener('click', async () => {
     if (!isConnected) { setParamBanner('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
     stopAutoPoll();
+    const vfdId = parseInt($('slaveId').value, 10) || 1;
     const res = await api('/api/params/read', {
       method: 'POST',
       body: JSON.stringify({
         funcCode: parseInt($('paramFunc').value, 10),
         startAddr: $('paramStart').value.trim(),
         endAddr: $('paramEnd').value.trim(),
+        slaveId: vfdId,
+        targetKind: 'vfd',
       }),
     });
     if (!res.ok) { setParamBanner(res.error || 'Не удалось начать чтение.', 'err'); return; }
@@ -3521,6 +4613,7 @@
   $('btnExportParamsJson').addEventListener('click', () => {
     if (paramItems.length === 0) { setParamBanner('Нет параметров для экспорта.', 'err'); return; }
     const payload = {
+      deviceType: 'vfd',
       exportedAt: new Date().toISOString(),
       profile: $('vfdProfile').value,
       slaveId: parseInt($('slaveId').value, 10) || 1,
@@ -3532,7 +4625,7 @@
       })),
     };
     downloadFile(`vfd-backup-${$('vfdProfile').value}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-    setParamBanner(`Бэкап сохранён в JSON (${paramItems.length} параметров).`, 'ok');
+    setParamBanner(`Бэкап ЧРП сохранён в JSON (${paramItems.length} параметров).`, 'ok');
   });
 
   $('btnExportParamsCsv').addEventListener('click', () => {
@@ -3551,6 +4644,10 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
+        if (parsed.deviceType === 'sensor' || Boolean(parsed.sensorPreset)) {
+          setParamBanner('Блокировка защиты: это бэкап от датчика, а не от ЧРП! Его нельзя загружать на экран «Параметры ЧРП» — откройте «Регистры датчика».', 'err');
+          return;
+        }
         const list = Array.isArray(parsed.parameters) ? parsed.parameters : [];
         if (list.length === 0) { setParamBanner('В JSON-файле нет массива parameters.', 'err'); return; }
         paramItems = list.map((p) => {
@@ -3567,7 +4664,7 @@
           };
         });
         renderParamTable();
-        setParamBanner(`Загружен бэкап из «${file.name}» (${paramItems.length} параметров). Нажмите «Записать всё в ЧРП» для клонирования.`, 'ok');
+        setParamBanner(`Загружен бэкап ЧРП из «${file.name}» (${paramItems.length} параметров). Нажмите «Записать всё в ЧРП» для клонирования.`, 'ok');
       } catch (err) {
         setParamBanner('Ошибка чтения JSON: ' + err.message, 'err');
       }
@@ -3579,25 +4676,326 @@
   $('btnWriteAllParams').addEventListener('click', () => {
     if (!isConnected) { setParamBanner('COM-порт не подключен.', 'err'); return; }
     if (paramItems.length === 0) return;
-    $('batchWriteConfirmText').textContent = `Записать ${paramItems.length} параметров в ЧРП (Slave ID ${$('slaveId').value})? Убедитесь, что двигатель остановлен.`;
+    const vfdId = parseInt($('slaveId').value, 10) || 1;
+    const conflict = getSensorConflictForVfd(vfdId);
+    const warnPrefix = conflict ? `ВНИМАНИЕ: на ID ${vfdId} ранее обнаружен датчик (${conflict.recognizedName || 'Датчик'})! ` : '';
+    $('batchWriteConfirmText').textContent = `${warnPrefix}Записать ${paramItems.length} параметров в ЧРП (Slave ID ${vfdId})? Убедитесь, что двигатель остановлен.`;
     $('batchWriteConfirm').classList.remove('hidden');
   });
   $('btnCancelBatchWrite').addEventListener('click', () => $('batchWriteConfirm').classList.add('hidden'));
   $('btnConfirmBatchWrite').addEventListener('click', async () => {
     $('batchWriteConfirm').classList.add('hidden');
     stopAutoPoll();
+    const vfdId = parseInt($('slaveId').value, 10) || 1;
     const items = paramItems.map((it) => ({
       address: it.address,
       value: Math.max(0, Math.min(65535, parseInt(it.newValue, 10) || 0)),
     }));
     const res = await api('/api/params/batch-write', {
       method: 'POST',
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, slaveId: vfdId, targetKind: 'vfd' }),
     });
     if (!res.ok) { setParamBanner(res.error || 'Не удалось запустить пакетную запись.', 'err'); return; }
     clearInterval(paramPollTimer);
     paramPollTimer = setInterval(pollParamStatus, 180);
     pollParamStatus();
+  });
+
+  // --- Модуль 2.5: Регистры датчика и Бэкап ---
+  let sensorParamItems = [];
+  let sensorParamPollTimer = null;
+  let pendingSensorSingleWrite = null;
+
+  const LFT2800_REG_LABELS = {
+    0x0000: 'Давление (INT16)',
+    0x0001: 'Температура (INT16)',
+    0x0002: 'Конфиг / Версия 1',
+    0x0003: 'Конфиг / Версия 2',
+    0x0004: 'Скорость (Baudrate: 2=9600)',
+    0x0005: 'Slave ID датчика',
+    0x0006: 'Чётность / Стоп-биты',
+    0x0007: 'Знаки после запятой',
+    0x0008: 'Диапазон / Фильтр',
+    0x0009: 'Единицы (1=Бар, 3=кПа)',
+    0x000A: 'Давление Float32 (Hi)',
+    0x000B: 'Давление Float32 (Lo)',
+    0x000C: 'Температура Float32 (Hi)',
+    0x000D: 'Температура Float32 (Lo)',
+    0x000E: 'Float Swap (порядок слов)',
+  };
+
+  function getSensorRegLabel(addr) {
+    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
+    if (preset === 'pressure_lft2800' && LFT2800_REG_LABELS[addr]) {
+      return LFT2800_REG_LABELS[addr];
+    }
+    return 'Reg 0x' + Number(addr).toString(16).toUpperCase().padStart(4, '0');
+  }
+
+  function setSensorParamBanner(text, type = '') {
+    const el = $('sensorParamStatusBanner');
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
+  }
+
+  $('sensorParamSlaveId').addEventListener('change', () => {
+    const sid = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    $('sensorParamSlaveId').value = String(sid);
+    $('sensorSlaveId').value = String(sid);
+    if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = sid;
+    refreshSafetyBanners();
+  });
+
+  $('sensorSlaveId').addEventListener('change', () => {
+    const sid = Math.max(1, Math.min(247, parseInt($('sensorSlaveId').value, 10) || 1));
+    $('sensorParamSlaveId').value = String(sid);
+    refreshSafetyBanners();
+  });
+
+  async function executeSensorSingleWrite(item, valToWrite) {
+    pendingSensorSingleWrite = null;
+    $('sensorSingleWriteConfirm').classList.add('hidden');
+    if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const res = await api('/api/params/write', {
+      method: 'POST',
+      body: JSON.stringify({ address: item.addrHex, value: valToWrite, slaveId: sId, targetKind: 'sensor' }),
+    });
+    if (res.ok) {
+      item.value = res.value;
+      item.valueHex = '0x' + Number(res.value).toString(16).toUpperCase().padStart(4, '0');
+      item.newValue = String(res.value);
+      item.status = 'written';
+      renderSensorParamTable();
+      setSensorParamBanner(`Регистр датчика ID=${sId} ${item.label} (${item.addrHex}) записан: ${res.value} (${res.latencyMs} мс).`, 'ok');
+    } else {
+      item.status = 'error';
+      item.error = res.error;
+      renderSensorParamTable();
+      setSensorParamBanner(res.error || 'Ошибка записи регистра датчика.', 'err');
+    }
+  }
+
+  $('btnConfirmSensorSingleWrite').addEventListener('click', () => {
+    if (pendingSensorSingleWrite) {
+      executeSensorSingleWrite(pendingSensorSingleWrite.item, pendingSensorSingleWrite.valToWrite);
+    }
+  });
+  $('btnCancelSensorSingleWrite').addEventListener('click', () => {
+    pendingSensorSingleWrite = null;
+    $('sensorSingleWriteConfirm').classList.add('hidden');
+  });
+
+  function renderSensorParamTable() {
+    const tbody = $('sensorParamTbody');
+    $('btnWriteAllSensorParams').disabled = sensorParamItems.length === 0;
+    if (sensorParamItems.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Нет данных. Нажмите «Считать регистры» или импортируйте JSON-бэкап датчика.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    for (const item of sensorParamItems) {
+      const tr = document.createElement('tr');
+      const statusTxt = item.status === 'written' ? 'Записан' : (item.status === 'error' ? (item.error || 'Ошибка') : 'Считан');
+      const statusCls = item.status === 'error' ? 'st-fault' : (item.status === 'written' ? 'st-run' : 'st-ok');
+      const lbl = item.label || getSensorRegLabel(item.address);
+      item.label = lbl;
+      tr.innerHTML = `
+        <td style="color:#6ee7b7;font-weight:600;font-family:var(--sans);">${escapeHtml(lbl)}</td>
+        <td>${item.addrHex}</td>
+        <td style="color:var(--muted);">${item.address}</td>
+        <td style="font-weight:600;">${item.value}</td>
+        <td style="color:var(--muted);">${item.valueHex}</td>
+        <td><input type="text" class="param-edit-inp" value="${item.newValue ?? item.value}" style="width:95px;padding:3px 6px;" /></td>
+        <td class="${statusCls}">${statusTxt}</td>
+        <td style="text-align:right;"><button type="button" class="btn-small">Записать</button></td>
+      `;
+      const inp = tr.querySelector('.param-edit-inp');
+      inp.addEventListener('input', () => { item.newValue = inp.value; });
+      tr.querySelector('button').addEventListener('click', async () => {
+        if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
+        const valToWrite = String(inp.value).trim();
+        const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+        const conflict = getVfdConflictForSensor(sId);
+        if (conflict) {
+          pendingSensorSingleWrite = { item, valToWrite };
+          $('sensorSingleWriteText').textContent = `ВНИМАНИЕ: на ID ${sId} обнаружен ЧРП (${conflict.recognizedName || 'ЧРП'})! Вы точно хотите записать ${valToWrite} в регистр ${item.addrHex} (${lbl})?`;
+          $('sensorSingleWriteConfirm').classList.remove('hidden');
+          return;
+        }
+        await executeSensorSingleWrite(item, valToWrite);
+      });
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function pollSensorParamStatus() {
+    const st = await api('/api/params/status');
+    if (st.targetKind && st.targetKind !== 'sensor') return;
+    const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+    $('sensorParamProgressFill').style.width = pct + '%';
+    $('btnReadSensorParams').disabled = st.running;
+    $('btnStopSensorParams').classList.toggle('hidden', !st.running);
+
+    if (st.items && st.items.length > 0) {
+      sensorParamItems = st.items.map((x) => ({
+        ...x,
+        label: getSensorRegLabel(x.address),
+        newValue: String(x.value),
+      }));
+      renderSensorParamTable();
+    }
+
+    if (st.running) {
+      const verb = st.mode === 'write' ? 'Запись' : 'Чтение';
+      setSensorParamBanner(`${verb} датчика ID=${st.slaveId || $('sensorParamSlaveId').value}: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
+    } else {
+      clearInterval(sensorParamPollTimer);
+      sensorParamPollTimer = null;
+      if (st.error) {
+        setSensorParamBanner(st.error, 'err');
+      } else if (st.mode === 'write') {
+        setSensorParamBanner(`Пакетная запись в датчик завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
+      } else {
+        setSensorParamBanner(`Чтение датчика ID=${st.slaveId || $('sensorParamSlaveId').value} завершено: считано ${st.successCount} регистров (пропущено ${st.failCount}).`, 'ok');
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-spstart]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('sensorParamFunc').value = btn.getAttribute('data-spfc') || '3';
+      $('sensorParamStart').value = btn.getAttribute('data-spstart');
+      $('sensorParamEnd').value = btn.getAttribute('data-spend');
+    });
+  });
+
+  $('btnReadSensorParams').addEventListener('click', async () => {
+    if (!isConnected) { setSensorParamBanner('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    stopAutoPoll();
+    stopSensorAutoPoll();
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    $('sensorSlaveId').value = String(sId);
+    if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = sId;
+    refreshSafetyBanners();
+    const res = await api('/api/params/read', {
+      method: 'POST',
+      body: JSON.stringify({
+        funcCode: parseInt($('sensorParamFunc').value, 10),
+        startAddr: $('sensorParamStart').value.trim(),
+        endAddr: $('sensorParamEnd').value.trim(),
+        slaveId: sId,
+        targetKind: 'sensor',
+      }),
+    });
+    if (!res.ok) { setSensorParamBanner(res.error || 'Не удалось начать чтение.', 'err'); return; }
+    sensorParamItems = [];
+    renderSensorParamTable();
+    clearInterval(sensorParamPollTimer);
+    sensorParamPollTimer = setInterval(pollSensorParamStatus, 180);
+    pollSensorParamStatus();
+  });
+
+  $('btnStopSensorParams').addEventListener('click', async () => {
+    await api('/api/params/stop', { method: 'POST' });
+    pollSensorParamStatus();
+  });
+
+  $('btnExportSensorParamsJson').addEventListener('click', () => {
+    if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
+    const payload = {
+      deviceType: 'sensor',
+      exportedAt: new Date().toISOString(),
+      sensorPreset: preset,
+      slaveId: sId,
+      parameters: sensorParamItems.map((it) => ({
+        label: it.label || getSensorRegLabel(it.address),
+        address: it.address,
+        addrHex: it.addrHex,
+        value: parseInt(it.newValue, 10) >= 0 ? parseInt(it.newValue, 10) : it.value,
+      })),
+    };
+    downloadFile(`sensor-backup-${preset}-id${sId}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    setSensorParamBanner(`Бэкап регистров датчика сохранён в JSON (${sensorParamItems.length} регистров).`, 'ok');
+  });
+
+  $('btnExportSensorParamsCsv').addEventListener('click', () => {
+    if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
+    const header = 'Регистр;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
+    const rows = sensorParamItems.map((it) => `${it.label || getSensorRegLabel(it.address)};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
+    downloadFile(`sensor-regs-${preset}-id${sId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
+    setSensorParamBanner(`Протокол регистров датчика экспортирован в CSV (${sensorParamItems.length} строк).`, 'ok');
+  });
+
+  $('btnImportSensorParamsJson').addEventListener('click', () => $('sensorParamFileInput').click());
+  $('sensorParamFileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const list = Array.isArray(parsed.parameters) ? parsed.parameters : [];
+        const looksLikeLegacyVfd = !parsed.deviceType && (Boolean(parsed.profile) || list.some((p) => typeof p.code === 'string' && /^P\d{2}\.\d{2}$/.test(p.code)));
+        if (parsed.deviceType === 'vfd' || looksLikeLegacyVfd) {
+          setSensorParamBanner('Блокировка защиты: это бэкап от ЧРП! Его нельзя загружать на экран «Регистры датчика» — откройте вкладку «Параметры ЧРП».', 'err');
+          return;
+        }
+        if (list.length === 0) { setSensorParamBanner('В JSON-файле нет массива parameters.', 'err'); return; }
+        sensorParamItems = list.map((p) => {
+          const addr = Number(p.address) || 0;
+          const val = Number(p.value) || 0;
+          return {
+            address: addr,
+            addrHex: p.addrHex || ('0x' + addr.toString(16).toUpperCase().padStart(4, '0')),
+            label: p.label || p.code || getSensorRegLabel(addr),
+            value: val,
+            valueHex: '0x' + val.toString(16).toUpperCase().padStart(4, '0'),
+            newValue: String(val),
+            status: 'ok',
+          };
+        });
+        renderSensorParamTable();
+        setSensorParamBanner(`Загружен бэкап датчика из «${file.name}» (${sensorParamItems.length} регистров).`, 'ok');
+      } catch (err) {
+        setSensorParamBanner('Ошибка чтения JSON: ' + err.message, 'err');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  $('btnWriteAllSensorParams').addEventListener('click', () => {
+    if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
+    if (sensorParamItems.length === 0) return;
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const conflict = getVfdConflictForSensor(sId);
+    const warnPrefix = conflict ? `ВНИМАНИЕ: на ID ${sId} ранее обнаружен ЧРП (${conflict.recognizedName || 'ЧРП'})! ` : '';
+    $('sensorBatchWriteConfirmText').textContent = `${warnPrefix}Записать ${sensorParamItems.length} регистров в датчик (Slave ID ${sId})? Изменение регистров скорости (0x0004) или ID (0x0005) может сменить параметры связи.`;
+    $('sensorBatchWriteConfirm').classList.remove('hidden');
+  });
+  $('btnCancelSensorBatchWrite').addEventListener('click', () => $('sensorBatchWriteConfirm').classList.add('hidden'));
+  $('btnConfirmSensorBatchWrite').addEventListener('click', async () => {
+    $('sensorBatchWriteConfirm').classList.add('hidden');
+    stopAutoPoll();
+    stopSensorAutoPoll();
+    const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const items = sensorParamItems.map((it) => ({
+      address: it.address,
+      value: Math.max(0, Math.min(65535, parseInt(it.newValue, 10) || 0)),
+    }));
+    const res = await api('/api/params/batch-write', {
+      method: 'POST',
+      body: JSON.stringify({ items, slaveId: sId, targetKind: 'sensor' }),
+    });
+    if (!res.ok) { setSensorParamBanner(res.error || 'Не удалось запустить пакетную запись.', 'err'); return; }
+    clearInterval(sensorParamPollTimer);
+    sensorParamPollTimer = setInterval(pollSensorParamStatus, 180);
+    pollSensorParamStatus();
   });
 
   // --- Модуль 3: Сканер Modbus ---
@@ -3650,14 +5048,24 @@
         <td style="font-weight:600;">${it.value}</td>
         <td style="color:var(--muted);">${it.valueHex}</td>
         <td>${diffHtml}</td>
-        <td style="text-align:right;"><button type="button" class="btn-small">В «Частоту»</button></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button type="button" class="btn-small btn-vfd-outline btn-reg-to-vfd">В ЧРП (частота)</button>
+          <button type="button" class="btn-small btn-sensor-outline btn-reg-to-sensor" style="margin-left:4px;">В регистры датчика</button>
+        </td>
       `;
-      tr.querySelector('button').addEventListener('click', async () => {
+      tr.querySelector('.btn-reg-to-vfd').addEventListener('click', async () => {
         $('freqReadAddr').value = it.addrHex;
         $('freqReadFunc').value = it.funcCode === 4 ? '04' : '03';
         await api('/api/config', { method: 'POST', body: JSON.stringify(readConfigFromForm()) });
         switchTab('hmi');
-        setDiag(`Адрес ${it.addrHex} (FC 0${it.funcCode}) подставлен в чтение текущей частоты и сохранён.`, 'ok');
+        setDiag(`Адрес ${it.addrHex} (FC 0${it.funcCode}) подставлен в чтение текущей частоты ЧРП и сохранён.`, 'ok');
+      });
+      tr.querySelector('.btn-reg-to-sensor').addEventListener('click', () => {
+        $('sensorParamFunc').value = String(it.funcCode === 4 ? 4 : 3);
+        $('sensorParamStart').value = it.addrHex;
+        $('sensorParamEnd').value = it.addrHex;
+        switchTab('sensor_params');
+        setSensorParamBanner(`Адрес ${it.addrHex} (FC 0${it.funcCode}) перенесён в «Регистры датчика». Нажмите «Считать регистры».`, 'ok');
       });
       tbody.appendChild(tr);
     }
@@ -3672,19 +5080,44 @@
     tbody.innerHTML = '';
     for (const it of items) {
       const tr = document.createElement('tr');
+      const known = Array.isArray(lastBusScanResults) ? lastBusScanResults.find((h) => Number(h.slaveId) === Number(it.slaveId)) : null;
+      let hintHtml = '';
+      if (known) {
+        const isS = known.recognizedKind === 'sensor';
+        const isV = known.recognizedKind === 'vfd';
+        const col = isS ? '#34d399' : (isV ? '#38bdf8' : '#94a3b8');
+        const label = isS ? 'Датчик' : (isV ? 'ЧРП' : 'Устройство');
+        const name = known.recognizedName ? `: ${escapeHtml(known.recognizedName)}` : '';
+        hintHtml = ` <span style="color:${col};font-weight:600;">· ${label}${name}</span>`;
+      } else if (String(it.status || '').includes('Exception 0x02') && $('slaveTestAddr').value.trim().toLowerCase() === '0x3000') {
+        hintHtml = ' <span style="color:#fbbf24;font-size:11px;">· Нет регистра 0x3000 (возможно, это датчик, а не ЧРП ONI)</span>';
+      }
       tr.innerHTML = `
         <td style="color:#4ade80;font-weight:700;">ID ${it.slaveId}</td>
-        <td>${it.status}</td>
-        <td>${it.sampleValue}</td>
+        <td>${escapeHtml(it.status)}${hintHtml}</td>
+        <td>${escapeHtml(it.sampleValue)}</td>
         <td>${it.latencyMs} мс</td>
-        <td style="text-align:right;"><button type="button" class="btn-small">Выбрать ID</button></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" title="Назначить как Slave ID частотного преобразователя">В ЧРП</button>
+          <button type="button" class="btn-small btn-sensor-outline btn-slave-to-sensor" style="margin-left:4px;" title="Назначить как независимый Slave ID датчика">В датчик</button>
+        </td>
       `;
-      tr.querySelector('button').addEventListener('click', async () => {
+      tr.querySelector('.btn-slave-to-vfd').addEventListener('click', async () => {
         $('slaveId').value = String(it.slaveId);
         const res = await api('/api/config', { method: 'POST', body: JSON.stringify(readConfigFromForm()) });
         if (res.ok && isConnected) updateConnUI(true, res.config);
         switchTab('hmi');
-        setDiag(`Выбран Slave ID ${it.slaveId} и сохранен в config.json.`, 'ok');
+        setDiag(`Выбран Slave ID ЧРП = ${it.slaveId} и сохранен в config.json.`, 'ok');
+      });
+      tr.querySelector('.btn-slave-to-sensor').addEventListener('click', () => {
+        $('sensorSlaveId').value = String(it.slaveId);
+        $('sensorParamSlaveId').value = String(it.slaveId);
+        if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = it.slaveId;
+        refreshSafetyBanners();
+        switchTab('sensors');
+        if (typeof setSensorDiag === 'function') {
+          setSensorDiag(`Из сканера назначен независимый Slave ID датчика = ${it.slaveId}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+        }
       });
       tbody.appendChild(tr);
     }
@@ -4015,8 +5448,13 @@
     } else if (isLft) {
       $('sensorMonitorTitle').textContent = 'Мониторинг датчика давления LFT2800 (эталонный)';
     } else {
-      $('sensorMonitorTitle').textContent = 'Мониторинг и диагностика датчика';
+      const customS = getCustomSensorById(preset);
+      const customCat = customS ? formatSensorCategoryLabel(customS) : '';
+      $('sensorMonitorTitle').textContent = customS
+        ? `Мониторинг · ${customCat ? `${customCat} · ` : ''}★ ${formatDeviceLabel(customS)}`
+        : 'Мониторинг и диагностика датчика';
     }
+    updateSensorDbControls();
 
     renderSensorChEditor();
     renderSensorCards();
@@ -4329,8 +5767,18 @@
 
   $('sensorPreset').addEventListener('change', () => {
     const key = $('sensorPreset').value;
+    if (key === '__add_new_sensor__' || key === 'custom') {
+      openSensorDbModal(null, key === 'custom');
+      return;
+    }
     if (key === 'coriolis') {
+      lastValidSensorPreset = 'coriolis';
       applyCoriolisModelPreset('sure_smf');
+      return;
+    }
+    const customS = getCustomSensorById(key);
+    if (customS) {
+      applyCustomSensorProfile(customS);
       return;
     }
     const pr = SENSOR_PRESETS[key];
@@ -4339,6 +5787,7 @@
       applySensorConfigToForm();
       return;
     }
+    lastValidSensorPreset = key;
     sensorCfg.preset = key;
     if (pr.defaultSlaveId) sensorCfg.slaveId = pr.defaultSlaveId;
     sensorCfg.gaugeMax = pr.gaugeMax;
@@ -4551,41 +6000,1075 @@
     }
   });
 
-  // Быстрый поиск датчика (ID 1..247, FC 03/04)
+  // === Локальная база пользовательских устройств (devices_db.json) ===
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDeviceLabel(item) {
+    if (!item) return '';
+    return [item.brand, item.model].filter(Boolean).join(' ').trim() || item.id;
+  }
+
+  function getCustomSensorById(id) {
+    return (deviceDb.sensors || []).find((s) => s.id === id) || null;
+  }
+
+  function getCustomVfdById(id) {
+    return (deviceDb.vfds || []).find((v) => v.id === id) || null;
+  }
+
+  const SENSOR_CATEGORY_SHORT_LABELS = {
+    pressure: 'Давление',
+    level: 'Уровень',
+    temp: 'Температура / PT-100',
+    humidity: 'Влажность',
+    flow: 'Расходомер',
+    power: 'Электросчётчик',
+    io_module: 'Модуль входов',
+    gas_chem: 'Газ / Среда',
+    weight_vib: 'Вес / Вибрация',
+    other: 'Другой датчик',
+  };
+
+  function formatSensorCategoryLabel(item) {
+    if (!item) return '';
+    if (item.category === 'other') {
+      const custom = (item.customCategory || '').trim();
+      return custom || 'Другой датчик';
+    }
+    return SENSOR_CATEGORY_SHORT_LABELS[item.category] || (item.customCategory || '').trim() || 'Датчик';
+  }
+
+  function refreshCustomCategoryDatalist() {
+    const dl = $('sDbCustomCategoryList');
+    if (!dl) return;
+    dl.innerHTML = '';
+    const seen = new Set();
+    (deviceDb.sensors || []).forEach((s) => {
+      const v = (s.customCategory || '').trim();
+      if (!v) return;
+      const key = v.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const opt = document.createElement('option');
+      opt.value = v;
+      dl.appendChild(opt);
+    });
+  }
+
+  function syncSensorCustomCategoryVisibility(focusInput) {
+    const isOther = $('sDbCategory').value === 'other';
+    $('sDbCustomCategoryWrap').classList.toggle('hidden', !isOther);
+    if (isOther && focusInput) {
+      setTimeout(() => $('sDbCustomCategory').focus(), 0);
+    }
+  }
+
+  function renderDeviceDbSelects() {
+    refreshCustomCategoryDatalist();
+    const sGroup = $('sensorCustomGroup');
+    if (sGroup) {
+      const curVal = $('sensorPreset').value;
+      sGroup.innerHTML = '';
+      if ((deviceDb.sensors || []).length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.disabled = true;
+        emptyOpt.textContent = '— Пока нет сохранённых датчиков —';
+        sGroup.appendChild(emptyOpt);
+      } else {
+        deviceDb.sensors.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          const catLbl = formatSensorCategoryLabel(s);
+          opt.textContent = `★ ${formatDeviceLabel(s)}${catLbl ? ` · ${catLbl}` : ''} (ID ${s.defaultSlaveId || 1}, ${s.defaultBaud || 9600})`;
+          sGroup.appendChild(opt);
+        });
+      }
+      if (curVal && Array.from($('sensorPreset').options).some((o) => o.value === curVal)) {
+        $('sensorPreset').value = curVal;
+      }
+    }
+
+    const vGroup = $('vfdCustomGroup');
+    if (vGroup) {
+      const curV = $('vfdProfile').value;
+      vGroup.innerHTML = '';
+      if ((deviceDb.vfds || []).length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.disabled = true;
+        emptyOpt.textContent = '— Пока нет сохранённых ЧРП —';
+        vGroup.appendChild(emptyOpt);
+      } else {
+        deviceDb.vfds.forEach((v) => {
+          const opt = document.createElement('option');
+          opt.value = v.id;
+          opt.textContent = `★ ${formatDeviceLabel(v)} (ID ${v.defaultSlaveId || 1}, ${v.defaultBaud || 9600})`;
+          vGroup.appendChild(opt);
+        });
+      }
+      if (curV && Array.from($('vfdProfile').options).some((o) => o.value === curV)) {
+        $('vfdProfile').value = curV;
+      }
+    }
+    updateSensorDbControls();
+    updateVfdDbControls();
+  }
+
+  function updateSensorDbControls() {
+    const cur = getCustomSensorById(sensorCfg.preset);
+    $('btnSensorDelDb').classList.toggle('hidden', !cur);
+    $('btnSensorEditDb').textContent = cur ? 'Изменить' : 'Копия в базу';
+    $('sensorDelConfirm').classList.add('hidden');
+    const banner = $('sensorCustomBanner');
+    if (cur) {
+      const fpCnt = (cur.fingerprint || []).length;
+      const catLbl = formatSensorCategoryLabel(cur);
+      banner.innerHTML = `<strong>★ В вашей базе:</strong> ${escapeHtml(formatDeviceLabel(cur))}${catLbl ? ` · <span style="color:#7dd3fc;">${escapeHtml(catLbl)}</span>` : ''} · ${cur.defaultBaud || 9600} 8${cur.defaultParity || 'N'}1${fpCnt ? ` · Отпечаток: ${fpCnt} т.` : ''}${cur.note ? `<br><span style="color:#94a3b8;">${escapeHtml(cur.note)}</span>` : ''}`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  function updateVfdDbControls() {
+    const cur = getCustomVfdById($('vfdProfile').value);
+    $('btnVfdDelDb').classList.toggle('hidden', !cur);
+    $('btnVfdEditDb').textContent = cur ? 'Изменить' : 'Копия в базу';
+    $('vfdDelConfirm').classList.add('hidden');
+    const banner = $('vfdCustomBanner');
+    if (cur) {
+      const fpCnt = (cur.fingerprint || []).length;
+      banner.innerHTML = `<strong>★ В вашей базе:</strong> ${escapeHtml(formatDeviceLabel(cur))} · ${cur.defaultBaud || 9600} 8${cur.defaultParity || 'N'}1${fpCnt ? ` · Отпечаток: ${fpCnt} т.` : ''}${cur.note ? `<br><span style="color:#94a3b8;">${escapeHtml(cur.note)}</span>` : ''}`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  async function loadDeviceDb() {
+    try {
+      const res = await api('/api/devices');
+      if (res && res.ok && res.db) {
+        deviceDb = {
+          version: res.db.version || 1,
+          sensors: Array.isArray(res.db.sensors) ? res.db.sensors : [],
+          vfds: Array.isArray(res.db.vfds) ? res.db.vfds : [],
+        };
+        renderDeviceDbSelects();
+      }
+    } catch (_) {}
+  }
+
+  function applyCustomSensorProfile(cs, overrideSlaveId) {
+    lastValidSensorPreset = cs.id;
+    sensorCfg.preset = cs.id;
+    sensorCfg.slaveId = overrideSlaveId || cs.defaultSlaveId || 1;
+    sensorCfg.gaugeMax = cs.gaugeMax || 100;
+    sensorCfg.idRegAddr = cs.idRegAddr || '0x0005';
+    sensorCfg.channels = JSON.parse(JSON.stringify(cs.channels || []));
+    sensorLastResults = {};
+    sensorTrendPoints = [];
+    if (sensorCfg.channels[0]) {
+      if ($('decFunc')) $('decFunc').value = sensorCfg.channels[0].funcCode || '03';
+      if ($('decAddr')) $('decAddr').value = sensorCfg.channels[0].addr || '0x0000';
+    }
+    applySensorConfigToForm();
+    drawSensorTrendChart();
+    setSensorDiag(`Загружен датчик из вашей базы: «${formatDeviceLabel(cs)}» (Slave ID=${sensorCfg.slaveId}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+  }
+
+  function applyCustomVfdProfile(cv, overrideSlaveId) {
+    lastValidVfdProfile = cv.id;
+    const cur = readConfigFromForm();
+    cur.profile = cv.id;
+    cur.maxFreqHz = cv.maxFreqHz || 50;
+    if (overrideSlaveId) cur.slaveId = overrideSlaveId;
+    else if (cv.defaultSlaveId) cur.slaveId = cv.defaultSlaveId;
+    cur.registers = { ...cv.registers };
+    applyConfigToForm(cur);
+    updateVfdDbControls();
+    setDiag(`Загружен профиль ЧРП из вашей базы: «${formatDeviceLabel(cv)}» (Slave ID=${cur.slaveId}).`, 'ok');
+  }
+
+  // --- Модальное окно конструктора датчика ---
+  function renderSensorDbModalChannels() {
+    const box = $('sDbChannelsList');
+    box.innerHTML = '';
+    modalSensorChannels.forEach((ch, idx) => {
+      const div = document.createElement('div');
+      div.className = 'db-ch-item';
+      div.innerHTML = `
+        <div class="db-ch-top">
+          <input type="checkbox" ${ch.enabled ? 'checked' : ''} data-k="enabled" title="Включить канал" />
+          <input value="${escapeHtml(ch.name || '')}" data-k="name" placeholder="Название канала" />
+          <select data-k="funcCode">
+            <option value="03" ${ch.funcCode !== '04' ? 'selected' : ''}>FC 03</option>
+            <option value="04" ${ch.funcCode === '04' ? 'selected' : ''}>FC 04</option>
+          </select>
+          <input value="${escapeHtml(ch.addr || '0x0000')}" data-k="addr" placeholder="0x0000" />
+          <input value="${escapeHtml(ch.unit || '')}" data-k="unit" placeholder="Ед. изм." />
+          <button type="button" class="btn-small" data-del="${idx}" title="Удалить канал">×</button>
+        </div>
+        <div class="db-ch-bot">
+          <select data-k="dataType">
+            <option value="UINT16" ${ch.dataType === 'UINT16' ? 'selected' : ''}>UINT16 (1 рег.)</option>
+            <option value="INT16" ${ch.dataType === 'INT16' ? 'selected' : ''}>INT16 (± 1 рег.)</option>
+            <option value="UINT32_ABCD" ${ch.dataType === 'UINT32_ABCD' ? 'selected' : ''}>UINT32 ABCD</option>
+            <option value="UINT32_CDAB" ${ch.dataType === 'UINT32_CDAB' ? 'selected' : ''}>UINT32 CDAB</option>
+            <option value="INT32_ABCD" ${ch.dataType === 'INT32_ABCD' ? 'selected' : ''}>INT32 ABCD</option>
+            <option value="INT32_CDAB" ${ch.dataType === 'INT32_CDAB' ? 'selected' : ''}>INT32 CDAB</option>
+            <option value="FLOAT32_ABCD" ${ch.dataType === 'FLOAT32_ABCD' ? 'selected' : ''}>FLOAT32 ABCD</option>
+            <option value="FLOAT32_CDAB" ${ch.dataType === 'FLOAT32_CDAB' ? 'selected' : ''}>FLOAT32 CDAB</option>
+          </select>
+          <input type="number" step="any" min="0.0001" value="${ch.multiplier || 1}" data-k="multiplier" title="Множитель" placeholder="Множ. (1)" />
+          <input type="number" step="any" min="0.0001" value="${ch.scale || 1}" data-k="scale" title="Делитель" placeholder="Дел. (1)" />
+        </div>
+      `;
+      div.querySelectorAll('[data-k]').forEach((el) => {
+        el.addEventListener('change', () => {
+          const k = el.getAttribute('data-k');
+          if (k === 'enabled') modalSensorChannels[idx].enabled = el.checked;
+          else if (k === 'scale' || k === 'multiplier') modalSensorChannels[idx][k] = Math.max(0.0001, parseFloat(el.value) || 1);
+          else modalSensorChannels[idx][k] = el.value.trim();
+        });
+      });
+      div.querySelector('[data-del]').addEventListener('click', () => {
+        if (modalSensorChannels.length <= 1) return;
+        modalSensorChannels.splice(idx, 1);
+        renderSensorDbModalChannels();
+      });
+      box.appendChild(div);
+    });
+  }
+
+  function renderSensorDbFpPills() {
+    const box = $('sDbFpPills');
+    box.innerHTML = '';
+    modalSensorFingerprint.forEach((fp) => {
+      const sp = document.createElement('span');
+      sp.className = 'db-fp-pill';
+      sp.textContent = `FC${fp.funcCode} ${fp.addr}${fp.matchMode === 'exact' ? ' = ' + fp.expectedVal : ' (OK)'}`;
+      box.appendChild(sp);
+    });
+  }
+
+  function openSensorDbModal(editItem, allowDraftBtn) {
+    $('sensorDbErr').classList.add('hidden');
+    $('btnSDbKeepDraft').classList.toggle('hidden', !allowDraftBtn);
+    if (editItem) {
+      $('sensorDbModalTitle').textContent = `Редактирование датчика · ${formatDeviceLabel(editItem)}`;
+      $('sDbId').value = editItem.id || '';
+      $('sDbBrand').value = editItem.brand || '';
+      $('sDbModel').value = editItem.model || '';
+      $('sDbCategory').value = editItem.category || 'pressure';
+      $('sDbCustomCategory').value = editItem.customCategory || '';
+      $('sDbBaud').value = String(editItem.defaultBaud || 9600);
+      $('sDbParity').value = editItem.defaultParity || 'N';
+      $('sDbSlaveId').value = String(editItem.defaultSlaveId || 1);
+      $('sDbGaugeMax').value = String(editItem.gaugeMax || 100);
+      $('sDbIdRegAddr').value = editItem.idRegAddr || '0x0005';
+      $('sDbNote').value = editItem.note || '';
+      modalSensorChannels = JSON.parse(JSON.stringify(editItem.channels || []));
+      modalSensorFingerprint = JSON.parse(JSON.stringify(editItem.fingerprint || []));
+    } else {
+      const cur = readSensorConfigFromForm();
+      $('sensorDbModalTitle').textContent = 'Новый датчик · Сохранение в локальную базу ПК';
+      $('sDbId').value = '';
+      $('sDbBrand').value = '';
+      $('sDbModel').value = '';
+      $('sDbCategory').value = 'pressure';
+      $('sDbCustomCategory').value = '';
+      $('sDbBaud').value = String($('baudRate').value || 9600);
+      $('sDbParity').value = $('parity').value || 'N';
+      $('sDbSlaveId').value = String(cur.slaveId || 1);
+      $('sDbGaugeMax').value = String(cur.gaugeMax || 100);
+      $('sDbIdRegAddr').value = cur.idRegAddr || '0x0005';
+      $('sDbNote').value = '';
+      modalSensorChannels = JSON.parse(JSON.stringify(cur.channels && cur.channels.length ? cur.channels : SENSOR_PRESETS.pressure_lft2800.channels));
+      modalSensorFingerprint = [];
+    }
+    refreshCustomCategoryDatalist();
+    syncSensorCustomCategoryVisibility(false);
+    const exactFp = modalSensorFingerprint.find((f) => f.matchMode === 'exact');
+    $('sDbSigFc').value = exactFp ? exactFp.funcCode : '03';
+    $('sDbSigAddr').value = exactFp ? exactFp.addr : '';
+    $('sDbSigVal').value = exactFp ? String(exactFp.expectedVal) : '';
+    $('sDbFpInfo').textContent = modalSensorFingerprint.length
+      ? `Сохранено контрольных точек отпечатка: ${modalSensorFingerprint.length}.`
+      : 'Если датчик сейчас подключен, нажмите «Снять отпечаток с линии» — программа запомнит его рабочие регистры и паспорт FC43.';
+    renderSensorDbModalChannels();
+    renderSensorDbFpPills();
+    $('sensorDbModalBackdrop').classList.remove('hidden');
+  }
+
+  $('sDbCategory').addEventListener('change', () => syncSensorCustomCategoryVisibility(true));
+
+  function closeSensorDbModal(restoreSelect) {
+    $('sensorDbModalBackdrop').classList.add('hidden');
+    if (restoreSelect && ($('sensorPreset').value === '__add_new_sensor__' || $('sensorPreset').value === 'custom')) {
+      $('sensorPreset').value = lastValidSensorPreset || 'pressure_lft2800';
+      sensorCfg.preset = $('sensorPreset').value;
+      updateSensorDbControls();
+    }
+  }
+
+  $('btnSensorAddDb').addEventListener('click', () => openSensorDbModal(null, false));
+  $('btnSensorEditDb').addEventListener('click', () => {
+    const cur = getCustomSensorById(sensorCfg.preset);
+    openSensorDbModal(cur || null, false);
+  });
+  $('btnSensorDelDb').addEventListener('click', () => {
+    const cur = getCustomSensorById(sensorCfg.preset);
+    if (!cur) return;
+    $('sensorDelConfirmText').textContent = `Удалить датчик «${formatDeviceLabel(cur)}» из базы ПК?`;
+    $('sensorDelConfirm').classList.remove('hidden');
+  });
+  $('btnSensorDelNo').addEventListener('click', () => $('sensorDelConfirm').classList.add('hidden'));
+  $('btnSensorDelYes').addEventListener('click', async () => {
+    const cur = getCustomSensorById(sensorCfg.preset);
+    if (!cur) return;
+    const res = await api('/api/devices/sensor?id=' + encodeURIComponent(cur.id), { method: 'DELETE' });
+    $('sensorDelConfirm').classList.add('hidden');
+    if (res.ok && res.db) {
+      deviceDb = res.db;
+      lastValidSensorPreset = 'pressure_lft2800';
+      sensorCfg.preset = 'pressure_lft2800';
+      renderDeviceDbSelects();
+      applySensorConfigToForm();
+      setSensorDiag(`Датчик «${formatDeviceLabel(cur)}» удалён из базы ПК.`, '');
+    }
+  });
+  $('btnSensorDbCloseX').addEventListener('click', () => closeSensorDbModal(true));
+  $('btnSDbCancel').addEventListener('click', () => closeSensorDbModal(true));
+  $('btnSDbKeepDraft').addEventListener('click', () => {
+    sensorCfg.preset = 'custom';
+    lastValidSensorPreset = 'custom';
+    $('sensorPreset').value = 'custom';
+    closeSensorDbModal(false);
+    applySensorConfigToForm();
+    setSensorDiag('Режим «Пользовательский» (черновик). Когда заполните каналы, нажмите «+ В базу» для сохранения.', '');
+  });
+  $('btnSDbAddCh').addEventListener('click', () => {
+    if (modalSensorChannels.length >= 6) return;
+    const n = modalSensorChannels.length + 1;
+    modalSensorChannels.push({
+      id: 'ch' + Date.now() + n,
+      name: 'Канал ' + n,
+      funcCode: '03',
+      addr: '0x000' + (n - 1),
+      dataType: 'INT16',
+      scale: 1,
+      multiplier: 1,
+      unit: '',
+      enabled: true,
+    });
+    renderSensorDbModalChannels();
+  });
+
+  $('btnSDbCaptureFp').addEventListener('click', async () => {
+    if (!isConnected) {
+      $('sDbFpInfo').textContent = 'Сначала подключитесь к COM-порту на вкладке «Управление ЧРП».';
+      return;
+    }
+    const sid = parseInt($('sDbSlaveId').value, 10) || parseInt($('sensorSlaveId').value, 10) || 1;
+    const targets = modalSensorChannels.filter((c) => c.enabled).slice(0, 4).map((c) => ({
+      funcCode: c.funcCode || '03',
+      addr: c.addr || '0x0000',
+      qty: (c.dataType || '').startsWith('FLOAT32') || (c.dataType || '').startsWith('UINT32') || (c.dataType || '').startsWith('INT32') ? 2 : 1,
+      exact: false,
+    }));
+    const sigAddr = $('sDbSigAddr').value.trim();
+    if (sigAddr) targets.push({ funcCode: $('sDbSigFc').value, addr: sigAddr, qty: 1, exact: true });
+    $('sDbFpInfo').textContent = `Считываю отпечаток и паспорт FC43 с ID=${sid}...`;
+    const res = await api('/api/devices/fingerprint', { method: 'POST', body: JSON.stringify({ slaveId: sid, targets }) });
+    if (!res.ok) {
+      $('sDbFpInfo').textContent = res.error || 'Не удалось снять отпечаток.';
+      return;
+    }
+    modalSensorFingerprint = res.probes || [];
+    if (res.deviceVendor && !$('sDbBrand').value.trim()) $('sDbBrand').value = res.deviceVendor;
+    if (res.deviceProduct && !$('sDbModel').value.trim()) $('sDbModel').value = res.deviceProduct;
+    const fcInfo = res.idSource ? ` · Паспорт ${res.idSource}: ${[res.deviceVendor, res.deviceProduct, res.deviceRevision].filter(Boolean).join(' ')}` : '';
+    $('sDbFpInfo').textContent = `Готово! Снято рабочих точек: ${modalSensorFingerprint.length}${fcInfo}.`;
+    renderSensorDbFpPills();
+  });
+
+  $('btnSDbSave').addEventListener('click', async () => {
+    const brand = $('sDbBrand').value.trim();
+    const model = $('sDbModel').value.trim();
+    const category = $('sDbCategory').value;
+    const customCategory = $('sDbCustomCategory').value.trim();
+    if (!brand && !model) {
+      $('sensorDbErr').textContent = 'Укажите хотя бы Марку или Модель датчика.';
+      $('sensorDbErr').classList.remove('hidden');
+      return;
+    }
+    if (category === 'other' && !customCategory) {
+      $('sensorDbErr').textContent = 'Укажите тип / категорию датчика (например: PT-100, Уровнемер, Вибродатчик).';
+      $('sensorDbErr').classList.remove('hidden');
+      $('sDbCustomCategory').focus();
+      return;
+    }
+    const fpList = modalSensorFingerprint.filter((f) => f.matchMode !== 'exact');
+    const sigAddr = $('sDbSigAddr').value.trim();
+    const sigValRaw = $('sDbSigVal').value.trim();
+    if (sigAddr) {
+      const parsedVal = sigValRaw.toLowerCase().startsWith('0x') ? parseInt(sigValRaw, 16) : parseInt(sigValRaw, 10);
+      fpList.push({
+        funcCode: $('sDbSigFc').value,
+        addr: sigAddr,
+        qty: 1,
+        matchMode: Number.isFinite(parsedVal) ? 'exact' : 'ok',
+        expectedVal: Number.isFinite(parsedVal) ? parsedVal : 0,
+      });
+    }
+    const payload = {
+      id: $('sDbId').value.trim(),
+      brand,
+      model,
+      category,
+      customCategory: category === 'other' ? customCategory : '',
+      note: $('sDbNote').value.trim(),
+      defaultBaud: parseInt($('sDbBaud').value, 10) || 9600,
+      defaultParity: $('sDbParity').value || 'N',
+      defaultSlaveId: Math.max(1, Math.min(247, parseInt($('sDbSlaveId').value, 10) || 1)),
+      gaugeMax: Math.max(0.1, parseFloat($('sDbGaugeMax').value) || 100),
+      idRegAddr: $('sDbIdRegAddr').value.trim() || '0x0005',
+      channels: modalSensorChannels,
+      fingerprint: fpList,
+    };
+    const res = await api('/api/devices/sensor', { method: 'POST', body: JSON.stringify(payload) });
+    if (!res.ok) {
+      $('sensorDbErr').textContent = res.error || 'Ошибка сохранения датчика в базу.';
+      $('sensorDbErr').classList.remove('hidden');
+      return;
+    }
+    deviceDb = res.db;
+    renderDeviceDbSelects();
+    applyCustomSensorProfile(res.item);
+    closeSensorDbModal(false);
+    // Также сохраняем выбранный датчик в config.json
+    const fullCfg = readConfigFromForm();
+    await api('/api/config', { method: 'POST', body: JSON.stringify(fullCfg) });
+    setSensorDiag(`Датчик «${formatDeviceLabel(res.item)}» сохранён в постоянную базу ПК (devices_db.json). Теперь можно искать и опрашивать!`, 'ok');
+  });
+
+  // --- Модальное окно конструктора ЧРП ---
+  function renderVfdDbFpPills() {
+    const box = $('vDbFpPills');
+    box.innerHTML = '';
+    modalVfdFingerprint.forEach((fp) => {
+      const sp = document.createElement('span');
+      sp.className = 'db-fp-pill';
+      sp.textContent = `FC${fp.funcCode} ${fp.addr}${fp.matchMode === 'exact' ? ' = ' + fp.expectedVal : ' (OK)'}`;
+      box.appendChild(sp);
+    });
+  }
+
+  function openVfdDbModal(editItem, allowDraftBtn) {
+    $('vfdDbErr').classList.add('hidden');
+    $('btnVDbKeepDraft').classList.toggle('hidden', !allowDraftBtn);
+    const curCfg = readConfigFromForm();
+    const r = editItem ? editItem.registers : curCfg.registers;
+    if (editItem) {
+      $('vfdDbModalTitle').textContent = `Редактирование ЧРП · ${formatDeviceLabel(editItem)}`;
+      $('vDbId').value = editItem.id || '';
+      $('vDbBrand').value = editItem.brand || '';
+      $('vDbModel').value = editItem.model || '';
+      $('vDbMaxFreq').value = String(editItem.maxFreqHz || 50);
+      $('vDbBaud').value = String(editItem.defaultBaud || 9600);
+      $('vDbParity').value = editItem.defaultParity || 'N';
+      $('vDbSlaveId').value = String(editItem.defaultSlaveId || 1);
+      $('vDbNote').value = editItem.note || '';
+      modalVfdFingerprint = JSON.parse(JSON.stringify(editItem.fingerprint || []));
+    } else {
+      $('vfdDbModalTitle').textContent = 'Новый ЧРП · Сохранение в локальную базу ПК';
+      $('vDbId').value = '';
+      $('vDbBrand').value = '';
+      $('vDbModel').value = '';
+      $('vDbMaxFreq').value = String(curCfg.maxFreqHz || 50);
+      $('vDbBaud').value = String(curCfg.baudRate || 9600);
+      $('vDbParity').value = curCfg.parity || 'N';
+      $('vDbSlaveId').value = String(curCfg.slaveId || 1);
+      $('vDbNote').value = '';
+      modalVfdFingerprint = [];
+    }
+    $('vDbCmdFunc').value = r.cmdFunc || '06';
+    $('vDbCmdAddr').value = r.cmdAddr || '0x2000';
+    $('vDbCmdStartVal').value = r.cmdStartVal || '0x0001';
+    $('vDbCmdRevVal').value = r.cmdRevVal || '0x0002';
+    $('vDbCmdStopVal').value = r.cmdStopVal || '0x0005';
+    $('vDbCmdCoastVal').value = r.cmdCoastVal || '0x0006';
+    $('vDbCmdResetVal').value = r.cmdResetVal || '0x0007';
+    $('vDbFreqSetAddr').value = r.freqSetAddr || '0x2001';
+    $('vDbFreqSetScale').value = String(r.freqSetScale || 100);
+    $('vDbFreqReadFunc').value = r.freqReadFunc || '03';
+    $('vDbFreqReadAddr').value = r.freqReadAddr || '0x3000';
+    $('vDbFreqReadScale').value = String(r.freqReadScale || 100);
+    $('vDbStatusReadFunc').value = r.statusReadFunc || '03';
+    $('vDbStatusReadAddr').value = r.statusReadAddr || '0x2100';
+    $('vDbFaultReadAddr').value = r.faultReadAddr || '0x2101';
+    $('vDbCurrReadAddr').value = r.currReadAddr || '0x3004';
+    $('vDbCurrReadScale').value = String(r.currReadScale || 10);
+    $('vDbVoltReadAddr').value = r.voltReadAddr || '0x3003';
+    $('vDbVoltReadScale').value = String(r.voltReadScale || 1);
+    $('vDbDcBusReadAddr').value = r.dcBusReadAddr || '0x3002';
+    $('vDbDcBusReadScale').value = String(r.dcBusReadScale || 10);
+    $('vDbRpmReadAddr').value = r.rpmReadAddr || '0x3005';
+    $('vDbRpmReadScale').value = String(r.rpmReadScale || 1);
+
+    const exactFp = modalVfdFingerprint.find((f) => f.matchMode === 'exact');
+    $('vDbSigFc').value = exactFp ? exactFp.funcCode : '03';
+    $('vDbSigAddr').value = exactFp ? exactFp.addr : '';
+    $('vDbSigVal').value = exactFp ? String(exactFp.expectedVal) : '';
+    $('vDbFpInfo').textContent = modalVfdFingerprint.length
+      ? `Сохранено контрольных точек отпечатка: ${modalVfdFingerprint.length}.`
+      : 'Нажмите «Снять отпечаток с линии», если ЧРП подключен — программа запомнит его регистры и FC43-паспорт.';
+    renderVfdDbFpPills();
+    $('vfdDbModalBackdrop').classList.remove('hidden');
+  }
+
+  function closeVfdDbModal(restoreSelect) {
+    $('vfdDbModalBackdrop').classList.add('hidden');
+    if (restoreSelect && ($('vfdProfile').value === '__add_new_vfd__' || $('vfdProfile').value === 'custom')) {
+      $('vfdProfile').value = lastValidVfdProfile || 'oni_a650';
+      updateVfdDbControls();
+    }
+  }
+
+  $('btnVfdAddDb').addEventListener('click', () => openVfdDbModal(null, false));
+  $('btnVfdEditDb').addEventListener('click', () => {
+    const cur = getCustomVfdById($('vfdProfile').value);
+    openVfdDbModal(cur || null, false);
+  });
+  $('btnVfdDelDb').addEventListener('click', () => {
+    const cur = getCustomVfdById($('vfdProfile').value);
+    if (!cur) return;
+    $('vfdDelConfirmText').textContent = `Удалить ЧРП «${formatDeviceLabel(cur)}» из базы ПК?`;
+    $('vfdDelConfirm').classList.remove('hidden');
+  });
+  $('btnVfdDelNo').addEventListener('click', () => $('vfdDelConfirm').classList.add('hidden'));
+  $('btnVfdDelYes').addEventListener('click', async () => {
+    const cur = getCustomVfdById($('vfdProfile').value);
+    if (!cur) return;
+    const res = await api('/api/devices/vfd?id=' + encodeURIComponent(cur.id), { method: 'DELETE' });
+    $('vfdDelConfirm').classList.add('hidden');
+    if (res.ok && res.db) {
+      deviceDb = res.db;
+      lastValidVfdProfile = 'oni_a650';
+      $('vfdProfile').value = 'oni_a650';
+      renderDeviceDbSelects();
+      setDiag(`Профиль ЧРП «${formatDeviceLabel(cur)}» удалён из базы ПК.`, '');
+    }
+  });
+  $('btnVfdDbCloseX').addEventListener('click', () => closeVfdDbModal(true));
+  $('btnVDbCancel').addEventListener('click', () => closeVfdDbModal(true));
+  $('btnVDbKeepDraft').addEventListener('click', () => {
+    lastValidVfdProfile = 'custom';
+    $('vfdProfile').value = 'custom';
+    closeVfdDbModal(false);
+    updateVfdDbControls();
+    setDiag('Режим «Пользовательский ЧРП» (черновик). Нажмите «+ В базу», чтобы сохранить профиль навсегда.', '');
+  });
+
+  $('btnVDbCaptureFp').addEventListener('click', async () => {
+    if (!isConnected) {
+      $('vDbFpInfo').textContent = 'Сначала подключитесь к COM-порту.';
+      return;
+    }
+    const sid = parseInt($('vDbSlaveId').value, 10) || parseInt($('slaveId').value, 10) || 1;
+    const targets = [
+      { funcCode: $('vDbFreqReadFunc').value || '03', addr: $('vDbFreqReadAddr').value.trim(), qty: 1, exact: false },
+      { funcCode: $('vDbStatusReadFunc').value || '03', addr: $('vDbStatusReadAddr').value.trim(), qty: 1, exact: false },
+      { funcCode: '03', addr: $('vDbCurrReadAddr').value.trim(), qty: 1, exact: false },
+      { funcCode: '03', addr: $('vDbDcBusReadAddr').value.trim(), qty: 1, exact: false },
+    ].filter((t) => t.addr);
+    const sigAddr = $('vDbSigAddr').value.trim();
+    if (sigAddr) targets.push({ funcCode: $('vDbSigFc').value, addr: sigAddr, qty: 1, exact: true });
+    $('vDbFpInfo').textContent = `Считываю отпечаток и паспорт FC43 с ЧРП ID=${sid}...`;
+    const res = await api('/api/devices/fingerprint', { method: 'POST', body: JSON.stringify({ slaveId: sid, targets }) });
+    if (!res.ok) {
+      $('vDbFpInfo').textContent = res.error || 'Не удалось снять отпечаток ЧРП.';
+      return;
+    }
+    modalVfdFingerprint = res.probes || [];
+    if (res.deviceVendor && !$('vDbBrand').value.trim()) $('vDbBrand').value = res.deviceVendor;
+    if (res.deviceProduct && !$('vDbModel').value.trim()) $('vDbModel').value = res.deviceProduct;
+    const fcInfo = res.idSource ? ` · Паспорт ${res.idSource}: ${[res.deviceVendor, res.deviceProduct, res.deviceRevision].filter(Boolean).join(' ')}` : '';
+    $('vDbFpInfo').textContent = `Готово! Снято контрольных точек: ${modalVfdFingerprint.length}${fcInfo}.`;
+    renderVfdDbFpPills();
+  });
+
+  $('btnVDbSave').addEventListener('click', async () => {
+    const brand = $('vDbBrand').value.trim();
+    const model = $('vDbModel').value.trim();
+    if (!brand && !model) {
+      $('vfdDbErr').textContent = 'Укажите хотя бы Марку или Модель ЧРП.';
+      $('vfdDbErr').classList.remove('hidden');
+      return;
+    }
+    const fpList = modalVfdFingerprint.filter((f) => f.matchMode !== 'exact');
+    const sigAddr = $('vDbSigAddr').value.trim();
+    const sigValRaw = $('vDbSigVal').value.trim();
+    if (sigAddr) {
+      const parsedVal = sigValRaw.toLowerCase().startsWith('0x') ? parseInt(sigValRaw, 16) : parseInt(sigValRaw, 10);
+      fpList.push({
+        funcCode: $('vDbSigFc').value,
+        addr: sigAddr,
+        qty: 1,
+        matchMode: Number.isFinite(parsedVal) ? 'exact' : 'ok',
+        expectedVal: Number.isFinite(parsedVal) ? parsedVal : 0,
+      });
+    }
+    const payload = {
+      id: $('vDbId').value.trim(),
+      brand,
+      model,
+      note: $('vDbNote').value.trim(),
+      defaultBaud: parseInt($('vDbBaud').value, 10) || 9600,
+      defaultParity: $('vDbParity').value || 'N',
+      defaultSlaveId: Math.max(1, Math.min(247, parseInt($('vDbSlaveId').value, 10) || 1)),
+      maxFreqHz: Math.max(5, Math.min(400, parseFloat($('vDbMaxFreq').value) || 50)),
+      registers: {
+        cmdFunc: $('vDbCmdFunc').value,
+        cmdAddr: $('vDbCmdAddr').value.trim(),
+        cmdStartVal: $('vDbCmdStartVal').value.trim(),
+        cmdRevVal: $('vDbCmdRevVal').value.trim(),
+        cmdStopVal: $('vDbCmdStopVal').value.trim(),
+        cmdCoastVal: $('vDbCmdCoastVal').value.trim(),
+        cmdResetVal: $('vDbCmdResetVal').value.trim(),
+        freqSetAddr: $('vDbFreqSetAddr').value.trim(),
+        freqSetScale: parseFloat($('vDbFreqSetScale').value) || 100,
+        freqReadFunc: $('vDbFreqReadFunc').value,
+        freqReadAddr: $('vDbFreqReadAddr').value.trim(),
+        freqReadScale: parseFloat($('vDbFreqReadScale').value) || 100,
+        statusReadFunc: $('vDbStatusReadFunc').value,
+        statusReadAddr: $('vDbStatusReadAddr').value.trim(),
+        faultReadFunc: $('vDbStatusReadFunc').value,
+        faultReadAddr: $('vDbFaultReadAddr').value.trim(),
+        currReadAddr: $('vDbCurrReadAddr').value.trim(),
+        currReadScale: parseFloat($('vDbCurrReadScale').value) || 10,
+        voltReadAddr: $('vDbVoltReadAddr').value.trim(),
+        voltReadScale: parseFloat($('vDbVoltReadScale').value) || 1,
+        dcBusReadAddr: $('vDbDcBusReadAddr').value.trim(),
+        dcBusReadScale: parseFloat($('vDbDcBusReadScale').value) || 10,
+        rpmReadAddr: $('vDbRpmReadAddr').value.trim(),
+        rpmReadScale: parseFloat($('vDbRpmReadScale').value) || 1,
+      },
+      fingerprint: fpList,
+    };
+    const res = await api('/api/devices/vfd', { method: 'POST', body: JSON.stringify(payload) });
+    if (!res.ok) {
+      $('vfdDbErr').textContent = res.error || 'Ошибка сохранения ЧРП в базу.';
+      $('vfdDbErr').classList.remove('hidden');
+      return;
+    }
+    deviceDb = res.db;
+    renderDeviceDbSelects();
+    applyCustomVfdProfile(res.item);
+    closeVfdDbModal(false);
+    const fullCfg = readConfigFromForm();
+    await api('/api/config', { method: 'POST', body: JSON.stringify(fullCfg) });
+    setDiag(`ЧРП «${formatDeviceLabel(res.item)}» сохранён в постоянную базу ПК (devices_db.json).`, 'ok');
+  });
+
+  // Экспорт и Импорт единой базы устройств (devices_db.json)
+  function exportDeviceDbFile() {
+    const content = JSON.stringify(deviceDb, null, 2);
+    downloadFile(`modbus-devices-db-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json;charset=utf-8');
+    setSensorDiag(`Экспортирована база: датчиков ${(deviceDb.sensors || []).length}, ЧРП ${(deviceDb.vfds || []).length}.`, 'ok');
+    setDiag(`Экспортирована база: датчиков ${(deviceDb.sensors || []).length}, ЧРП ${(deviceDb.vfds || []).length}.`, 'ok');
+  }
+  $('btnSDbExport').addEventListener('click', exportDeviceDbFile);
+  $('btnVDbExport').addEventListener('click', exportDeviceDbFile);
+  $('btnSDbImport').addEventListener('click', () => $('dbImportFileInput').click());
+  $('btnVDbImport').addEventListener('click', () => $('dbImportFileInput').click());
+  $('dbImportFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      const res = await api('/api/devices/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'merge',
+          sensors: Array.isArray(parsed.sensors) ? parsed.sensors : [],
+          vfds: Array.isArray(parsed.vfds) ? parsed.vfds : [],
+        }),
+      });
+      if (res.ok && res.db) {
+        deviceDb = res.db;
+        renderDeviceDbSelects();
+        setSensorDiag(`Импорт базы завершён: добавлено датчиков ${res.addedSensors}, ЧРП ${res.addedVfds}.`, 'ok');
+        setDiag(`Импорт базы завершён: добавлено датчиков ${res.addedSensors}, ЧРП ${res.addedVfds}.`, 'ok');
+      }
+    } catch (err) {
+      setSensorDiag('Не удалось прочитать файл базы JSON.', 'err');
+    }
+    e.target.value = '';
+  });
+
+  async function switchBaudIfNeeded(foundBaud) {
+    if (!foundBaud) return;
+    const curBaud = parseInt($('baudRate').value, 10) || 9600;
+    if (foundBaud !== curBaud && isConnected) {
+      $('baudRate').value = String(foundBaud);
+      const cfg = readConfigFromForm();
+      const res = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
+      if (res.connected) updateConnUI(true, res.config);
+    }
+  }
+
+  function renderSmartScanItem(it, mode) {
+    const row = document.createElement('div');
+    row.className = 'mini-scan-row';
+    const baudTxt = it.baudRate ? ` · ${it.baudRate}` : '';
+    const hasRec = Boolean(it.recognizedName || it.deviceVendor || it.deviceProduct);
+    const isFc = it.idSource === 'FC43' || it.idSource === 'FC17';
+    const isCustom = (it.recognizedProfileID || '').startsWith('usr_') || (it.recognizedProfileId || '').startsWith('usr_');
+    const profId = it.recognizedProfileId || '';
+    const recTagCls = isFc ? 'rec-tag fc43' : isCustom ? 'rec-tag custom' : 'rec-tag';
+    const factoryStr = [it.deviceVendor, it.deviceProduct, it.deviceRevision].filter(Boolean).join(' ');
+    const recLabel = it.recognizedName || factoryStr;
+    const confStr = it.confidence ? ` (${it.confidence}%)` : '';
+    const srcStr = it.idSource ? `${it.idSource}: ` : '';
+
+    row.innerHTML = `
+      <div class="mini-scan-top">
+        <span><strong style="color:#4ade80;">ID ${it.slaveId}</strong> · ${it.funcCode}${baudTxt} · ${it.latencyMs} мс</span>
+        <button type="button" class="btn-small db-btn-accent">${profId ? 'Применить' : 'Выбрать'}</button>
+      </div>
+      ${hasRec ? `
+      <div class="mini-scan-rec">
+        <span class="${recTagCls}">${escapeHtml(srcStr + recLabel + confStr)}</span>
+        ${factoryStr && factoryStr !== recLabel ? `<span style="color:#94a3b8;">${escapeHtml(factoryStr)}</span>` : ''}
+      </div>` : ''}
+    `;
+
+    row.querySelector('button').addEventListener('click', () => applySmartScanHit(it, mode, false));
+    return row;
+  }
+
+  var lastBusScanResults = [];
+  let lastBusScanOrigin = 'sensor';
+  let scanSumFilter = 'all';
+  let scanModalOpenedForRun = true;
+
+  function classifyScanItems(items) {
+    let vfd = 0, sensor = 0, unknown = 0;
+    (items || []).forEach((it) => {
+      if (it.recognizedKind === 'vfd') vfd++;
+      else if (it.recognizedKind === 'sensor') sensor++;
+      else unknown++;
+    });
+    return { vfd, sensor, unknown, total: (items || []).length };
+  }
+
+  function formatScanOptionLabel(it) {
+    const kindTxt = it.recognizedKind === 'vfd' ? 'ЧРП' : (it.recognizedKind === 'sensor' ? 'Датчик' : 'Неизв.');
+    const nameTxt = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ') || it.funcCode;
+    const baudTxt = it.baudRate ? ` · ${it.baudRate}` : '';
+    return `ID ${it.slaveId} · ${kindTxt} · ${nameTxt}${baudTxt}`;
+  }
+
+  function syncBusScanPickers(found) {
+    lastBusScanResults = Array.isArray(found) ? found : [];
+    if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
+    const counts = classifyScanItems(lastBusScanResults);
+    const has = counts.total > 0;
+    const summaryLabel = `Итоги (${counts.total})`;
+    const titleLabel = `На шине: ЧРП ${counts.vfd} · Датч. ${counts.sensor}${counts.unknown ? ` · ? ${counts.unknown}` : ''}`;
+
+    [
+      { wrap: 'vfdScanPickerWrap', title: 'vfdScanPickerTitle', btn: 'btnVfdScanSummary', sel: 'vfdScanSelect' },
+      { wrap: 'sensorScanPickerWrap', title: 'sensorScanPickerTitle', btn: 'btnSensorScanSummary', sel: 'sensorScanSelect' },
+    ].forEach((cfg) => {
+      const wrap = $(cfg.wrap);
+      const sel = $(cfg.sel);
+      if (!wrap || !sel) return;
+      wrap.classList.toggle('hidden', !has);
+      if (!has) return;
+      $(cfg.title).textContent = titleLabel;
+      $(cfg.btn).textContent = summaryLabel;
+      const prevIdx = sel.value;
+      sel.innerHTML = '';
+      lastBusScanResults.forEach((it, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = formatScanOptionLabel(it);
+        sel.appendChild(opt);
+      });
+      if (prevIdx && Number(prevIdx) < lastBusScanResults.length) {
+        sel.value = prevIdx;
+      }
+    });
+  }
+
+  async function applySmartScanHit(it, fallbackMode, allowSwitchTab) {
+    if (!it) return;
+    await switchBaudIfNeeded(it.baudRate);
+    const profId = it.recognizedProfileId || '';
+    const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
+    const targetMode = (allowSwitchTab && (it.recognizedKind === 'vfd' || it.recognizedKind === 'sensor'))
+      ? it.recognizedKind
+      : fallbackMode;
+
+    if (targetMode === 'vfd') {
+      if (allowSwitchTab) switchTab('hmi');
+      $('slaveId').value = String(it.slaveId);
+      if (profId) {
+        const cv = getCustomVfdById(profId);
+        if (cv) {
+          applyCustomVfdProfile(cv, it.slaveId);
+        } else if (VFD_PROFILES[profId]) {
+          const cur = readConfigFromForm();
+          cur.profile = profId;
+          cur.slaveId = it.slaveId;
+          cur.maxFreqHz = VFD_PROFILES[profId].maxFreqHz;
+          cur.registers = { ...VFD_PROFILES[profId].registers };
+          applyConfigToForm(cur);
+        }
+      }
+      const cfg = readConfigFromForm();
+      await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+      setDiag(`Выбран ЧРП ID=${it.slaveId}${recLabel ? ` (${recLabel})` : ''}${it.baudRate ? `, ${it.baudRate} бод` : ''}. Нажмите «ПРОВЕРКА СВЯЗИ».`, 'ok');
+    } else {
+      if (allowSwitchTab) switchTab('sensors');
+      $('sensorSlaveId').value = String(it.slaveId);
+      sensorCfg.slaveId = it.slaveId;
+      if (profId) {
+        const cs = getCustomSensorById(profId);
+        if (cs) {
+          applyCustomSensorProfile(cs, it.slaveId);
+        } else if (profId.startsWith('coriolis:')) {
+          const cm = profId.split(':')[1] || 'sure_smf';
+          applyCoriolisModelPreset(cm);
+          sensorCfg.slaveId = it.slaveId;
+          $('sensorSlaveId').value = String(it.slaveId);
+        } else if (SENSOR_PRESETS[profId]) {
+          const pr = SENSOR_PRESETS[profId];
+          sensorCfg.preset = profId;
+          sensorCfg.slaveId = it.slaveId;
+          sensorCfg.gaugeMax = pr.gaugeMax;
+          sensorCfg.idRegAddr = pr.idRegAddr;
+          sensorCfg.channels = JSON.parse(JSON.stringify(pr.channels));
+          applySensorConfigToForm();
+        }
+      }
+      setSensorDiag(`Выбран датчик ID=${it.slaveId}${recLabel ? ` (${recLabel})` : ''}${it.baudRate ? `, ${it.baudRate} бод` : ''}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+    }
+  }
+
+  function closeScanSummaryModal() {
+    $('scanSummaryModalBackdrop').classList.add('hidden');
+  }
+
+  function renderScanSummaryList() {
+    const box = $('scanSumList');
+    const filtered = lastBusScanResults.filter((it) => {
+      if (scanSumFilter === 'all') return true;
+      if (scanSumFilter === 'unknown') return it.recognizedKind !== 'vfd' && it.recognizedKind !== 'sensor';
+      return it.recognizedKind === scanSumFilter;
+    });
+
+    box.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'hint';
+      empty.style.padding = '16px';
+      empty.style.textAlign = 'center';
+      empty.textContent = lastBusScanResults.length === 0
+        ? 'На указанном диапазоне адресов устройства не ответили. Проверьте A/B RS-485, питание или включите «Автоперебор скоростей».'
+        : 'В выбранной категории устройств нет.';
+      box.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((it) => {
+      const row = document.createElement('div');
+      row.className = 'scan-sum-row';
+      const kind = it.recognizedKind === 'vfd' ? 'vfd' : (it.recognizedKind === 'sensor' ? 'sensor' : 'unknown');
+      const kindLabel = kind === 'vfd' ? 'ЧРП' : (kind === 'sensor' ? 'Датчик' : 'Неизвестный');
+      const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
+      const srcTxt = it.idSource ? `${it.idSource}${it.confidence ? ` ${it.confidence}%` : ''}` : '';
+      const passportTxt = [it.deviceVendor, it.deviceProduct, it.deviceRevision].filter(Boolean).join(' ').trim();
+
+      row.innerHTML = `
+        <div class="scan-sum-left">
+          <div class="scan-sum-top">
+            <strong style="color:#4ade80;">ID ${it.slaveId}</strong>
+            <span class="kind-badge ${kind}">${kindLabel}</span>
+            <span>${it.funcCode}${it.baudRate ? ` · ${it.baudRate} бод` : ''} · ${it.latencyMs} мс</span>
+          </div>
+          <div style="font-size:11.5px;color:${recLabel ? '#7dd3fc' : '#94a3b8'};font-weight:${recLabel ? '700' : '400'};">
+            ${escapeHtml(recLabel || `Отклик без совпадения в базе (RAW: ${it.sampleValue || '—'})`)}
+            ${srcTxt ? `<span class="rec-tag" style="margin-left:5px;">${escapeHtml(srcTxt)}</span>` : ''}
+          </div>
+          ${passportTxt && passportTxt !== recLabel ? `<div class="hint" style="margin:0;font-family:var(--mono);font-size:10px;">Паспорт: ${escapeHtml(passportTxt)}</div>` : ''}
+        </div>
+        <div class="scan-sum-actions">
+          <button type="button" class="btn-small db-btn-accent btn-sum-select">Выбрать</button>
+          <button type="button" class="btn-small btn-sum-add">+ В базу</button>
+        </div>
+      `;
+
+      row.querySelector('.btn-sum-select').addEventListener('click', async () => {
+        await applySmartScanHit(it, lastBusScanOrigin, true);
+        closeScanSummaryModal();
+      });
+
+      row.querySelector('.btn-sum-add').addEventListener('click', () => {
+        closeScanSummaryModal();
+        const addAsVfd = kind === 'vfd' || (kind === 'unknown' && lastBusScanOrigin === 'vfd');
+        if (addAsVfd) {
+          switchTab('hmi');
+          $('slaveId').value = String(it.slaveId);
+          openVfdDbModal(null, false);
+          $('vDbSlaveId').value = String(it.slaveId);
+          if (it.baudRate) $('vDbBaud').value = String(it.baudRate);
+          if (it.deviceVendor) $('vDbBrand').value = it.deviceVendor;
+          if (it.deviceProduct) $('vDbModel').value = it.deviceProduct;
+        } else {
+          switchTab('sensors');
+          $('sensorSlaveId').value = String(it.slaveId);
+          sensorCfg.slaveId = it.slaveId;
+          openSensorDbModal(null, false);
+          $('sDbSlaveId').value = String(it.slaveId);
+          if (it.baudRate) $('sDbBaud').value = String(it.baudRate);
+          if (it.deviceVendor) $('sDbBrand').value = it.deviceVendor;
+          if (it.deviceProduct) $('sDbModel').value = it.deviceProduct;
+        }
+      });
+
+      box.appendChild(row);
+    });
+  }
+
+  function openScanSummaryModal(origin) {
+    if (origin) lastBusScanOrigin = origin;
+    const c = classifyScanItems(lastBusScanResults);
+    $('scanSumVfdCnt').textContent = String(c.vfd);
+    $('scanSumSensorCnt').textContent = String(c.sensor);
+    $('scanSumUnknownCnt').textContent = String(c.unknown);
+    $('scanSumSubtitle').textContent = c.total > 0
+      ? `Всего найдено на шине: ${c.total} (ЧРП: ${c.vfd}, датчиков: ${c.sensor}, неизвестных: ${c.unknown})`
+      : 'Сканирование завершено — ответивших устройств не найдено';
+    scanSumFilter = 'all';
+    $('scanSumFilters').querySelectorAll('.scan-filter-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.filter === 'all');
+    });
+    renderScanSummaryList();
+    $('scanSummaryModalBackdrop').classList.remove('hidden');
+  }
+
+  $('scanSumFilters').querySelectorAll('.scan-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      scanSumFilter = btn.dataset.filter || 'all';
+      $('scanSumFilters').querySelectorAll('.scan-filter-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderScanSummaryList();
+    });
+  });
+  $('btnScanSumCloseX').addEventListener('click', closeScanSummaryModal);
+  $('btnScanSumCloseBtn').addEventListener('click', closeScanSummaryModal);
+  $('scanSummaryModalBackdrop').addEventListener('click', (e) => {
+    if (e.target === $('scanSummaryModalBackdrop')) closeScanSummaryModal();
+  });
+
+  $('btnVfdScanSummary').addEventListener('click', () => openScanSummaryModal('vfd'));
+  $('btnSensorScanSummary').addEventListener('click', () => openScanSummaryModal('sensor'));
+  $('btnVfdScanApplySel').addEventListener('click', () => {
+    const idx = parseInt($('vfdScanSelect').value, 10);
+    if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
+      applySmartScanHit(lastBusScanResults[idx], 'vfd', true);
+    }
+  });
+  $('btnSensorScanApplySel').addEventListener('click', () => {
+    const idx = parseInt($('sensorScanSelect').value, 10);
+    if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
+      applySmartScanHit(lastBusScanResults[idx], 'sensor', true);
+    }
+  });
+  $('vfdScanSelect').addEventListener('change', () => {
+    const idx = parseInt($('vfdScanSelect').value, 10);
+    if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
+      applySmartScanHit(lastBusScanResults[idx], 'vfd', false);
+    }
+  });
+  $('sensorScanSelect').addEventListener('change', () => {
+    const idx = parseInt($('sensorScanSelect').value, 10);
+    if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
+      applySmartScanHit(lastBusScanResults[idx], 'sensor', false);
+    }
+  });
+
+  // Быстрый и умный поиск датчика (ID 1..247, FC 03/04, FC43 + база + перебор скоростей)
   async function pollSensorScanStatus() {
     const st = await api('/api/sensor/scan/status');
     const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+    const isVfdMode = st.targetKind === 'vfd';
+    const found = st.results || [];
+    const counts = classifyScanItems(found);
+
+    syncBusScanPickers(found);
+
+    if (isVfdMode) {
+      $('vfdScanFill').style.width = pct + '%';
+      $('btnVfdScanStart').disabled = st.running;
+      $('btnVfdScanStop').classList.toggle('hidden', !st.running);
+      const list = $('vfdScanList');
+      if (found.length > 0 && found.length <= 2) {
+        list.classList.remove('hidden');
+        list.innerHTML = '';
+        found.forEach((it) => list.appendChild(renderSmartScanItem(it, 'vfd')));
+      } else {
+        list.classList.add('hidden');
+      }
+      if (st.running) {
+        $('vfdScanInfo').textContent = `Поиск на шине: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%) · найдено: ${found.length}`;
+      } else {
+        clearInterval(vfdScanTimer);
+        vfdScanTimer = null;
+        $('vfdScanInfo').textContent = `Поиск завершен: всего ${counts.total} (ЧРП: ${counts.vfd}, датчиков: ${counts.sensor}${counts.unknown ? `, неизв.: ${counts.unknown}` : ''}).`;
+        if (!scanModalOpenedForRun) {
+          scanModalOpenedForRun = true;
+          openScanSummaryModal('vfd');
+        }
+      }
+      return;
+    }
+
     $('sensorScanFill').style.width = pct + '%';
     $('btnSensorScanStart').disabled = st.running;
     $('btnSensorScanStop').classList.toggle('hidden', !st.running);
 
     const list = $('sensorScanList');
-    const found = st.results || [];
-    if (found.length > 0) {
+    if (found.length > 0 && found.length <= 2) {
       list.classList.remove('hidden');
       list.innerHTML = '';
-      found.forEach((it) => {
-        const row = document.createElement('div');
-        row.className = 'mini-scan-row';
-        row.innerHTML = `
-          <span><strong style="color:#4ade80;">ID ${it.slaveId}</strong> · ${it.funcCode} · ${it.latencyMs} мс</span>
-          <button type="button" class="btn-small">Выбрать</button>
-        `;
-        row.querySelector('button').addEventListener('click', () => {
-          $('sensorSlaveId').value = String(it.slaveId);
-          sensorCfg.slaveId = it.slaveId;
-          setSensorDiag(`Выбран найденный датчик Slave ID=${it.slaveId} (${it.funcCode}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
-        });
-        list.appendChild(row);
-      });
+      found.forEach((it) => list.appendChild(renderSmartScanItem(it, 'sensor')));
+    } else {
+      list.classList.add('hidden');
     }
 
     if (st.running) {
-      $('sensorScanInfo').textContent = `Поиск: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%) · найдено: ${found.length}`;
+      $('sensorScanInfo').textContent = `Поиск на шине: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%) · найдено: ${found.length}`;
     } else {
       clearInterval(sensorScanTimer);
       sensorScanTimer = null;
-      $('sensorScanInfo').textContent = `Поиск завершен: найдено устройств — ${found.length}.`;
+      $('sensorScanInfo').textContent = `Поиск завершен: всего ${counts.total} (ЧРП: ${counts.vfd}, датчиков: ${counts.sensor}${counts.unknown ? `, неизв.: ${counts.unknown}` : ''}).`;
+      if (!scanModalOpenedForRun) {
+        scanModalOpenedForRun = true;
+        openScanSummaryModal('sensor');
+      }
     }
   }
 
@@ -4599,17 +7082,56 @@
         startId: parseInt($('sensorScanStart').value, 10) || 1,
         endId: parseInt($('sensorScanEnd').value, 10) || 32,
         testAddr: $('sensorScanAddr').value.trim() || '0x0000',
+        recognize: $('sensorScanRecognize').checked,
+        scanBauds: $('sensorScanBauds').checked,
+        bauds: [9600, 19200, 38400],
+        targetKind: 'sensor',
       }),
     });
     if (!res.ok) { setSensorDiag(res.error || 'Ошибка запуска поиска датчика.', 'err'); return; }
+    scanModalOpenedForRun = false;
+    lastBusScanOrigin = 'sensor';
     $('sensorScanList').innerHTML = '';
     $('sensorScanList').classList.add('hidden');
+    $('sensorScanPickerWrap').classList.add('hidden');
     clearInterval(sensorScanTimer);
     sensorScanTimer = setInterval(pollSensorScanStatus, 180);
     pollSensorScanStatus();
   });
 
   $('btnSensorScanStop').addEventListener('click', async () => {
+    await api('/api/sensor/scan/stop', { method: 'POST' });
+    pollSensorScanStatus();
+  });
+
+  $('btnVfdScanStart').addEventListener('click', async () => {
+    if (!isConnected) { setDiag('Сначала подключитесь к COM-порту.', 'err'); return; }
+    stopAutoPoll();
+    stopSensorAutoPoll();
+    const res = await api('/api/sensor/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        startId: parseInt($('vfdScanStart').value, 10) || 1,
+        endId: parseInt($('vfdScanEnd').value, 10) || 16,
+        testAddr: $('vfdScanAddr').value.trim() || '0x2100',
+        recognize: $('vfdScanRecognize').checked,
+        scanBauds: $('vfdScanBauds').checked,
+        bauds: [9600, 19200, 38400],
+        targetKind: 'vfd',
+      }),
+    });
+    if (!res.ok) { setDiag(res.error || 'Ошибка запуска поиска ЧРП.', 'err'); return; }
+    scanModalOpenedForRun = false;
+    lastBusScanOrigin = 'vfd';
+    $('vfdScanList').innerHTML = '';
+    $('vfdScanList').classList.add('hidden');
+    $('vfdScanPickerWrap').classList.add('hidden');
+    clearInterval(vfdScanTimer);
+    vfdScanTimer = setInterval(pollSensorScanStatus, 180);
+    pollSensorScanStatus();
+  });
+
+  $('btnVfdScanStop').addEventListener('click', async () => {
     await api('/api/sensor/scan/stop', { method: 'POST' });
     pollSensorScanStatus();
   });
@@ -4647,7 +7169,12 @@
     if (e.target === $('devModalBackdrop')) closeDevModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('devModalBackdrop').classList.contains('hidden')) closeDevModal();
+    if (e.key === 'Escape') {
+      if (!$('devModalBackdrop').classList.contains('hidden')) closeDevModal();
+      if (!$('sensorDbModalBackdrop').classList.contains('hidden')) closeSensorDbModal(true);
+      if (!$('vfdDbModalBackdrop').classList.contains('hidden')) closeVfdDbModal(true);
+      if (!$('scanSummaryModalBackdrop').classList.contains('hidden')) closeScanSummaryModal();
+    }
   });
   $('btnDevCopyPhone').addEventListener('click', async () => {
     const phone = '+7 (776) 001-44-11';
@@ -4681,8 +7208,13 @@
     startVisualAnimationLoop();
     startLogStream();
     await refreshPorts();
+    await loadDeviceDb();
     const state = await api('/api/config');
     applyConfigToForm(state.config);
+    lastValidVfdProfile = (state.config && state.config.profile) || 'oni_a650';
+    lastValidSensorPreset = (state.config && state.config.sensor && state.config.sensor.preset) || 'pressure_lft2800';
+    updateVfdDbControls();
+    updateSensorDbControls();
     updateConnUI(Boolean(state.connected), state.config);
   })();
 </script>

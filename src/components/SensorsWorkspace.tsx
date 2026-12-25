@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   AppConfig,
+  BuiltInSensorPresetId,
+  BuiltInVfdProfileId,
   CORIOLIS_MODELS,
   CoriolisModelId,
   DecodedTwoRegs,
@@ -23,23 +26,45 @@ import {
   SensorDataType,
   SensorPresetId,
   SnifferEntry,
+  VFD_PROFILES,
   VirtualSensorDevice,
+  VirtualVfdState,
   bytesToHex,
   decodeSensorChannel,
   decodeTwoRegsAllFormats,
   parseUint16,
   sensorDataTypeRegs,
+  simulateModbusExchange,
   simulateSensorExchange,
 } from '../lib/modbusSim';
+import {
+  CustomSensorProfile,
+  DeviceDatabase,
+  deleteSensorFromDb,
+  formatDeviceLabel,
+  formatSensorCategoryLabel,
+  mergeImportedDb,
+  recognizeSimulatedSensor,
+  recognizeSimulatedVfd,
+  upsertSensorInDb,
+} from '../lib/deviceDb';
+import { SensorConstructorModal } from './DeviceConstructorModal';
 import { LiveCoriolisSensor } from './LiveCoriolisSensor';
 import { LivePressureSensor } from './LivePressureSensor';
+import { BusScanHit, ScanSummaryModal, countBusScanHits, formatBusHitOption } from './ScanSummaryModal';
 
 interface SensorsWorkspaceProps {
   cfg: AppConfig;
   setCfg: React.Dispatch<React.SetStateAction<AppConfig>>;
+  deviceDb: DeviceDatabase;
+  setDeviceDb: React.Dispatch<React.SetStateAction<DeviceDatabase>>;
   connected: boolean;
   faultMode: FaultMode;
   sensorsRef: React.MutableRefObject<VirtualSensorDevice[]>;
+  vfdRef: React.MutableRefObject<VirtualVfdState>;
+  busScanHits: BusScanHit[];
+  setBusScanHits: React.Dispatch<React.SetStateAction<BusScanHit[]>>;
+  onSwitchToHmi: () => void;
   logs: SnifferEntry[];
   onPushLogs: (items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => void;
   onClearLogs: () => void;
@@ -62,13 +87,6 @@ interface SensorTrendSample {
   v1: number | null;
   v2: number | null;
   row: Array<number | string>;
-}
-
-interface SensorScanHit {
-  slaveId: number;
-  funcCode: 'FC 03' | 'FC 04';
-  latencyMs: number;
-  sampleValue: string;
 }
 
 const DATA_TYPES: Array<{ value: SensorDataType; label: string }> = [
@@ -112,9 +130,15 @@ function formatValuePrecision(val: number, unit?: string): string {
 export function SensorsWorkspace({
   cfg,
   setCfg,
+  deviceDb,
+  setDeviceDb,
   connected,
   faultMode,
   sensorsRef,
+  vfdRef,
+  busScanHits,
+  setBusScanHits,
+  onSwitchToHmi,
   logs,
   onPushLogs,
   onClearLogs,
@@ -123,6 +147,7 @@ export function SensorsWorkspace({
   const sensor = cfg.sensor;
   const isCoriolis = sensor.preset === 'coriolis';
   const isLft2800 = sensor.preset === 'pressure_lft2800';
+  const activeCustomSensor = deviceDb.sensors.find((s) => s.id === sensor.preset) ?? null;
 
   const [results, setResults] = useState<Record<string, ChannelReadResult>>({});
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
@@ -137,15 +162,24 @@ export function SensorsWorkspace({
   const [pollMs, setPollMs] = useState<500 | 1000 | 2000>(1000);
   const [trend, setTrend] = useState<SensorTrendSample[]>([]);
 
-  // Быстрый поиск датчика
+  // Быстрый / умный поиск устройств на шине
   const [scanStart, setScanStart] = useState(1);
   const [scanEnd, setScanEnd] = useState(20);
   const [scanAddr, setScanAddr] = useState('0x0000');
+  const [scanRecognize, setScanRecognize] = useState(true);
+  const [scanBauds, setScanBauds] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [scanTotal, setScanTotal] = useState(0);
-  const [scanHits, setScanHits] = useState<SensorScanHit[]>([]);
+  const [scanSummaryOpen, setScanSummaryOpen] = useState(false);
+  const [selectedBusHitIdx, setSelectedBusHitIdx] = useState(0);
   const scanAbortRef = useRef(false);
+
+  // Конструктор пользовательских датчиков (база ПК)
+  const [sensorModalOpen, setSensorModalOpen] = useState(false);
+  const [sensorModalEdit, setSensorModalEdit] = useState<CustomSensorProfile | null>(null);
+  const [sensorModalAllowDraft, setSensorModalAllowDraft] = useState(false);
+  const [confirmDeleteSensorId, setConfirmDeleteSensorId] = useState<string | null>(null);
 
   // Живой декодер 2 регистров
   const [decFunc, setDecFunc] = useState<'03' | '04'>('03');
@@ -179,9 +213,46 @@ export function SensorsWorkspace({
     [setCfg]
   );
 
+  const applyCustomSensorProfile = (cs: CustomSensorProfile, overrideSlaveId?: number) => {
+    setResults({});
+    setTrend([]);
+    const firstCh = cs.channels[0];
+    if (firstCh) {
+      setDecFunc(firstCh.funcCode);
+      setDecAddr(firstCh.addr);
+    }
+    const targetSlave = overrideSlaveId ?? cs.defaultSlaveId ?? 1;
+    updateSensor((s) => ({
+      ...s,
+      preset: cs.id,
+      slaveId: targetSlave,
+      gaugeMax: cs.gaugeMax || 100,
+      idRegAddr: cs.idRegAddr || '0x0005',
+      channels: cs.channels.map((c) => ({ ...c })),
+    }));
+    setDiag({
+      text: `Загружен датчик из вашей базы «★ ${formatDeviceLabel(cs)}» (Slave ID=${targetSlave}, ${cs.defaultBaud} 8${cs.defaultParity}1). Нажмите «ОПРОСИТЬ ДАТЧИК».`,
+      tone: 'ok',
+    });
+  };
+
   const handlePresetChange = (presetId: SensorPresetId) => {
+    setConfirmDeleteSensorId(null);
+    if (presetId === '__add_new_sensor__') {
+      setSensorModalEdit(null);
+      setSensorModalAllowDraft(false);
+      setSensorModalOpen(true);
+      return;
+    }
     if (presetId === 'custom') {
-      updateSensor((s) => ({ ...s, preset: 'custom' }));
+      setSensorModalEdit(null);
+      setSensorModalAllowDraft(true);
+      setSensorModalOpen(true);
+      return;
+    }
+    const customMatch = deviceDb.sensors.find((s) => s.id === presetId);
+    if (customMatch) {
+      applyCustomSensorProfile(customMatch);
       return;
     }
     if (presetId === 'coriolis') {
@@ -206,7 +277,11 @@ export function SensorsWorkspace({
       return;
     }
 
-    const pr = SENSOR_PRESETS[presetId];
+    if (!(presetId in SENSOR_PRESETS)) {
+      updateSensor((s) => ({ ...s, preset: 'custom' }));
+      return;
+    }
+    const pr = SENSOR_PRESETS[presetId as BuiltInSensorPresetId];
     setResults({});
     setTrend([]);
     if (presetId === 'pressure_lft2800') {
@@ -224,6 +299,164 @@ export function SensorsWorkspace({
     setDiag({
       text: `Применён пресет «${pr.name}» (Slave ID=${pr.defaultSlaveId}). Нажмите «ОПРОСИТЬ ДАТЧИК» или включите автоопрос.`,
       tone: 'idle',
+    });
+  };
+
+  const handleSaveSensorToDb = (
+    item: Omit<CustomSensorProfile, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => {
+    const { db: nextDb, saved } = upsertSensorInDb(deviceDb, item);
+    setDeviceDb(nextDb);
+    setSensorModalOpen(false);
+    setSensorModalEdit(null);
+    const nextCfg: AppConfig = {
+      ...cfg,
+      sensor: {
+        ...cfg.sensor,
+        preset: saved.id,
+        slaveId: saved.defaultSlaveId,
+        gaugeMax: saved.gaugeMax,
+        idRegAddr: saved.idRegAddr,
+        channels: saved.channels.map((c) => ({ ...c })),
+      },
+    };
+    setCfg(nextCfg);
+    onSaveConfig(nextCfg, false);
+    setResults({});
+    setTrend([]);
+    onPushLogs([
+      {
+        kind: 'INFO',
+        text: `Датчик «★ ${formatDeviceLabel(saved)}» сохранён в локальную базу (каналов: ${saved.channels.length}, отпечаток: ${saved.fingerprint?.length ?? 0}).`,
+      },
+    ]);
+    setDiag({
+      text: `Датчик «★ ${formatDeviceLabel(saved)}» сохранён в вашу базу и выбран (Slave ID=${saved.defaultSlaveId}).`,
+      tone: 'ok',
+    });
+  };
+
+  const handleDeleteCustomSensor = (id: string) => {
+    const target = deviceDb.sensors.find((s) => s.id === id);
+    const nextDb = deleteSensorFromDb(deviceDb, id);
+    setDeviceDb(nextDb);
+    setConfirmDeleteSensorId(null);
+    if (sensor.preset === id) {
+      updateSensor((s) => ({ ...s, preset: 'custom' }));
+    }
+    onPushLogs([{ kind: 'INFO', text: `Датчик «${formatDeviceLabel(target)}» удалён из базы.` }]);
+    setDiag({ text: `Датчик «${formatDeviceLabel(target)}» удалён из вашей базы.`, tone: 'idle' });
+  };
+
+  const handleImportDbJson = (rawJson: string) => {
+    try {
+      const parsed = JSON.parse(rawJson) as Partial<DeviceDatabase>;
+      const res = mergeImportedDb(deviceDb, parsed);
+      setDeviceDb(res.db);
+      onPushLogs([
+        {
+          kind: 'INFO',
+          text: `Импорт базы выполнен: добавлено датчиков ${res.addedSensors}, ЧРП ${res.addedVfds}.`,
+        },
+      ]);
+      setDiag({
+        text: `База устройств импортирована (новых датчиков: ${res.addedSensors}, ЧРП: ${res.addedVfds}).`,
+        tone: 'ok',
+      });
+    } catch {
+      setDiag({ text: 'Не удалось прочитать JSON-файл базы устройств.', tone: 'err' });
+    }
+  };
+
+  const handleApplyScannedSensor = (h: BusScanHit, allowSwitchTab = true) => {
+    if (allowSwitchTab && h.recognizedKind === 'vfd') {
+      const pid = h.recognizedProfileId;
+      let nextCfg: AppConfig = {
+        ...cfg,
+        slaveId: h.slaveId,
+        baudRate: h.baudRate || cfg.baudRate,
+      };
+      if (pid) {
+        const customV = deviceDb.vfds.find((v) => v.id === pid);
+        if (customV) {
+          nextCfg = {
+            ...nextCfg,
+            profile: customV.id,
+            parity: customV.defaultParity ?? nextCfg.parity,
+            maxFreqHz: customV.maxFreqHz || 50,
+            registers: { ...customV.registers },
+          };
+        } else if (pid in VFD_PROFILES) {
+          const pr = VFD_PROFILES[pid as BuiltInVfdProfileId];
+          nextCfg = {
+            ...nextCfg,
+            profile: pid,
+            maxFreqHz: pr.maxFreqHz,
+            registers: { ...pr.registers },
+          };
+        }
+      }
+      setCfg(nextCfg);
+      onSaveConfig(nextCfg, false);
+      onSwitchToHmi();
+      return;
+    }
+
+    if (h.baudRate && h.baudRate !== cfg.baudRate) {
+      setCfg((p) => ({ ...p, baudRate: h.baudRate }));
+    }
+    const pid = h.recognizedProfileId;
+    if (pid && pid.startsWith('coriolis:')) {
+      const corKey = pid.slice('coriolis:'.length) as Exclude<CoriolisModelId, 'custom_coriolis'>;
+      const model = CORIOLIS_MODELS[corKey] ?? CORIOLIS_MODELS.sure_smf;
+      setResults({});
+      setTrend([]);
+      setDecFunc(model.funcCode);
+      setDecAddr(model.channels[0]?.addr ?? '0x00A7');
+      updateSensor((s) => ({
+        ...s,
+        preset: 'coriolis',
+        coriolisModel: corKey in CORIOLIS_MODELS ? corKey : 'sure_smf',
+        slaveId: h.slaveId,
+        gaugeMax: model.gaugeMax,
+        idRegAddr: model.idRegAddr,
+        channels: model.channels.map((c) => ({ ...c })),
+      }));
+      setDiag({
+        text: `Применён распознанный датчик: ${h.recognizedName ?? model.name} (ID=${h.slaveId}, ${h.baudRate} бод). Нажмите «ОПРОСИТЬ ДАТЧИК».`,
+        tone: 'ok',
+      });
+      return;
+    }
+    if (pid) {
+      const custom = deviceDb.sensors.find((s) => s.id === pid);
+      if (custom) {
+        applyCustomSensorProfile(custom, h.slaveId);
+        return;
+      }
+      if (pid in SENSOR_PRESETS) {
+        const pr = SENSOR_PRESETS[pid as BuiltInSensorPresetId];
+        setResults({});
+        setTrend([]);
+        updateSensor((s) => ({
+          ...s,
+          preset: pid,
+          slaveId: h.slaveId,
+          gaugeMax: pr.gaugeMax,
+          idRegAddr: pr.idRegAddr,
+          channels: pr.channels.map((c) => ({ ...c })),
+        }));
+        setDiag({
+          text: `Применён распознанный профиль «${pr.name}» (ID=${h.slaveId}, ${h.baudRate} бод). Нажмите «ОПРОСИТЬ ДАТЧИК».`,
+          tone: 'ok',
+        });
+        return;
+      }
+    }
+    updateSensor((s) => ({ ...s, slaveId: h.slaveId }));
+    setDiag({
+      text: `Выбран найденный датчик Slave ID=${h.slaveId} (${h.funcCode}, ${h.baudRate} бод). Нажмите «ОПРОСИТЬ ДАТЧИК».`,
+      tone: 'ok',
     });
   };
 
@@ -534,73 +767,150 @@ export function SensorsWorkspace({
     const eId = Math.max(sId, Math.min(247, scanEnd));
     const parsedAddr = parseUint16(scanAddr);
     const testAddr = parsedAddr.ok ? parsedAddr.value : 0x0000;
+    const baudsToScan = scanBauds
+      ? Array.from(new Set([cfg.baudRate, 9600, 19200, 38400]))
+      : [cfg.baudRate];
 
     setAutoPoll(false);
     scanAbortRef.current = false;
     setScanning(true);
-    setScanHits([]);
+    setBusScanHits([]);
+    setSelectedBusHitIdx(0);
     setScanProgress(0);
-    setScanTotal(eId - sId + 1);
+    setScanTotal((eId - sId + 1) * baudsToScan.length);
     onPushLogs([
       {
         kind: 'INFO',
-        text: `Быстрый поиск датчиков: ID ${sId}..${eId}, адрес 0x${testAddr.toString(16).toUpperCase().padStart(4, '0')} (FC 03/04)`,
+        text: `Умный поиск на шине RS-485: ID ${sId}..${eId}, адрес 0x${testAddr.toString(16).toUpperCase().padStart(4, '0')}, скорости [${baudsToScan.join('/')}]${scanRecognize ? ', распознавание FC43 + база' : ''}`,
       },
     ]);
 
-    const hits: SensorScanHit[] = [];
-    for (let id = sId; id <= eId; id++) {
-      if (scanAbortRef.current) break;
-      await new Promise((r) => window.setTimeout(r, 22));
-      if (scanAbortRef.current) break;
+    const hits: BusScanHit[] = [];
+    const seenKey = new Set<string>();
+    let step = 0;
 
-      let res = simulateSensorExchange({
-        slaveId: id,
-        funcCode: 3,
-        address: testAddr,
-        quantity: 1,
-        faultMode,
-        timeoutMs: 120,
-        sensors: sensorsRef.current,
-        preferredKind: sensor.preset,
-      });
-      let fcLabel: 'FC 03' | 'FC 04' = 'FC 03';
-      let found = res.ok;
+    for (const baud of baudsToScan) {
+      for (let id = sId; id <= eId; id++) {
+        if (scanAbortRef.current) break;
+        await new Promise((r) => window.setTimeout(r, 16));
+        if (scanAbortRef.current) break;
+        step++;
 
-      if (!found) {
-        const res4 = simulateSensorExchange({
-          slaveId: id,
-          funcCode: 4,
-          address: testAddr,
-          quantity: 1,
-          faultMode,
-          timeoutMs: 120,
-          sensors: sensorsRef.current,
-          preferredKind: sensor.preset,
-        });
-        if (res4.ok) {
-          res = res4;
-          fcLabel = 'FC 04';
-          found = true;
+        // 1) Проверка виртуального ЧРП на шине (чтобы в сводке были видны и ЧРП, и датчики)
+        if (baud === cfg.baudRate) {
+          const vfdRes = simulateModbusExchange({
+            slaveId: id,
+            expectedSlaveId: cfg.slaveId,
+            funcCode: 3,
+            address: 0x2100,
+            quantity: 1,
+            faultMode,
+            timeoutMs: 120,
+            vfd: vfdRef.current,
+            regMap: cfg.registers,
+          });
+          if (vfdRes.ok) {
+            const vKey = `${baud}:${id}:vfd`;
+            if (!seenKey.has(vKey)) {
+              seenKey.add(vKey);
+              const recV = scanRecognize ? recognizeSimulatedVfd(id, cfg.profile, deviceDb.vfds) : null;
+              hits.push({
+                slaveId: id,
+                funcCode: 'FC 03',
+                latencyMs: vfdRes.latencyMs,
+                baudRate: baud,
+                recognizedKind: scanRecognize ? 'vfd' : '',
+                recognizedProfileId: recV?.profileId,
+                recognizedName: recV?.name,
+                confidence: recV?.confidence,
+                idSource: recV?.idSource,
+                deviceVendor: recV?.deviceVendor,
+                deviceProduct: recV?.deviceProduct,
+              });
+              setBusScanHits([...hits]);
+            }
+          }
         }
-      }
 
-      if (found && res.values) {
-        const v = res.values[0] ?? 0;
-        const hit: SensorScanHit = {
-          slaveId: id,
-          funcCode: fcLabel,
-          latencyMs: res.latencyMs,
-          sampleValue: `${v} (0x${v.toString(16).toUpperCase().padStart(4, '0')})`,
-        };
-        hits.push(hit);
-        setScanHits([...hits]);
+        // 2) Проверка виртуальных датчиков (на текущей скорости шины или defaultBaud из базы)
+        const customAtBaud = deviceDb.sensors.find((cs) => cs.defaultSlaveId === id && cs.defaultBaud === baud);
+        const canRespondAtBaud = baud === cfg.baudRate || Boolean(customAtBaud);
+
+        if (canRespondAtBaud) {
+          let res = simulateSensorExchange({
+            slaveId: id,
+            funcCode: 3,
+            address: testAddr,
+            quantity: 1,
+            faultMode,
+            timeoutMs: 120,
+            sensors: sensorsRef.current,
+            preferredKind: sensor.preset,
+          });
+          let fcLabel: 'FC 03' | 'FC 04' = 'FC 03';
+          let found = res.ok;
+
+          if (!found) {
+            const res4 = simulateSensorExchange({
+              slaveId: id,
+              funcCode: 4,
+              address: testAddr,
+              quantity: 1,
+              faultMode,
+              timeoutMs: 120,
+              sensors: sensorsRef.current,
+              preferredKind: sensor.preset,
+            });
+            if (res4.ok) {
+              res = res4;
+              fcLabel = 'FC 04';
+              found = true;
+            }
+          }
+
+          if (found && res.values) {
+            const dedup = `${baud}:${id}:sensor`;
+            if (!seenKey.has(dedup)) {
+              seenKey.add(dedup);
+              const v = res.values[0] ?? 0;
+              const rec = scanRecognize
+                ? recognizeSimulatedSensor(id, fcLabel === 'FC 04' ? '04' : '03', sensorsRef.current, deviceDb.sensors)
+                : null;
+              hits.push({
+                slaveId: id,
+                funcCode: fcLabel,
+                latencyMs: res.latencyMs,
+                sampleValue: `${v} (0x${v.toString(16).toUpperCase().padStart(4, '0')})`,
+                baudRate: baud,
+                recognizedKind: scanRecognize ? 'sensor' : '',
+                recognizedProfileId: rec?.profileId,
+                recognizedName: rec?.name,
+                confidence: rec?.confidence,
+                idSource: rec?.idSource,
+                deviceVendor: rec?.deviceVendor,
+                deviceProduct: rec?.deviceProduct,
+              });
+              setBusScanHits([...hits]);
+            }
+          }
+        }
+        setScanProgress(step);
       }
-      setScanProgress(id - sId + 1);
+      if (scanAbortRef.current) break;
     }
 
     setScanning(false);
-    onPushLogs([{ kind: 'INFO', text: `Поиск датчиков завершен: найдено ${hits.length}.` }]);
+    const cnt = countBusScanHits(hits);
+    onPushLogs([
+      {
+        kind: 'INFO',
+        text: `Поиск завершен: всего ${cnt.total} (ЧРП: ${cnt.vfd}, датчиков: ${cnt.sensor}, неизвестных: ${cnt.unknown}).`,
+      },
+    ]);
+    if (!scanAbortRef.current) {
+      setSelectedBusHitIdx(0);
+      setScanSummaryOpen(true);
+    }
   };
 
   const handleDecodeNow = () => {
@@ -904,13 +1214,109 @@ export function SensorsWorkspace({
                   onChange={(e) => handlePresetChange(e.target.value as SensorPresetId)}
                   className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
                 >
-                  <option value="pressure_lft2800">Датчик давления LFT2800 (по умолчанию)</option>
-                  <option value="coriolis">Кориолисовый расходомер (Кориолис)</option>
-                  <option value="temp_hum_xy">Температура / Влажность (XY-MD02 / SHT20)</option>
-                  <option value="oven_mv110">Модуль входов (ОВЕН МВ110, Float32 CDAB)</option>
-                  <option value="sdm_meter">Счётчик / Анализатор сети (SDM)</option>
-                  <option value="custom">Пользовательский</option>
+                  {deviceDb.sensors.length > 0 && (
+                    <optgroup label="★ Моя база датчиков">
+                      {deviceDb.sensors.map((cs) => (
+                        <option key={cs.id} value={cs.id}>
+                          ★ {formatDeviceLabel(cs)} · {formatSensorCategoryLabel(cs)} (ID {cs.defaultSlaveId})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Заводские пресеты">
+                    <option value="pressure_lft2800">Датчик давления LFT2800 (по умолчанию)</option>
+                    <option value="coriolis">Кориолисовый расходомер (Кориолис)</option>
+                    <option value="temp_hum_xy">Температура / Влажность (XY-MD02 / SHT20)</option>
+                    <option value="oven_mv110">Модуль входов (ОВЕН МВ110, Float32 CDAB)</option>
+                    <option value="sdm_meter">Счётчик / Анализатор сети (SDM)</option>
+                  </optgroup>
+                  <optgroup label="Пользовательский">
+                    <option value="custom">Пользовательский (конструктор)</option>
+                    <option value="__add_new_sensor__">+ Добавить свой датчик в базу...</option>
+                  </optgroup>
                 </select>
+
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSensorModalEdit(null);
+                      setSensorModalAllowDraft(false);
+                      setSensorModalOpen(true);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-cyan-500/50 bg-cyan-950/50 px-2 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-900/60 whitespace-nowrap"
+                  >
+                    <Plus className="h-3 w-3" />
+                    В базу
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSensorModalEdit(activeCustomSensor);
+                      setSensorModalAllowDraft(false);
+                      setSensorModalOpen(true);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2a3c57] bg-[#162235] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-[#1f314d] whitespace-nowrap"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    {activeCustomSensor ? 'Изменить' : 'Копия в базу'}
+                  </button>
+                  {activeCustomSensor && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSensorId(activeCustomSensor.id)}
+                      className="inline-flex items-center justify-center gap-1 rounded border border-red-900/80 bg-red-950/50 px-2 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-900/60"
+                      title="Удалить датчик из базы"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                {activeCustomSensor && (
+                  <div className="mt-2 rounded border border-cyan-900/70 bg-[#0b1322] px-2.5 py-1.5 text-[11px] text-slate-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-cyan-300">
+                        ★ {formatDeviceLabel(activeCustomSensor)}
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        {activeCustomSensor.defaultBaud} 8{activeCustomSensor.defaultParity}1
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] text-sky-300/90">
+                      Категория: {formatSensorCategoryLabel(activeCustomSensor)}
+                    </div>
+                    {activeCustomSensor.note && (
+                      <div className="mt-0.5 text-[10.5px] text-slate-400">{activeCustomSensor.note}</div>
+                    )}
+                    <div className="mt-0.5 font-mono text-[10px] text-emerald-400/90">
+                      Каналов: {activeCustomSensor.channels.length} · Отпечаток:{' '}
+                      {activeCustomSensor.fingerprint?.length ?? 0} т.
+                    </div>
+                  </div>
+                )}
+
+                {confirmDeleteSensorId && activeCustomSensor?.id === confirmDeleteSensorId && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded border border-red-800/80 bg-red-950/40 px-2.5 py-1.5 text-[11px] text-red-200">
+                    <span>Удалить из базы?</span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomSensor(confirmDeleteSensorId)}
+                        className="rounded border border-red-700 bg-red-800/80 px-2 py-0.5 font-semibold text-white hover:bg-red-700"
+                      >
+                        Да
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSensorId(null)}
+                        className="rounded border border-[#2a3c57] bg-[#162235] px-2 py-0.5 text-slate-200"
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Подменю выбора модели Кориолиса (по принципу выбора ЧРП) */}
@@ -1044,10 +1450,10 @@ export function SensorsWorkspace({
             </div>
           </section>
 
-          {/* Быстрый поиск датчика */}
+          {/* Умный поиск датчика */}
           <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
             <h2 className="mb-3 border-b border-[#1d2a3d] pb-2 text-sm font-semibold text-slate-100">
-              Быстрый поиск датчика (FC 03/04)
+              Умный поиск датчика (FC43 + база)
             </h2>
             <div className="grid grid-cols-3 gap-2">
               <div>
@@ -1082,6 +1488,27 @@ export function SensorsWorkspace({
               </div>
             </div>
 
+            <div className="mt-2.5 space-y-1.5">
+              <label className="flex cursor-pointer items-center gap-2 text-[11.5px] text-slate-300 select-none">
+                <input
+                  type="checkbox"
+                  checked={scanRecognize}
+                  onChange={(e) => setScanRecognize(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-cyan-400"
+                />
+                <span>Распознавать марку/модель (FC43 + база)</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-[11.5px] text-slate-300 select-none">
+                <input
+                  type="checkbox"
+                  checked={scanBauds}
+                  onChange={(e) => setScanBauds(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-cyan-400"
+                />
+                <span>Автоперебор скоростей (9600 / 19200 / 38400)</span>
+              </label>
+            </div>
+
             <div className="mt-2.5 flex gap-2">
               <button
                 type="button"
@@ -1090,7 +1517,7 @@ export function SensorsWorkspace({
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-500 disabled:opacity-50"
               >
                 <Search className="h-3.5 w-3.5" />
-                {scanning ? `Поиск ${scanProgress}/${scanTotal}...` : 'Найти датчик'}
+                {scanning ? `Поиск ${scanProgress}/${scanTotal}...` : 'Найти и распознать'}
               </button>
               {scanning && (
                 <button
@@ -1115,30 +1542,56 @@ export function SensorsWorkspace({
               </div>
             )}
 
-            {scanHits.length > 0 && (
-              <div className="mt-2.5 max-h-36 divide-y divide-[#131d2e] overflow-y-auto rounded border border-[#1d2b40] bg-[#070b12]">
-                {scanHits.map((h) => (
-                  <div key={`${h.slaveId}-${h.funcCode}`} className="flex items-center justify-between gap-2 px-2.5 py-1.5 font-mono text-[11px]">
-                    <span>
-                      <strong className="text-emerald-400">ID {h.slaveId}</strong> · {h.funcCode} · {h.latencyMs} мс
+            {busScanHits.length > 0 && (() => {
+              const cnt = countBusScanHits(busScanHits);
+              const safeIdx = Math.min(selectedBusHitIdx, busScanHits.length - 1);
+              return (
+                <div className="mt-2.5 rounded-md border border-[#1e314b] bg-[#0a1322] p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-semibold text-sky-300">
+                      На шине: ЧРП {cnt.vfd} · Датч. {cnt.sensor}
+                      {cnt.unknown > 0 ? ` · Неизв. ${cnt.unknown}` : ''}
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        updateSensor((s) => ({ ...s, slaveId: h.slaveId }));
-                        setDiag({
-                          text: `Выбран найденный датчик Slave ID=${h.slaveId} (${h.funcCode}). Нажмите «ОПРОСИТЬ ДАТЧИК».`,
-                          tone: 'ok',
-                        });
+                      onClick={() => setScanSummaryOpen(true)}
+                      className="rounded border border-[#2a3c57] bg-[#162235] px-2 py-0.5 text-[10.5px] font-semibold text-slate-200 hover:bg-[#1f314d] whitespace-nowrap"
+                    >
+                      Итоги ({cnt.total})
+                    </button>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <select
+                      aria-label="Выбор найденного устройства на шине"
+                      value={safeIdx}
+                      onChange={(e) => {
+                        const idx = Number(e.target.value);
+                        setSelectedBusHitIdx(idx);
+                        const chosen = busScanHits[idx];
+                        if (chosen) handleApplyScannedSensor(chosen, true);
                       }}
-                      className="rounded border border-[#2b3f5e] bg-[#162235] px-2 py-0.5 font-sans text-[10px] font-semibold text-slate-200 hover:bg-[#1f314d]"
+                      className="min-w-0 flex-1 rounded border border-[#2b3d58] bg-[#070b12] px-2 py-1 font-mono text-[11px] text-slate-100"
+                    >
+                      {busScanHits.map((h, i) => (
+                        <option key={`${h.baudRate}-${h.slaveId}-${h.recognizedKind || 'u'}-${i}`} value={i}>
+                          {formatBusHitOption(h)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen = busScanHits[safeIdx];
+                        if (chosen) handleApplyScannedSensor(chosen, true);
+                      }}
+                      className="shrink-0 rounded border border-cyan-500/70 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/70"
                     >
                       Выбрать
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              );
+            })()}
           </section>
 
           {/* Настройка каналов */}
@@ -1359,6 +1812,8 @@ export function SensorsWorkspace({
                     ? `Мониторинг Кориолиса — ${activeCoriolisMeta?.name ?? 'Пользовательская карта'}`
                     : isLft2800
                     ? 'Мониторинг датчика давления LFT2800 (эталонный)'
+                    : activeCustomSensor
+                    ? `Мониторинг · ${formatSensorCategoryLabel(activeCustomSensor)} · ★ ${formatDeviceLabel(activeCustomSensor)}`
                     : 'Мониторинг и диагностика датчика'}
                 </h2>
               </div>
@@ -1791,6 +2246,49 @@ export function SensorsWorkspace({
           </section>
         </div>
       </div>
+
+      <SensorConstructorModal
+        open={sensorModalOpen}
+        editItem={sensorModalEdit}
+        initialChannels={sensor.channels}
+        initialSlaveId={sensor.slaveId}
+        initialGaugeMax={sensor.gaugeMax}
+        initialIdRegAddr={sensor.idRegAddr}
+        initialBaud={cfg.baudRate}
+        initialParity={cfg.parity}
+        allowDraftBtn={sensorModalAllowDraft}
+        connected={connected}
+        db={deviceDb}
+        onClose={() => {
+          setSensorModalOpen(false);
+          setSensorModalEdit(null);
+        }}
+        onKeepDraft={() => {
+          setSensorModalOpen(false);
+          setSensorModalEdit(null);
+          updateSensor((s) => ({ ...s, preset: 'custom' }));
+          setDiag({ text: 'Включён пользовательский режим (черновик). Каналы можно сохранить в базу позже.', tone: 'idle' });
+        }}
+        onSave={handleSaveSensorToDb}
+        onImportDb={handleImportDbJson}
+      />
+
+      <ScanSummaryModal
+        open={scanSummaryOpen}
+        hits={busScanHits}
+        onClose={() => setScanSummaryOpen(false)}
+        onSelectHit={(h) => handleApplyScannedSensor(h, true)}
+        onAddToDb={(h) => {
+          if (h.recognizedKind === 'vfd') {
+            handleApplyScannedSensor(h, true);
+            return;
+          }
+          updateSensor((s) => ({ ...s, slaveId: h.slaveId }));
+          setSensorModalEdit(null);
+          setSensorModalAllowDraft(false);
+          setSensorModalOpen(true);
+        }}
+      />
     </div>
   );
 }

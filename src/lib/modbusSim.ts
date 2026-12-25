@@ -1,4 +1,5 @@
-export type VfdProfileId = 'oni_a650' | 'oni_a400' | 'delta_vfd' | 'vesper_e2' | 'custom';
+export type BuiltInVfdProfileId = 'oni_a650' | 'oni_a400' | 'delta_vfd' | 'vesper_e2';
+export type VfdProfileId = BuiltInVfdProfileId | 'custom' | (string & {});
 
 export interface RegisterMap {
   cmdFunc: '06' | '05';
@@ -37,13 +38,14 @@ export type SensorDataType =
   | 'FLOAT32_ABCD'
   | 'FLOAT32_CDAB';
 
-export type SensorPresetId =
+export type BuiltInSensorPresetId =
   | 'pressure_lft2800'
   | 'coriolis'
   | 'temp_hum_xy'
   | 'oven_mv110'
-  | 'sdm_meter'
-  | 'custom';
+  | 'sdm_meter';
+
+export type SensorPresetId = BuiltInSensorPresetId | 'custom' | (string & {});
 
 export type CoriolisModelId =
   | 'sure_smf'
@@ -102,13 +104,13 @@ export interface SnifferEntry {
 }
 
 export interface VfdProfilePreset {
-  id: Exclude<VfdProfileId, 'custom'>;
+  id: BuiltInVfdProfileId;
   name: string;
   maxFreqHz: number;
   registers: RegisterMap;
 }
 
-export const VFD_PROFILES: Record<Exclude<VfdProfileId, 'custom'>, VfdProfilePreset> = {
+export const VFD_PROFILES: Record<BuiltInVfdProfileId, VfdProfilePreset> = {
   oni_a650: {
     id: 'oni_a650',
     name: 'ONI A650 (по умолчанию)',
@@ -582,7 +584,7 @@ export const CORIOLIS_MODELS: Record<Exclude<CoriolisModelId, 'custom_coriolis'>
 };
 
 export interface SensorPreset {
-  id: Exclude<SensorPresetId, 'custom'>;
+  id: BuiltInSensorPresetId;
   name: string;
   defaultSlaveId: number;
   gaugeMax: number;
@@ -590,7 +592,7 @@ export interface SensorPreset {
   channels: SensorChannel[];
 }
 
-export const SENSOR_PRESETS: Record<Exclude<SensorPresetId, 'custom'>, SensorPreset> = {
+export const SENSOR_PRESETS: Record<BuiltInSensorPresetId, SensorPreset> = {
   pressure_lft2800: {
     id: 'pressure_lft2800',
     name: 'Датчик давления LFT2800 (по умолчанию)',
@@ -1299,7 +1301,7 @@ export function decodeTwoRegsAllFormats(r0Raw: number, r1Raw: number): DecodedTw
 }
 
 export interface VirtualSensorDevice {
-  kind: Exclude<SensorPresetId, 'custom'>;
+  kind: BuiltInSensorPresetId;
   slaveId: number;
   idRegAddr: number;
   funcCode: 3 | 4;

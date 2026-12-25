@@ -9,6 +9,7 @@ import {
   parseUint16,
   simulateModbusExchange,
 } from '../lib/modbusSim';
+import { BusScanHit } from './ScanSummaryModal';
 
 interface ScanRegItem {
   address: number;
@@ -32,9 +33,12 @@ interface ScannerWorkspaceProps {
   connected: boolean;
   faultMode: FaultMode;
   vfdRef: React.MutableRefObject<VirtualVfdState>;
+  busScanHits: BusScanHit[];
   onPushLogs: (items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => void;
   onApplyFreqRegister: (addrHex: string, fc: '03' | '04') => void;
   onApplySlaveId: (slaveId: number) => void;
+  onApplySensorSlaveId: (slaveId: number) => void;
+  onGoToSensorParams: () => void;
   onGoToHmi: () => void;
 }
 
@@ -42,7 +46,7 @@ const PRESETS = [
   { label: 'Монитор ONI (0x3000–0x301F)', start: '0x3000', end: '0x301F' },
   { label: 'Статус ONI (0x2100–0x210F)', start: '0x2100', end: '0x210F' },
   { label: 'Управление (0x2000–0x200F)', start: '0x2000', end: '0x200F' },
-  { label: 'Базовые P0 (0x0000–0x001F)', start: '0x0000', end: '0x001F' },
+  { label: 'Базовые P0 / LFT2800 (0x0000–0x001F)', start: '0x0000', end: '0x001F' },
 ];
 
 export function ScannerWorkspace({
@@ -50,9 +54,12 @@ export function ScannerWorkspace({
   connected,
   faultMode,
   vfdRef,
+  busScanHits,
   onPushLogs,
   onApplyFreqRegister,
   onApplySlaveId,
+  onApplySensorSlaveId,
+  onGoToSensorParams,
   onGoToHmi,
 }: ScannerWorkspaceProps) {
   const [mode, setMode] = useState<'registers' | 'slaves'>('registers');
@@ -559,7 +566,7 @@ export function ScannerWorkspace({
               </div>
 
               <p className="pb-2 text-xs text-slate-400">
-                Живой ЧРП определяется даже при ответе с Exception — значит, адрес Slave ID верный.
+                Живое устройство (ЧРП или датчик) определяется даже при ответе с Exception. После поиска выберите, куда отправить ID — в ЧРП или в датчик.
               </p>
 
               {running ? (
@@ -578,7 +585,7 @@ export function ScannerWorkspace({
                   className="inline-flex items-center justify-center gap-2 rounded-md border border-cyan-500/80 bg-cyan-600 px-5 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
                 >
                   <Search className="h-4 w-4" />
-                  Найти ЧРП
+                  Найти устройства
                 </button>
               )}
             </div>
@@ -673,14 +680,23 @@ export function ScannerWorkspace({
                           )}
                         </td>
                         <td className="px-4 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onApplyFreqRegister(row.addrHex, row.funcCode === 4 ? '04' : '03')}
-                            className="inline-flex items-center gap-1 rounded border border-[#2a3c57] bg-[#162233] px-2.5 py-1 font-sans text-[11px] font-medium text-slate-200 transition-colors hover:border-cyan-500/60 hover:bg-[#1d2e47] hover:text-cyan-200 whitespace-nowrap"
-                          >
-                            В чтение частоты
-                            <ArrowRight className="h-3 w-3" />
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onApplyFreqRegister(row.addrHex, row.funcCode === 4 ? '04' : '03')}
+                              className="inline-flex items-center gap-1 rounded border border-cyan-500/50 bg-[#132234] px-2.5 py-1 font-sans text-[11px] font-medium text-cyan-200 transition-colors hover:border-cyan-400 hover:bg-[#19304a] whitespace-nowrap"
+                            >
+                              В ЧРП (частота)
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={onGoToSensorParams}
+                              className="inline-flex items-center gap-1 rounded border border-emerald-500/50 bg-[#0e2620] px-2.5 py-1 font-sans text-[11px] font-medium text-emerald-200 transition-colors hover:border-emerald-400 hover:bg-[#13352c] whitespace-nowrap"
+                            >
+                              В регистры датчика
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -689,38 +705,71 @@ export function ScannerWorkspace({
               )
             ) : slaveResults.length === 0 ? (
               <div className="px-6 py-12 text-center text-sm text-slate-400">
-                Нажмите «Найти ЧРП», чтобы просканировать диапазон Slave ID на шине RS-485.
+                Нажмите «Найти устройства», чтобы просканировать диапазон Slave ID на шине RS-485.
               </div>
             ) : (
               <table className="w-full border-collapse font-mono text-xs">
                 <thead>
                   <tr className="sticky top-0 border-b border-[#1e2c40] bg-[#0e1623] text-left font-sans text-[11px] font-semibold text-slate-400">
                     <th className="px-4 py-2.5">Slave ID</th>
-                    <th className="px-4 py-2.5">Статус ответа</th>
+                    <th className="px-4 py-2.5">Статус ответа / Подсказка</th>
                     <th className="px-4 py-2.5">Задержка</th>
                     <th className="px-4 py-2.5">Пробный регистр</th>
-                    <th className="px-4 py-2.5 text-right">Действие</th>
+                    <th className="px-4 py-2.5 text-right">Назначить устройство</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {slaveResults.map((s) => (
-                    <tr key={s.slaveId} className="border-b border-[#131d2d] hover:bg-[#0f1827]">
-                      <td className="px-4 py-2.5 font-semibold text-cyan-400 tabular-nums">ID {s.slaveId}</td>
-                      <td className="px-4 py-2.5 font-sans text-emerald-300">{s.status}</td>
-                      <td className="px-4 py-2.5 tabular-nums text-slate-300">{s.latencyMs} мс</td>
-                      <td className="px-4 py-2.5 tabular-nums text-slate-300">{s.sampleValue}</td>
-                      <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onApplySlaveId(s.slaveId)}
-                          className="inline-flex items-center gap-1 rounded border border-[#2a3c57] bg-[#162233] px-2.5 py-1 font-sans text-[11px] font-medium text-slate-200 transition-colors hover:border-cyan-500/60 hover:bg-[#1d2e47] hover:text-cyan-200 whitespace-nowrap"
-                        >
-                          Выбрать ID
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {slaveResults.map((s) => {
+                    const knownHit = busScanHits.find((h) => h.slaveId === s.slaveId);
+                    const isKnownSensor = knownHit?.recognizedKind === 'sensor';
+                    const isKnownVfd = knownHit?.recognizedKind === 'vfd';
+                    return (
+                      <tr key={s.slaveId} className="border-b border-[#131d2d] hover:bg-[#0f1827]">
+                        <td className="px-4 py-2.5 font-semibold text-cyan-400 tabular-nums">ID {s.slaveId}</td>
+                        <td className="px-4 py-2.5 font-sans">
+                          <span className="text-emerald-300">{s.status}</span>
+                          {knownHit && (
+                            <span
+                              className={`ml-2 text-[11px] font-semibold ${
+                                isKnownSensor
+                                  ? 'text-emerald-400'
+                                  : isKnownVfd
+                                  ? 'text-sky-400'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              · {isKnownSensor ? 'Датчик' : isKnownVfd ? 'ЧРП' : 'Устройство'}
+                              {knownHit.recognizedName ? `: ${knownHit.recognizedName}` : ''}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 tabular-nums text-slate-300">{s.latencyMs} мс</td>
+                        <td className="px-4 py-2.5 tabular-nums text-slate-300">{s.sampleValue}</td>
+                        <td className="px-4 py-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onApplySlaveId(s.slaveId)}
+                              title="Назначить как Slave ID частотного преобразователя (ЧРП)"
+                              className="inline-flex items-center gap-1 rounded border border-cyan-500/50 bg-[#132234] px-2.5 py-1 font-sans text-[11px] font-semibold text-cyan-200 transition-colors hover:border-cyan-400 hover:bg-[#19304a] whitespace-nowrap"
+                            >
+                              В ЧРП
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onApplySensorSlaveId(s.slaveId)}
+                              title="Назначить как независимый Slave ID датчика"
+                              className="inline-flex items-center gap-1 rounded border border-emerald-500/60 bg-[#0e2620] px-2.5 py-1 font-sans text-[11px] font-semibold text-emerald-200 transition-colors hover:border-emerald-400 hover:bg-[#13352c] whitespace-nowrap"
+                            >
+                              В датчик
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

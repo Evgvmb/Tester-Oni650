@@ -458,21 +458,30 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         val stopCfg = stopOnCloseConfig
-        if (stopCfg != null && engine.connected) {
-            try {
-                val slaveId = stopCfg.optInt("slaveId", 1)
-                val cmdAddr = stopCfg.optInt("cmdAddr", 0x2000)
-                val stopVal = stopCfg.optInt("stopVal", 0x0005)
-                val cmdFunc = stopCfg.optString("cmdFunc", "06")
-                if (cmdFunc == "05") {
-                    engine.writeSingleCoil(slaveId, cmdAddr, false)
-                } else {
-                    engine.writeSingleRegister(slaveId, cmdAddr, stopVal)
+        if (engine.connected) {
+            val cleanupThread = Thread {
+                if (stopCfg != null) {
+                    try {
+                        val slaveId = stopCfg.optInt("slaveId", 1)
+                        val cmdAddr = stopCfg.optInt("cmdAddr", 0x2000)
+                        val stopVal = stopCfg.optInt("stopVal", 0x0005)
+                        val cmdFunc = stopCfg.optString("cmdFunc", "06")
+                        if (cmdFunc == "05") {
+                            engine.writeSingleCoil(slaveId, cmdAddr, false)
+                        } else {
+                            engine.writeSingleRegister(slaveId, cmdAddr, stopVal)
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
-            } catch (_: Exception) {
+                engine.disconnect()
+            }
+            cleanupThread.start()
+            try {
+                cleanupThread.join(900)
+            } catch (_: InterruptedException) {
             }
         }
-        engine.disconnect()
         scope.cancel()
         super.onDestroy()
     }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Code2, Download, FileSliders, Gauge, ImageIcon, MoreHorizontal, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties, X } from 'lucide-react';
+import { Code2, Cpu, Download, FileSliders, Gauge, ImageIcon, MoreHorizontal, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties, X } from 'lucide-react';
 import { GO_PROJECT_FILES } from './go-project/files';
 import { ANDROID_PROJECT_FILES } from './android-project/files';
 import { buildZipBlob } from './lib/zipBuilder';
@@ -9,11 +9,26 @@ import {
   DEFAULT_SENSOR_CONFIG,
   FaultMode,
   SnifferEntry,
+  VFD_PROFILES,
+  BuiltInVfdProfileId,
   createInitialVfdState,
   createInitialVirtualSensors,
   formatTimestamp,
   parseUint16,
 } from './lib/modbusSim';
+import {
+  DeviceSnapshot,
+  applySensorSnapshotsToRuntime,
+  applyVfdSnapshotToState,
+  buildLft2800Snapshot,
+  buildOniA650Snapshot,
+  buildWarehouseDemoSnapshots,
+  captureSnapshotFromSession,
+  loadSavedSnapshots,
+  normalizeImportedSnapshot,
+  saveSnapshotsToStorage,
+  triggerJsonDownload,
+} from './lib/snapshotSim';
 import { DeviceDatabase, loadDeviceDb } from './lib/deviceDb';
 import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
@@ -43,7 +58,8 @@ function loadSavedConfig(): AppConfig {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
-      connectionMode: parsed.connectionMode === 'tcp' ? 'tcp' : 'rtu',
+      connectionMode:
+        parsed.connectionMode === 'tcp' ? 'tcp' : parsed.connectionMode === 'sim' ? 'sim' : 'rtu',
       tcpHost: parsed.tcpHost?.trim() || DEFAULT_CONFIG.tcpHost,
       tcpPort:
         parsed.tcpPort && parsed.tcpPort >= 1 && parsed.tcpPort <= 65535
@@ -111,7 +127,8 @@ export default function App() {
   const [cfg, setCfg] = useState<AppConfig>(loadSavedConfig);
   const [deviceDb, setDeviceDb] = useState<DeviceDatabase>(loadDeviceDb);
   const [connected, setConnected] = useState(true);
-  const [activeConnMode, setActiveConnMode] = useState<'rtu' | 'tcp'>(() => cfg.connectionMode);
+  const [activeConnMode, setActiveConnMode] = useState<'rtu' | 'tcp' | 'sim'>(() => cfg.connectionMode);
+  const [simSnapshots, setSimSnapshots] = useState<DeviceSnapshot[]>(loadSavedSnapshots);
   const [faultMode, setFaultMode] = useState<FaultMode>('normal');
   const [vfdRunning, setVfdRunning] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
@@ -162,6 +179,11 @@ export default function App() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       const vfd = vfdRef.current;
+      if (vfd.livePhysics === false) {
+        if (vfd.running) vfd.running = false;
+        setVfdRunning(false);
+        return;
+      }
       const target = vfd.running ? vfd.setpointHz : 0;
       const step = 1.25;
       if (Math.abs(vfd.actualHz - target) <= step) {
@@ -175,6 +197,11 @@ export default function App() {
     }, 125);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    saveSnapshotsToStorage(simSnapshots);
+    applySensorSnapshotsToRuntime(simSnapshots, sensorsRef.current);
+  }, [simSnapshots]);
 
   const saveConfig = useCallback(
     (nextCfg: AppConfig, notify = true) => {
@@ -249,6 +276,41 @@ export default function App() {
   }, [pushLogs]);
 
   const handleConnect = useCallback(() => {
+    if (cfg.connectionMode === 'sim') {
+      const targetVfd =
+        simSnapshots.find((s) => s.kind === 'vfd' && s.slaveId === cfg.slaveId) ||
+        simSnapshots.find((s) => s.kind === 'vfd');
+      let nextCfg = { ...cfg };
+      if (targetVfd) {
+        applyVfdSnapshotToState(targetVfd, vfdRef.current);
+        nextCfg = {
+          ...cfg,
+          slaveId: targetVfd.slaveId,
+          maxFreqHz: targetVfd.maxFreqHz || cfg.maxFreqHz,
+          registers: { ...targetVfd.registers },
+        };
+        if (targetVfd.profile in VFD_PROFILES) {
+          nextCfg.profile = targetVfd.profile as BuiltInVfdProfileId;
+        }
+        setCfg(nextCfg);
+      } else {
+        vfdRef.current.livePhysics = true;
+        vfdRef.current.singleWordOnly = false;
+      }
+      applySensorSnapshotsToRuntime(simSnapshots, sensorsRef.current);
+      saveConfig(nextCfg, false);
+      setConnected(true);
+      setActiveConnMode('sim');
+      const modeDesc = targetVfd
+        ? `${targetVfd.name} (${targetVfd.livePhysics ? 'Живой ЧРП' : 'Статика'}${targetVfd.singleWordOnly ? ', Single WORD' : ''})`
+        : 'виртуальная шина';
+      const msg = `Подключено к офлайн-симуляции: ${modeDesc} · устройств на шине: ${simSnapshots.length}.`;
+      setDiag({ text: msg, tone: 'ok' });
+      setRs485Status({ text: msg, tone: 'ok' });
+      pushLogs([{ kind: 'INFO', text: `[SIM] ${msg}` }]);
+      return;
+    }
+
     if (cfg.connectionMode === 'tcp') {
       const host = cfg.tcpHost.trim();
       const port = Number(cfg.tcpPort) || 502;
@@ -263,6 +325,9 @@ export default function App() {
         return;
       }
       const nextCfg: AppConfig = { ...cfg, tcpHost: host, tcpPort: port };
+      vfdRef.current.livePhysics = true;
+      vfdRef.current.singleWordOnly = false;
+      vfdRef.current.exceptions = undefined;
       setCfg(nextCfg);
       saveConfig(nextCfg, false);
       setConnected(true);
@@ -284,6 +349,9 @@ export default function App() {
       setRs485Status({ text: 'Укажите COM-порт (например, COM3).', tone: 'err' });
       return;
     }
+    vfdRef.current.livePhysics = true;
+    vfdRef.current.singleWordOnly = false;
+    vfdRef.current.exceptions = undefined;
     saveConfig(cfg, false);
     setConnected(true);
     setActiveConnMode('rtu');
@@ -296,15 +364,163 @@ export default function App() {
         text: `Подключено к ${cfg.port} (${cfg.baudRate}, ${cfg.dataBits}${cfg.parity}${cfg.stopBits}, Slave ID=${cfg.slaveId}, Timeout=${cfg.timeoutMs} мс)`,
       },
     ]);
-  }, [cfg, pushLogs, saveConfig]);
+  }, [cfg, pushLogs, saveConfig, simSnapshots]);
 
   const handleDisconnect = useCallback(() => {
-    const label = activeConnMode === 'tcp' ? `TCP ${cfg.tcpHost}:${cfg.tcpPort}` : `COM-порт ${cfg.port}`;
+    const label =
+      activeConnMode === 'sim'
+        ? 'Офлайн-симуляция'
+        : activeConnMode === 'tcp'
+        ? `TCP ${cfg.tcpHost}:${cfg.tcpPort}`
+        : `COM-порт ${cfg.port}`;
     setConnected(false);
     setDiag({ text: `Соединение (${label}) отключено.`, tone: 'idle' });
     setRs485Status({ text: `Соединение (${label}) отключено.`, tone: 'idle' });
     pushLogs([{ kind: 'INFO', text: `Соединение (${label}) закрыто.` }]);
   }, [activeConnMode, cfg.port, cfg.tcpHost, cfg.tcpPort, pushLogs]);
+
+  const upsertSnapshots = useCallback((incoming: DeviceSnapshot[], replace = false) => {
+    setSimSnapshots((prev) => {
+      const map = new Map<number, DeviceSnapshot>();
+      if (!replace) {
+        for (const s of prev) map.set(s.slaveId, s);
+      }
+      for (const s of incoming) map.set(s.slaveId, s);
+      return Array.from(map.values()).sort((a, b) => a.slaveId - b.slaveId);
+    });
+  }, []);
+
+  const handleLoadSimTemplate = useCallback(
+    (tpl: 'oni_a650' | 'sensor_lft2800' | 'warehouse_demo') => {
+      if (tpl === 'warehouse_demo') {
+        const list = buildWarehouseDemoSnapshots();
+        upsertSnapshots(list, true);
+        setRs485Status({ text: 'Загружен стенд склада: ONI A650 (ID 2, 3, 4) + LFT2800 (ID 10).', tone: 'ok' });
+        pushLogs([{ kind: 'INFO', text: '[SIM] Загружен стенд склада (4 устройства).' }]);
+        return;
+      }
+      if (tpl === 'sensor_lft2800') {
+        upsertSnapshots([buildLft2800Snapshot(10)], false);
+        setRs485Status({ text: 'На виртуальную шину добавлен датчик LFT2800 (ID 10).', tone: 'ok' });
+        return;
+      }
+      upsertSnapshots([buildOniA650Snapshot(5)], false);
+      setRs485Status({ text: 'На виртуальную шину добавлен ONI A650 (ID 5, Single WORD).', tone: 'ok' });
+    },
+    [pushLogs, upsertSnapshots]
+  );
+
+  const handleImportSnapshots = useCallback(
+    async (files: FileList) => {
+      const imported: DeviceSnapshot[] = [];
+      for (const file of Array.from(files)) {
+        try {
+          const parsed = JSON.parse(await file.text());
+          const rawList = Array.isArray(parsed)
+            ? parsed
+            : parsed && Array.isArray(parsed.snapshots)
+            ? parsed.snapshots
+            : [parsed];
+          for (const item of rawList) {
+            const norm = normalizeImportedSnapshot(item);
+            if (norm) imported.push(norm);
+          }
+        } catch (err) {
+          setRs485Status({
+            text: `Ошибка чтения ${file.name}: ${err instanceof Error ? err.message : 'некорректный JSON'}`,
+            tone: 'err',
+          });
+          return;
+        }
+      }
+      if (imported.length === 0) {
+        setRs485Status({ text: 'В выбранных файлах не найдено корректных снимков регистров.', tone: 'err' });
+        return;
+      }
+      upsertSnapshots(imported, false);
+      setRs485Status({ text: `Импортировано снимков на виртуальную шину: ${imported.length}.`, tone: 'ok' });
+      pushLogs([{ kind: 'INFO', text: `[SIM] Импортировано снимков (.json): ${imported.length}.` }]);
+    },
+    [pushLogs, upsertSnapshots]
+  );
+
+  const handleExportSnapshot = useCallback(
+    (slaveId: number | 'all') => {
+      if (slaveId === 'all') {
+        if (simSnapshots.length === 0) {
+          setRs485Status({ text: 'Нет снимков на виртуальной шине для экспорта.', tone: 'err' });
+          return;
+        }
+        triggerJsonDownload(`virtual_bus_snapshots_${new Date().toISOString().slice(0, 10)}.json`, {
+          format: 'modbus-vfd-lab-bus',
+          version: 1,
+          snapshots: simSnapshots,
+        });
+        setRs485Status({ text: `Экспортировано снимков: ${simSnapshots.length}.`, tone: 'ok' });
+        return;
+      }
+      const found = simSnapshots.find((s) => s.slaveId === slaveId);
+      if (!found) return;
+      const safeName = found.name.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_');
+      triggerJsonDownload(`snapshot_id${found.slaveId}_${safeName}.json`, found);
+    },
+    [simSnapshots]
+  );
+
+  const handleToggleSnapshotFlag = useCallback(
+    (slaveId: number, field: 'livePhysics' | 'singleWordOnly', val: boolean) => {
+      setSimSnapshots((prev) => prev.map((s) => (s.slaveId === slaveId ? { ...s, [field]: val } : s)));
+      if (activeConnMode === 'sim' && cfg.slaveId === slaveId) {
+        if (field === 'livePhysics') vfdRef.current.livePhysics = val;
+        if (field === 'singleWordOnly') vfdRef.current.singleWordOnly = val;
+      }
+    },
+    [activeConnMode, cfg.slaveId]
+  );
+
+  const handleSelectSnapshotDevice = useCallback(
+    (snap: DeviceSnapshot) => {
+      if (snap.kind === 'sensor') {
+        setCfg((prev) => ({ ...prev, sensor: { ...prev.sensor, slaveId: snap.slaveId } }));
+        setRs485Status({ text: `Выбран Slave ID датчика = ${snap.slaveId} (${snap.name}).`, tone: 'ok' });
+        return;
+      }
+      applyVfdSnapshotToState(snap, vfdRef.current);
+      setCfg((prev) => ({
+        ...prev,
+        slaveId: snap.slaveId,
+        maxFreqHz: snap.maxFreqHz || prev.maxFreqHz,
+        profile: snap.profile in VFD_PROFILES ? (snap.profile as BuiltInVfdProfileId) : prev.profile,
+        registers: { ...snap.registers },
+      }));
+      setRs485Status({ text: `Выбран снимок ЧРП ID ${snap.slaveId}: ${snap.name}.`, tone: 'ok' });
+    },
+    []
+  );
+
+  const handleDeleteSnapshot = useCallback((slaveId: number | 'all') => {
+    if (slaveId === 'all') {
+      setSimSnapshots([]);
+      setRs485Status({ text: 'Виртуальная шина очищена.', tone: 'idle' });
+      return;
+    }
+    setSimSnapshots((prev) => prev.filter((s) => s.slaveId !== slaveId));
+  }, []);
+
+  const handleCaptureCurrentSnapshot = useCallback(
+    (opts: { kind: 'vfd' | 'sensor'; slaveId: number; name: string; livePhysics: boolean }) => {
+      const snap = captureSnapshotFromSession(cfg, vfdRef.current, sensorsRef.current, opts);
+      upsertSnapshots([snap], false);
+      const safeName = snap.name.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_');
+      triggerJsonDownload(`snapshot_id${snap.slaveId}_${safeName}.json`, snap);
+      setRs485Status({
+        text: `Снимок «${snap.name}» (ID ${snap.slaveId}) снят, добавлен на шину и сохранён в .json.`,
+        tone: 'ok',
+      });
+      pushLogs([{ kind: 'INFO', text: `[SIM] Снят и сохранён JSON-снимок «${snap.name}» (ID ${snap.slaveId}).` }]);
+    },
+    [cfg, pushLogs, upsertSnapshots]
+  );
 
   const handleConnectTcpTarget = useCallback(
     (ip: string, tcpPort: number, unitId: number, target: 'vfd' | 'sensor' | 'gateway') => {
@@ -477,26 +693,36 @@ export default function App() {
                 setRs485Status({ text: '', tone: 'idle' });
                 setRs485ModalOpen(true);
               }}
-              title="Настройки и подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP)"
+              title="Настройки и подключение RS-485 (RTU), Modbus TCP или Офлайн-симуляция по снимку"
               className={`inline-flex min-h-[38px] md:min-h-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 connected
-                  ? 'border-emerald-500/60 bg-emerald-950/45 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/75'
+                  ? activeConnMode === 'sim'
+                    ? 'border-purple-400/70 bg-purple-950/50 text-purple-200 hover:border-purple-300 hover:bg-purple-950/75'
+                    : 'border-emerald-500/60 bg-emerald-950/45 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/75'
                   : 'border-[#2c405c] bg-[#142033] text-slate-200 hover:border-cyan-400/70 hover:bg-[#1a2b44]'
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  connected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-500'
+                  connected
+                    ? activeConnMode === 'sim'
+                      ? 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.85)]'
+                      : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                    : 'bg-slate-500'
                 }`}
               />
-              {connected && activeConnMode === 'tcp' ? (
+              {connected && activeConnMode === 'sim' ? (
+                <Cpu className="h-3.5 w-3.5 shrink-0 opacity-90" />
+              ) : connected && activeConnMode === 'tcp' ? (
                 <Network className="h-3.5 w-3.5 shrink-0 opacity-90" />
               ) : (
                 <Plug className="h-3.5 w-3.5 shrink-0 opacity-90" />
               )}
               <span className="font-mono max-w-[115px] truncate sm:max-w-none">
                 {connected
-                  ? activeConnMode === 'tcp'
+                  ? activeConnMode === 'sim'
+                    ? `SIM (${simSnapshots.length})`
+                    : activeConnMode === 'tcp'
                     ? `TCP: ${cfg.tcpHost}`
                     : `${cfg.port}`
                   : 'RS-485'}
@@ -791,6 +1017,15 @@ export default function App() {
         onConnect={handleConnect}
         onDisconnect={handleDisconnect}
         statusMsg={rs485Status}
+        simSnapshots={simSnapshots}
+        onLoadSimTemplate={handleLoadSimTemplate}
+        onImportSnapshots={handleImportSnapshots}
+        onExportSnapshot={handleExportSnapshot}
+        onToggleSnapshotFlag={handleToggleSnapshotFlag}
+        onSelectSnapshotDevice={handleSelectSnapshotDevice}
+        onDeleteSnapshot={handleDeleteSnapshot}
+        onCaptureCurrentSnapshot={handleCaptureCurrentSnapshot}
+        onDownloadWindowsZip={handleDownloadZip}
       />
       <DeveloperSupportModal open={devModalOpen} onClose={() => setDevModalOpen(false)} />
     </div>

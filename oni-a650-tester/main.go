@@ -514,6 +514,11 @@ type App struct {
 	db               DeviceDatabase
 	handler          *modbus.RTUClientHandler
 	tcpHandler       *modbus.TCPClientHandler
+	simMode          bool
+	simBus           *VirtualBus
+	simCapMu         sync.Mutex
+	simCapCancel     context.CancelFunc
+	simCapState      SimCaptureState
 	client           modbus.Client
 	connected        bool
 	logs             *LogBroker
@@ -533,6 +538,7 @@ type App struct {
 func newApp() *App {
 	cfgPath := resolveConfigPath()
 	dbPath := resolveDeviceDBPath()
+	logs := newLogBroker()
 	a := &App{
 		cfgPath: cfgPath,
 		cfg:     defaultConfig(),
@@ -542,7 +548,8 @@ func newApp() *App {
 			Sensors: make([]CustomSensorProfile, 0),
 			VFDs:    make([]CustomVfdProfile, 0),
 		},
-		logs:        newLogBroker(),
+		simBus:      newVirtualBus(logs),
+		logs:        logs,
 		lastRegSnap: make(map[uint16]uint16),
 		scanState: ScanState{
 			RegResults:   make([]ScanRegItem, 0),
@@ -641,7 +648,7 @@ func sanitizeConfig(cfg *AppConfig) {
 	if strings.TrimSpace(cfg.Profile) == "" {
 		cfg.Profile = "oni_a650"
 	}
-	if cfg.ConnectionMode != "tcp" {
+	if cfg.ConnectionMode != "tcp" && cfg.ConnectionMode != "sim" {
 		cfg.ConnectionMode = "rtu"
 	}
 	if strings.TrimSpace(cfg.TcpHost) == "" {
@@ -882,7 +889,7 @@ func (a *App) stopParamJob() {
 }
 
 func (a *App) hasTransportLocked() bool {
-	return a.connected && a.client != nil && (a.handler != nil || a.tcpHandler != nil)
+	return a.connected && a.client != nil && (a.handler != nil || a.tcpHandler != nil || a.simMode)
 }
 
 func (a *App) isTCPLocked() bool {
@@ -890,6 +897,12 @@ func (a *App) isTCPLocked() bool {
 }
 
 func (a *App) getSlaveIDLocked() byte {
+	if a.simMode && a.simBus != nil {
+		a.simBus.mu.Lock()
+		id := a.simBus.activeSlaveID
+		a.simBus.mu.Unlock()
+		return id
+	}
 	if a.tcpHandler != nil {
 		return a.tcpHandler.SlaveId
 	}
@@ -900,6 +913,11 @@ func (a *App) getSlaveIDLocked() byte {
 }
 
 func (a *App) setSlaveIDLocked(id byte) {
+	if a.simMode && a.simBus != nil {
+		a.simBus.mu.Lock()
+		a.simBus.activeSlaveID = id
+		a.simBus.mu.Unlock()
+	}
 	if a.tcpHandler != nil {
 		a.tcpHandler.SlaveId = id
 	}
@@ -909,6 +927,12 @@ func (a *App) setSlaveIDLocked(id byte) {
 }
 
 func (a *App) getTimeoutLocked() time.Duration {
+	if a.simMode && a.simBus != nil {
+		a.simBus.mu.Lock()
+		d := a.simBus.timeout
+		a.simBus.mu.Unlock()
+		return d
+	}
 	if a.tcpHandler != nil {
 		return a.tcpHandler.Timeout
 	}
@@ -919,6 +943,11 @@ func (a *App) getTimeoutLocked() time.Duration {
 }
 
 func (a *App) setTimeoutLocked(d time.Duration) {
+	if a.simMode && a.simBus != nil {
+		a.simBus.mu.Lock()
+		a.simBus.timeout = d
+		a.simBus.mu.Unlock()
+	}
 	if a.tcpHandler != nil {
 		a.tcpHandler.Timeout = d
 	}
@@ -929,6 +958,7 @@ func (a *App) setTimeoutLocked(d time.Duration) {
 
 func (a *App) disconnectLocked() {
 	wasTCP := a.tcpHandler != nil
+	wasSim := a.simMode
 	if a.handler != nil {
 		_ = a.handler.Close()
 		a.handler = nil
@@ -937,10 +967,13 @@ func (a *App) disconnectLocked() {
 		_ = a.tcpHandler.Close()
 		a.tcpHandler = nil
 	}
+	a.simMode = false
 	a.client = nil
 	if a.connected {
 		a.connected = false
-		if wasTCP {
+		if wasSim {
+			a.logs.Publish("INFO", "Симуляция (виртуальная шина) отключена.")
+		} else if wasTCP {
 			a.logs.Publish("INFO", "Соединение Modbus TCP закрыто.")
 		} else {
 			a.logs.Publish("INFO", "COM-порт закрыт.")
@@ -986,6 +1019,7 @@ func (a *App) Shutdown() {
 	a.stopScan()
 	a.stopParamJob()
 	a.stopSensorScan()
+	a.stopSimCapture()
 
 	a.mu.Lock()
 	if a.cfg.StopOnClose && a.connected && a.client != nil {
@@ -993,6 +1027,9 @@ func (a *App) Shutdown() {
 	}
 	a.disconnectLocked()
 	a.mu.Unlock()
+	if a.simBus != nil {
+		a.simBus.Shutdown()
+	}
 
 	a.logs.CloseAll()
 
@@ -1054,9 +1091,20 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 
 		a.mu.Lock()
+		prevCfg := a.cfg
 		a.cfg = incoming
 		sanitizeConfig(&a.cfg)
-		if a.handler != nil || a.tcpHandler != nil {
+		if a.connected && a.cfg.ConnectionMode == "rtu" && a.handler != nil {
+			serialChanged := prevCfg.Port != a.cfg.Port ||
+				prevCfg.BaudRate != a.cfg.BaudRate ||
+				prevCfg.DataBits != a.cfg.DataBits ||
+				prevCfg.Parity != a.cfg.Parity ||
+				prevCfg.StopBits != a.cfg.StopBits
+			if serialChanged {
+				_ = a.reconnectBaudLocked(a.cfg.BaudRate)
+			}
+		}
+		if a.handler != nil || a.tcpHandler != nil || a.simMode {
 			a.setSlaveIDLocked(a.cfg.SlaveID)
 			a.setTimeoutLocked(time.Duration(a.cfg.TimeoutMs) * time.Millisecond)
 		}
@@ -1118,7 +1166,7 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode := incoming.ConnectionMode
-	if mode != "tcp" {
+	if mode != "tcp" && mode != "sim" {
 		mode = "rtu"
 	}
 	incoming.ConnectionMode = mode
@@ -1131,7 +1179,7 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 		if incoming.TcpPort < 1 || incoming.TcpPort > 65535 {
 			incoming.TcpPort = 502
 		}
-	} else {
+	} else if mode == "rtu" {
 		if strings.TrimSpace(incoming.Port) == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Укажите COM-порт (например, COM3)"})
 			return
@@ -1141,6 +1189,7 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 	a.stopScan()
 	a.stopParamJob()
 	a.stopSensorScan()
+	a.stopSimCapture()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1152,6 +1201,23 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 	a.cfg = incoming
 	sanitizeConfig(&a.cfg)
 	_ = a.saveConfigLocked()
+
+	if a.cfg.ConnectionMode == "sim" {
+		a.simBus.mu.Lock()
+		a.simBus.ensureNotEmptyLocked()
+		a.simBus.activeSlaveID = a.cfg.SlaveID
+		a.simBus.activeBaud = a.cfg.BaudRate
+		a.simBus.timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+		devs := a.simBus.summariesLocked()
+		a.simBus.mu.Unlock()
+
+		a.simMode = true
+		a.client = newSimModbusClient(a.simBus)
+		a.connected = true
+		a.logs.Publish("INFO", fmt.Sprintf("Подключено к виртуальной шине (Симуляция: %d устр., активный ID=%d).", len(devs), a.cfg.SlaveID))
+		writeJSON(w, http.StatusOK, map[string]any{"connected": true, "config": a.cfg, "simDevices": devs})
+		return
+	}
 
 	if a.cfg.ConnectionMode == "tcp" {
 		targetAddr := net.JoinHostPort(strings.TrimSpace(a.cfg.TcpHost), strconv.Itoa(a.cfg.TcpPort))
@@ -1266,29 +1332,61 @@ func (a *App) readMultiRegsLocked(fc string, addr, qty uint16) ([]uint16, int64,
 	return vals, elapsed, nil
 }
 
-func decodeVfdStatus(code uint16) (string, string) {
-	switch code {
-	case 0x0000:
-		return "Останов (STOP)", "stop"
-	case 0x0001:
+func decodeVfdStatus(profile string, code uint16) (string, string) {
+	switch profile {
+	case "vesper_e2":
+		if code == 0 {
+			return "Останов (STOP)", "stop"
+		}
+		if code&0x0008 != 0 {
+			return fmt.Sprintf("Авария Веспер (0x%04X)", code), "fault"
+		}
+		if code&0x0001 != 0 {
+			if code&0x0002 != 0 {
+				return "Работа назад (RUN REV)", "run"
+			}
+			return "Работа вперед (RUN FWD)", "run"
+		}
+		return fmt.Sprintf("Статус 0x%04X", code), "neutral"
+
+	case "delta_vfd":
+		runBits := code & 0x0003
+		if runBits == 0 {
+			return "Останов (STOP)", "stop"
+		}
+		if code&0x0010 != 0 {
+			return "Работа назад (RUN REV)", "run"
+		}
 		return "Работа вперед (RUN FWD)", "run"
-	case 0x0002:
-		return "Работа назад (RUN REV)", "run"
-	case 0x0003:
-		return "Останов (STOP)", "stop"
-	case 0x0004:
-		return "Авария (FAULT)", "fault"
-	case 0x0005:
-		return "Нет питания (POFF)", "fault"
+
 	default:
-		return fmt.Sprintf("Код 0x%04X", code), "neutral"
+		switch code {
+		case 0x0000:
+			return "Останов (STOP)", "stop"
+		case 0x0001:
+			return "Работа вперед (RUN FWD)", "run"
+		case 0x0002:
+			return "Работа назад (RUN REV)", "run"
+		case 0x0003:
+			return "Останов (STOP)", "stop"
+		case 0x0004:
+			return "Авария (FAULT)", "fault"
+		case 0x0005:
+			return "Нет питания (POFF)", "fault"
+		default:
+			return fmt.Sprintf("Код 0x%04X", code), "neutral"
+		}
 	}
 }
 
-func decodeVfdFault(code uint16) string {
-	switch code {
-	case 0:
+func decodeVfdFault(profile string, code uint16) string {
+	if code == 0 {
 		return "Нет аварий (OK)"
+	}
+	if profile == "delta_vfd" || profile == "vesper_e2" {
+		return fmt.Sprintf("Авария ЧРП — код %d (0x%04X)", code, code)
+	}
+	switch code {
 	case 1:
 		return "OUt1 — Защита IGBT фазы U"
 	case 2:
@@ -1374,7 +1472,9 @@ func (a *App) readTelemetryLocked(includeExtra bool) TelemetrySnapshot {
 	monitorVals := make(map[uint16]uint16)
 
 	blockReadDone := false
-	if includeExtra {
+	// ONI A650/A400 надёжнее всего работает в режиме Single WORD (по 1 регистру, как в ПЛК LS Electric)
+	allowBlockRead := a.cfg.Profile != "oni_a650" && a.cfg.Profile != "oni_a400"
+	if includeExtra && allowBlockRead {
 		minA, maxA := freqAddr, freqAddr
 		candidates := make([]uint16, 0, 5)
 		candidates = append(candidates, freqAddr)
@@ -1499,59 +1599,27 @@ func (a *App) readTelemetryLocked(includeExtra bool) TelemetrySnapshot {
 		}
 	}
 
-	// Читаем статус и код аварии (если стоят рядом, как 0x2100 и 0x2101 — одним блоком из 2 регистров)
+	// Читаем статус и код аварии одиночными запросами (Single WORD, qty=1):
+	// реальный ONI A650 возвращает Illegal Data Value (0x03) на чтение 0x2100 с qty=2.
 	statusAddr, sAddrErr := parseUint16(reg.StatusReadAddr)
 	faultAddr, fAddrErr := parseUint16(reg.FaultReadAddr)
 
-	statusFaultBundled := false
-	if sAddrErr == nil && fAddrErr == nil && reg.StatusReadFunc == reg.FaultReadFunc {
-		if faultAddr == statusAddr+1 {
-			if vals, ms, err := a.readMultiRegsLocked(reg.StatusReadFunc, statusAddr, 2); err == nil {
-				totalMs += ms
-				sText, sTone := decodeVfdStatus(vals[0])
-				snap.StatusOk = true
-				snap.StatusValue = vals[0]
-				snap.StatusText = sText
-				snap.StatusTone = sTone
-				snap.FaultOk = true
-				snap.FaultValue = vals[1]
-				snap.FaultText = decodeVfdFault(vals[1])
-				statusFaultBundled = true
-			}
-		} else if statusAddr == faultAddr+1 {
-			if vals, ms, err := a.readMultiRegsLocked(reg.StatusReadFunc, faultAddr, 2); err == nil {
-				totalMs += ms
-				snap.FaultOk = true
-				snap.FaultValue = vals[0]
-				snap.FaultText = decodeVfdFault(vals[0])
-				sText, sTone := decodeVfdStatus(vals[1])
-				snap.StatusOk = true
-				snap.StatusValue = vals[1]
-				snap.StatusText = sText
-				snap.StatusTone = sTone
-				statusFaultBundled = true
-			}
+	if sAddrErr == nil {
+		if sv, ms, err := a.readSingleRegLocked(reg.StatusReadFunc, statusAddr); err == nil {
+			totalMs += ms
+			sText, sTone := decodeVfdStatus(a.cfg.Profile, sv)
+			snap.StatusOk = true
+			snap.StatusValue = sv
+			snap.StatusText = sText
+			snap.StatusTone = sTone
 		}
 	}
-
-	if !statusFaultBundled {
-		if sAddrErr == nil {
-			if sv, ms, err := a.readSingleRegLocked(reg.StatusReadFunc, statusAddr); err == nil {
-				totalMs += ms
-				sText, sTone := decodeVfdStatus(sv)
-				snap.StatusOk = true
-				snap.StatusValue = sv
-				snap.StatusText = sText
-				snap.StatusTone = sTone
-			}
-		}
-		if fAddrErr == nil {
-			if fv, ms, err := a.readSingleRegLocked(reg.FaultReadFunc, faultAddr); err == nil {
-				totalMs += ms
-				snap.FaultOk = true
-				snap.FaultValue = fv
-				snap.FaultText = decodeVfdFault(fv)
-			}
+	if fAddrErr == nil {
+		if fv, ms, err := a.readSingleRegLocked(reg.FaultReadFunc, faultAddr); err == nil {
+			totalMs += ms
+			snap.FaultOk = true
+			snap.FaultValue = fv
+			snap.FaultText = decodeVfdFault(a.cfg.Profile, fv)
 		}
 	}
 
@@ -1606,6 +1674,7 @@ func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	profile := a.cfg.Profile
 	a.mu.Unlock()
 
 	if err != nil {
@@ -1614,7 +1683,7 @@ func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg})
 		return
 	}
-	sText, sTone := decodeVfdStatus(sv)
+	sText, sTone := decodeVfdStatus(profile, sv)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"statusValue": sv,
@@ -1622,7 +1691,7 @@ func (a *App) handleReadStatus(w http.ResponseWriter, r *http.Request) {
 		"statusTone":  sTone,
 		"faultOk":     faultOk,
 		"faultValue":  fv,
-		"faultText":   decodeVfdFault(fv),
+		"faultText":   decodeVfdFault(profile, fv),
 		"latencyMs":   ms,
 	})
 }
@@ -3935,6 +4004,9 @@ func tryReadDeviceIDTCPRaw(hostPort string, unitID byte, timeout time.Duration) 
 // tryReadDeviceIDRawLocked отправляет стандартные Modbus FC 43/MEI 14 (Read Device Identification)
 // и FC 17 (Report Server ID) напрямую через COM-порт (или TCP-сокет в режиме Modbus TCP).
 func (a *App) tryReadDeviceIDRawLocked(slaveID byte, baud int) (vendor, product, revision, source string) {
+	if a.simMode && a.simBus != nil {
+		return a.simBus.tryReadDeviceIDSim(slaveID)
+	}
 	if a.isTCPLocked() {
 		targetAddr := net.JoinHostPort(strings.TrimSpace(a.cfg.TcpHost), strconv.Itoa(a.cfg.TcpPort))
 		return tryReadDeviceIDTCPRaw(targetAddr, slaveID, 260*time.Millisecond)
@@ -3946,29 +4018,48 @@ func (a *App) tryReadDeviceIDRawLocked(slaveID byte, baud int) (vendor, product,
 	dataBits := a.cfg.DataBits
 	parityStr := a.cfg.Parity
 	stopBitsCfg := a.cfg.StopBits
+	origID := a.getSlaveIDLocked()
+	origTimeout := a.getTimeoutLocked()
 
-	// Кратковременно освобождаем порт от goburrow/modbus, чтобы прочитать нестандартную длину ответа FC43/FC17
+	// Кратковременно освобождаем порт от goburrow/modbus с паузой для Windows USB-RS485 (CH340/FTDI/CP210x),
+	// иначе мгновенное переоткрытие вызывает "Access is denied."
 	_ = a.handler.Close()
-	defer func() {
+	a.handler = nil
+	a.client = nil
+	time.Sleep(90 * time.Millisecond)
+
+	reopenModbus := func() {
+		time.Sleep(110 * time.Millisecond)
 		devPath := normalizeSerialPort(a.cfg.Port)
-		h := modbus.NewRTUClientHandler(devPath)
-		h.BaudRate = baud
-		h.DataBits = dataBits
-		h.Parity = parityStr
-		h.StopBits = stopBitsCfg
-		h.SlaveId = a.cfg.SlaveID
-		h.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
-		h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
-		if err := h.Connect(); err == nil {
-			a.handler = h
-			a.client = modbus.NewClient(h)
-			a.connected = true
-		} else {
-			a.handler = nil
-			a.client = nil
-			a.connected = false
+		var lastErr error
+		for attempt := 0; attempt < 5; attempt++ {
+			h := modbus.NewRTUClientHandler(devPath)
+			h.BaudRate = baud
+			h.DataBits = dataBits
+			h.Parity = parityStr
+			h.StopBits = stopBitsCfg
+			h.SlaveId = origID
+			h.Timeout = origTimeout
+			h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
+			if err := h.Connect(); err == nil {
+				a.handler = h
+				a.client = modbus.NewClient(h)
+				a.connected = true
+				return
+			} else {
+				lastErr = err
+				_ = h.Close()
+				time.Sleep(time.Duration(100+attempt*70) * time.Millisecond)
+			}
 		}
-	}()
+		a.handler = nil
+		a.client = nil
+		a.connected = false
+		if lastErr != nil {
+			a.logs.Publish("ERR", fmt.Sprintf("Не удалось переоткрыть %s после FC43/FC17: %v. Нажмите «Подключиться» повторно.", a.cfg.Port, lastErr))
+		}
+	}
+	defer reopenModbus()
 
 	var parityVal serial.Parity = serial.NoParity
 	if parityStr == "E" {
@@ -3981,16 +4072,26 @@ func (a *App) tryReadDeviceIDRawLocked(slaveID byte, baud int) (vendor, product,
 		stopVal = serial.TwoStopBits
 	}
 
-	port, err := serial.Open(portRaw, &serial.Mode{
-		BaudRate: baud,
-		DataBits: dataBits,
-		Parity:   parityVal,
-		StopBits: stopVal,
-	})
-	if err != nil {
+	var port serial.Port
+	var openErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		port, openErr = serial.Open(portRaw, &serial.Mode{
+			BaudRate: baud,
+			DataBits: dataBits,
+			Parity:   parityVal,
+			StopBits: stopVal,
+		})
+		if openErr == nil {
+			break
+		}
+		time.Sleep(90 * time.Millisecond)
+	}
+	if openErr != nil || port == nil {
 		return "", "", "", ""
 	}
-	defer func() { _ = port.Close() }()
+	defer func() {
+		_ = port.Close()
+	}()
 
 	// 1) Пробуем FC 43 / MEI 14 (0x2B 0x0E 0x01 0x00) — Read Basic Device Identification
 	_ = port.ResetInputBuffer()
@@ -4060,6 +4161,12 @@ type recognitionResult struct {
 }
 
 func (a *App) reconnectBaudLocked(baud int) error {
+	if a.simMode && a.simBus != nil {
+		a.simBus.mu.Lock()
+		a.simBus.activeBaud = baud
+		a.simBus.mu.Unlock()
+		return nil
+	}
 	if !a.connected && strings.TrimSpace(a.cfg.Port) == "" {
 		return errors.New("порт не задан")
 	}
@@ -4067,24 +4174,32 @@ func (a *App) reconnectBaudLocked(baud int) error {
 		_ = a.handler.Close()
 		a.handler = nil
 		a.client = nil
+		time.Sleep(90 * time.Millisecond)
 	}
 	devPath := normalizeSerialPort(a.cfg.Port)
-	h := modbus.NewRTUClientHandler(devPath)
-	h.BaudRate = baud
-	h.DataBits = a.cfg.DataBits
-	h.Parity = a.cfg.Parity
-	h.StopBits = a.cfg.StopBits
-	h.SlaveId = a.cfg.SlaveID
-	h.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
-	h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
-	if err := h.Connect(); err != nil {
-		a.connected = false
-		return err
+	var lastErr error
+	for attempt := 0; attempt < 4; attempt++ {
+		h := modbus.NewRTUClientHandler(devPath)
+		h.BaudRate = baud
+		h.DataBits = a.cfg.DataBits
+		h.Parity = a.cfg.Parity
+		h.StopBits = a.cfg.StopBits
+		h.SlaveId = a.cfg.SlaveID
+		h.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+		h.Logger = log.New(&snifferWriter{broker: a.logs}, "", 0)
+		if err := h.Connect(); err == nil {
+			a.handler = h
+			a.client = modbus.NewClient(h)
+			a.connected = true
+			return nil
+		} else {
+			lastErr = err
+			_ = h.Close()
+			time.Sleep(time.Duration(90+attempt*60) * time.Millisecond)
+		}
 	}
-	a.handler = h
-	a.client = modbus.NewClient(h)
-	a.connected = true
-	return nil
+	a.connected = false
+	return lastErr
 }
 
 // identifySlaveLocked выполняет 2-ступенчатое распознавание найденного Slave ID:
@@ -4377,50 +4492,75 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		}
 	}
 
-	// 4. Встроенные сигнатуры ЧРП
+	// 4. Встроенные сигнатуры ЧРП (одиночное чтение Single WORD qty=1, как требует ONI A650)
 	if targetKind == "" || targetKind == "any" || targetKind == "vfd" {
 		oniScore := 0
-		if probeRegs("03", 0x2100, 2).ok {
-			oniScore += 30
+		eOniStatus := probeRegs("03", 0x2100, 1)
+		if eOniStatus.ok {
+			oniScore += 35
+			if len(eOniStatus.regs) > 0 && eOniStatus.regs[0] <= 0x000F {
+				oniScore += 5
+			}
 		}
-		if probeRegs("03", 0x3000, 1).ok {
-			oniScore += 30
+		eOniFreq := probeRegs("03", 0x3000, 1)
+		if eOniFreq.ok {
+			oniScore += 35
 		}
 		if eDc := probeRegs("03", 0x3002, 1); eDc.ok && len(eDc.regs) > 0 {
-			oniScore += 25
+			oniScore += 15
 			if eDc.regs[0] >= 2000 && eDc.regs[0] <= 8000 {
-				oniScore += 10
+				oniScore += 5
 			}
+		}
+		if eOniFault := probeRegs("03", 0x2101, 1); eOniFault.ok {
+			oniScore += 5
+		}
+		if oniScore > 95 {
+			oniScore = 95
 		}
 		if oniScore >= 60 {
 			updateBest("vfd", "oni_a650", "ЧРП ONI A650 / A400", oniScore)
 		}
 
-		if oniScore < 75 {
-			deltaScore := 0
-			if probeRegs("03", 0x2100, 2).ok {
-				deltaScore += 30
+		deltaScore := 0
+		if oniScore < 70 {
+			if eOniStatus.ok {
+				deltaScore += 25
 			}
-			if probeRegs("03", 0x2103, 3).ok {
-				deltaScore += 52
+			if probeRegs("03", 0x2103, 1).ok {
+				deltaScore += 35
+			}
+			if probeRegs("03", 0x2104, 1).ok {
+				deltaScore += 25
 			}
 			if deltaScore >= 70 {
 				updateBest("vfd", "delta_vfd", "ЧРП Delta VFD-M / E / MS300", deltaScore)
 			}
 		}
 
-		vesperScore := 0
-		if probeRegs("03", 0x0010, 2).ok {
-			vesperScore += 35
-		}
-		if eVdc := probeRegs("03", 0x0014, 1); eVdc.ok && len(eVdc.regs) > 0 {
-			vesperScore += 35
-			if eVdc.regs[0] >= 200 && eVdc.regs[0] <= 800 {
-				vesperScore += 16
+		// Веспер проверяем только если НЕ определились ONI/Delta, и строго валидируем
+		// значения статуса (0x0010 <= 0x00FF) и шины DC (0x0014 в пределах 150..850 В),
+		// чтобы исключить ложное совпадение с параметрами P00/F00 других ЧРП.
+		if oniScore < 60 && deltaScore < 60 {
+			vesperScore := 0
+			if eV10 := probeRegs("03", 0x0010, 1); eV10.ok && len(eV10.regs) > 0 {
+				vesperScore += 20
+				if eV10.regs[0] <= 0x00FF {
+					vesperScore += 20
+				}
 			}
-		}
-		if vesperScore >= 65 {
-			updateBest("vfd", "vesper_e2", "ЧРП Веспер E2-8300 / EI-7011", vesperScore)
+			if eV11 := probeRegs("03", 0x0011, 1); eV11.ok && len(eV11.regs) > 0 && eV11.regs[0] <= 40000 {
+				vesperScore += 15
+			}
+			if eVdc := probeRegs("03", 0x0014, 1); eVdc.ok && len(eVdc.regs) > 0 {
+				vesperScore += 10
+				if eVdc.regs[0] >= 150 && eVdc.regs[0] <= 850 {
+					vesperScore += 25
+				}
+			}
+			if vesperScore >= 70 {
+				updateBest("vfd", "vesper_e2", "ЧРП Веспер E2-8300 / EI-7011", vesperScore)
+			}
 		}
 	}
 
@@ -4852,6 +4992,16 @@ func main() {
 	mux.HandleFunc("/api/devices/vfd", app.handleDeviceVfd)
 	mux.HandleFunc("/api/devices/import", app.handleDevicesImport)
 	mux.HandleFunc("/api/devices/fingerprint", app.handleDeviceFingerprint)
+	mux.HandleFunc("/api/sim/status", app.handleSimStatus)
+	mux.HandleFunc("/api/sim/devices/load", app.handleSimDevicesLoad)
+	mux.HandleFunc("/api/sim/devices/update", app.handleSimDeviceUpdate)
+	mux.HandleFunc("/api/sim/devices/delete", app.handleSimDeviceDelete)
+	mux.HandleFunc("/api/sim/devices/export", app.handleSimDeviceExport)
+	mux.HandleFunc("/api/sim/tcp-server/start", app.handleSimTcpStart)
+	mux.HandleFunc("/api/sim/tcp-server/stop", app.handleSimTcpStop)
+	mux.HandleFunc("/api/sim/capture/start", app.handleSimCaptureStart)
+	mux.HandleFunc("/api/sim/capture/status", app.handleSimCaptureStatus)
+	mux.HandleFunc("/api/sim/capture/stop", app.handleSimCaptureStop)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

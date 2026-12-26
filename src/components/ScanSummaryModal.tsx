@@ -42,16 +42,30 @@ export function formatBusHitOption(h: BusScanHit): string {
 interface ScanSummaryModalProps {
   open: boolean;
   hits: BusScanHit[];
+  vfdProfileOptions?: Array<{ id: string; label: string }>;
+  defaultVfdProfileId?: string;
   onClose: () => void;
-  onSelectHit: (hit: BusScanHit) => void;
+  onSelectHit: (hit: BusScanHit, overrideProfileId?: string) => void;
   onAddToDb: (hit: BusScanHit) => void;
 }
 
-export function ScanSummaryModal({ open, hits, onClose, onSelectHit, onAddToDb }: ScanSummaryModalProps) {
+export function ScanSummaryModal({
+  open,
+  hits,
+  vfdProfileOptions,
+  defaultVfdProfileId = 'oni_a650',
+  onClose,
+  onSelectHit,
+  onAddToDb,
+}: ScanSummaryModalProps) {
   const [filter, setFilter] = useState<'all' | 'vfd' | 'sensor' | 'unknown'>('all');
+  const [profileOverrides, setProfileOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (open) setFilter('all');
+    if (open) {
+      setFilter('all');
+      setProfileOverrides({});
+    }
   }, [open]);
 
   useEffect(() => {
@@ -150,6 +164,7 @@ export function ScanSummaryModal({ open, hits, onClose, onSelectHit, onAddToDb }
               </div>
             ) : (
               filtered.map((h, idx) => {
+                const rowKey = `${h.baudRate}-${h.slaveId}-${h.recognizedKind || 'u'}-${idx}`;
                 const kind = h.recognizedKind === 'vfd' ? 'vfd' : h.recognizedKind === 'sensor' ? 'sensor' : 'unknown';
                 const kindLabel = kind === 'vfd' ? 'ЧРП' : kind === 'sensor' ? 'Датчик' : 'Неизвестный';
                 const kindCls =
@@ -160,10 +175,16 @@ export function ScanSummaryModal({ open, hits, onClose, onSelectHit, onAddToDb }
                     : 'border-amber-500/50 bg-amber-500/20 text-amber-300';
                 const recLabel = h.recognizedName || [h.deviceVendor, h.deviceProduct].filter(Boolean).join(' ').trim();
                 const passport = [h.deviceVendor, h.deviceProduct].filter(Boolean).join(' ').trim();
+                const allowVfdChoice = Boolean(vfdProfileOptions && vfdProfileOptions.length > 0 && kind !== 'sensor');
+                const selectedProf =
+                  profileOverrides[rowKey] ??
+                  (h.recognizedProfileId && vfdProfileOptions?.some((o) => o.id === h.recognizedProfileId)
+                    ? h.recognizedProfileId
+                    : defaultVfdProfileId);
 
                 return (
                   <div
-                    key={`${h.baudRate}-${h.slaveId}-${h.recognizedKind || 'u'}-${idx}`}
+                    key={rowKey}
                     className="flex items-center justify-between gap-3 rounded-lg border border-[#1e2f48] bg-[#0a1220] px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
@@ -189,13 +210,31 @@ export function ScanSummaryModal({ open, hits, onClose, onSelectHit, onAddToDb }
                       {passport && passport !== recLabel && (
                         <div className="mt-0.5 font-mono text-[10px] text-slate-400">Паспорт: {passport}</div>
                       )}
+                      {allowVfdChoice && vfdProfileOptions && (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <span className="text-[10px] text-slate-400 whitespace-nowrap">Профиль ЧРП:</span>
+                          <select
+                            value={selectedProf}
+                            onChange={(e) =>
+                              setProfileOverrides((prev) => ({ ...prev, [rowKey]: e.target.value }))
+                            }
+                            className="max-w-[260px] flex-1 rounded border border-[#2b3d58] bg-[#070b12] px-2 py-0.5 text-[11px] text-slate-100"
+                          >
+                            {vfdProfileOptions.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
-                          onSelectHit(h);
+                          onSelectHit(h, allowVfdChoice ? selectedProf : undefined);
                           onClose();
                         }}
                         className="rounded border border-cyan-500/70 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/70"

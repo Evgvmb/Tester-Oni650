@@ -513,15 +513,17 @@ export function HmiWorkspace({
       return;
     }
     const preset = VFD_PROFILES[profileId as BuiltInVfdProfileId];
-    setCfg((p) => ({
-      ...p,
+    const nextCfg: AppConfig = {
+      ...cfg,
       profile: profileId,
       maxFreqHz: preset.maxFreqHz,
       registers: { ...preset.registers },
-    }));
+    };
+    setCfg(nextCfg);
+    saveConfig(nextCfg, false);
     setDiag({
-      text: `Применён профиль ЧРП «${preset.name}». Нажмите «Сохранить в config.json» для закрепления.`,
-      tone: 'idle',
+      text: `Профиль ЧРП «${preset.name}» применён и сохранён.`,
+      tone: 'ok',
     });
   };
 
@@ -736,7 +738,7 @@ export function HmiWorkspace({
     }
   };
 
-  const handleApplyScannedVfd = (h: BusScanHit, allowSwitchTab = true) => {
+  const handleApplyScannedVfd = (h: BusScanHit, allowSwitchTab = true, overrideProfileId?: string) => {
     if (allowSwitchTab && h.recognizedKind === 'sensor') {
       const pid = h.recognizedProfileId;
       let nextSensor = { ...cfg.sensor, slaveId: h.slaveId };
@@ -787,8 +789,8 @@ export function HmiWorkspace({
       return;
     }
 
-    const pid = h.recognizedProfileId;
-    if (pid) {
+    const pid = overrideProfileId !== undefined ? overrideProfileId : h.recognizedProfileId;
+    if (pid && pid !== '__keep__') {
       const custom = deviceDb.vfds.find((v) => v.id === pid);
       if (custom) {
         applyCustomVfdProfile(custom, h.slaveId, h.baudRate);
@@ -807,7 +809,7 @@ export function HmiWorkspace({
         setCfg(nextCfg);
         saveConfig(nextCfg, false);
         setDiag({
-          text: `Применён распознанный ЧРП «${preset.name}» (ID=${h.slaveId}, ${nextCfg.baudRate} бод).`,
+          text: `Применён ЧРП «${preset.name}» (ID=${h.slaveId}, ${nextCfg.baudRate} бод).`,
           tone: 'ok',
         });
         return;
@@ -816,7 +818,7 @@ export function HmiWorkspace({
     const nextCfg: AppConfig = { ...cfg, slaveId: h.slaveId, baudRate: h.baudRate || cfg.baudRate };
     setCfg(nextCfg);
     saveConfig(nextCfg, false);
-    setDiag({ text: `Выбран найденный ЧРП Slave ID=${h.slaveId} (${nextCfg.baudRate} бод).`, tone: 'ok' });
+    setDiag({ text: `Выбран ЧРП Slave ID=${h.slaveId} (${nextCfg.baudRate} бод, текущий профиль сохранён).`, tone: 'ok' });
   };
 
   const handleRawFuncChange = (fc: 3 | 4 | 6 | 16) => {
@@ -1567,6 +1569,23 @@ export function HmiWorkspace({
             {busScanHits.length > 0 && (() => {
               const cnt = countBusScanHits(busScanHits);
               const safeIdx = Math.min(selectedBusHitIdx, busScanHits.length - 1);
+              const activeHit = busScanHits[safeIdx];
+              const vfdOpts = [
+                { id: '__keep__', label: 'Не менять текущий профиль (только ID)' },
+                { id: 'oni_a650', label: 'ONI A650 (0x2000 / 0x2100 / 0x3000)' },
+                { id: 'oni_a400', label: 'ONI A400' },
+                { id: 'delta_vfd', label: 'Delta VFD-M / E / MS300' },
+                { id: 'vesper_e2', label: 'Веспер E2-8300 / EI-7011' },
+                ...deviceDb.vfds.map((v) => ({ id: v.id, label: `★ ${formatDeviceLabel(v)}` })),
+              ];
+              const currentOverrideVal =
+                activeHit && activeHit.recognizedKind !== 'sensor'
+                  ? (cfg.slaveId === activeHit.slaveId && vfdOpts.some((o) => o.id === cfg.profile)
+                      ? cfg.profile
+                      : activeHit.recognizedProfileId && vfdOpts.some((o) => o.id === activeHit.recognizedProfileId)
+                      ? activeHit.recognizedProfileId
+                      : cfg.profile)
+                  : 'oni_a650';
               return (
                 <div className="mt-2.5 rounded-md border border-[#1e314b] bg-[#0a1322] p-2.5">
                   <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -1589,8 +1608,6 @@ export function HmiWorkspace({
                       onChange={(e) => {
                         const idx = Number(e.target.value);
                         setSelectedBusHitIdx(idx);
-                        const chosen = busScanHits[idx];
-                        if (chosen) handleApplyScannedVfd(chosen, true);
                       }}
                       className="min-w-0 flex-1 rounded border border-[#2b3d58] bg-[#070b12] px-2 py-1 font-mono text-[11px] text-slate-100"
                     >
@@ -1603,14 +1620,34 @@ export function HmiWorkspace({
                     <button
                       type="button"
                       onClick={() => {
-                        const chosen = busScanHits[safeIdx];
-                        if (chosen) handleApplyScannedVfd(chosen, true);
+                        if (activeHit) handleApplyScannedVfd(activeHit, true, activeHit.recognizedKind !== 'sensor' ? currentOverrideVal : undefined);
                       }}
                       className="shrink-0 rounded border border-cyan-500/70 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/70"
                     >
                       Выбрать
                     </button>
                   </div>
+                  {activeHit && activeHit.recognizedKind !== 'sensor' && (
+                    <div className="mt-2 border-t border-dashed border-[#1c2c44] pt-1.5">
+                      <label className="mb-1 block text-[10px] text-slate-400">
+                        Профиль ЧРП (можно сменить вручную):
+                      </label>
+                      <select
+                        aria-label="Ручной выбор модели ЧРП"
+                        value={currentOverrideVal}
+                        onChange={(e) => {
+                          handleApplyScannedVfd(activeHit, false, e.target.value);
+                        }}
+                        className="w-full rounded border border-[#2a4365] bg-[#070d18] px-2 py-1 text-[11px] text-slate-100"
+                      >
+                        {vfdOpts.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -2131,8 +2168,17 @@ export function HmiWorkspace({
       <ScanSummaryModal
         open={scanSummaryOpen}
         hits={busScanHits}
+        defaultVfdProfileId={cfg.profile || 'oni_a650'}
+        vfdProfileOptions={[
+          { id: '__keep__', label: 'Не менять текущий профиль (только ID)' },
+          { id: 'oni_a650', label: 'ONI A650 (0x2000 / 0x2100 / 0x3000)' },
+          { id: 'oni_a400', label: 'ONI A400' },
+          { id: 'delta_vfd', label: 'Delta VFD-M / E / MS300' },
+          { id: 'vesper_e2', label: 'Веспер E2-8300 / EI-7011' },
+          ...deviceDb.vfds.map((v) => ({ id: v.id, label: `★ ${formatDeviceLabel(v)}` })),
+        ]}
         onClose={() => setScanSummaryOpen(false)}
-        onSelectHit={(h) => handleApplyScannedVfd(h, true)}
+        onSelectHit={(h, overrideProfileId) => handleApplyScannedVfd(h, true, overrideProfileId)}
         onAddToDb={(h) => {
           if (h.recognizedKind === 'sensor') {
             handleApplyScannedVfd(h, true);

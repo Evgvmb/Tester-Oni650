@@ -21,15 +21,19 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Настройка прав и сборка APK
+      - name: Установка Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Сборка Debug APK
         working-directory: ./android-app
         run: |
           if [ -f "gradlew" ]; then
             chmod +x gradlew
             ./gradlew assembleDebug
           else
-            echo "Файл gradlew не найден! Нужно проверить содержимое android-app."
-            exit 1
+            gradle assembleDebug
           fi
 
       - name: Загрузка готового APK

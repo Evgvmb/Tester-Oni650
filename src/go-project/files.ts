@@ -3,6 +3,7 @@ import buildBatContent from '../../oni-a650-tester/build.bat?raw';
 import installerIssContent from '../../oni-a650-tester/installer.iss?raw';
 import genIconGoContent from '../../oni-a650-tester/gen_icon.go?raw';
 import mainGoContent from '../../oni-a650-tester/main.go?raw';
+import simulatorGoContent from '../../oni-a650-tester/simulator.go?raw';
 import embeddedIndexHtmlContent from '../../oni-a650-tester/index.html?raw';
 
 export interface ProjectFile {
@@ -47,13 +48,19 @@ export const GO_PROJECT_FILES: ProjectFile[] = [
   {
     path: 'main.go',
     language: 'go',
-    summary: 'WebView2 окно, HTTP/SSE сервер, sync.Mutex Modbus RTU, ЧРП, датчики и сканер',
+    summary: 'WebView2 окно, HTTP/SSE сервер, sync.Mutex Modbus RTU/TCP, ЧРП, датчики и сканер',
     content: normalizeDisplay(mainGoContent),
+  },
+  {
+    path: 'simulator.go',
+    language: 'go',
+    summary: 'Цифровой двойник из снимков регистров (статика + живая физика), захват снимков и локальный Modbus TCP-сервер',
+    content: normalizeDisplay(simulatorGoContent),
   },
   {
     path: 'index.html',
     language: 'html',
-    summary: 'Встраиваемый через go:embed офлайн HMI для ЧРП, датчиков LFT2800 / Кориолис и сканера',
+    summary: 'Встраиваемый через go:embed офлайн HMI для ЧРП, датчиков LFT2800 / Кориолис, сканера и симулятора',
     content: normalizeDisplay(embeddedIndexHtmlContent),
   },
 ];

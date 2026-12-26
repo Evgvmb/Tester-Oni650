@@ -837,7 +837,8 @@
     flex-direction: column;
     gap: 8px;
   }
-  .seg-group {
+  .coriolis-subbox .seg-group,
+  .coriolis-unit-bar .seg-group {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 3px;
@@ -846,7 +847,8 @@
     border-radius: 4px;
     padding: 2px;
   }
-  .seg-btn {
+  .coriolis-subbox .seg-btn,
+  .coriolis-unit-bar .seg-btn {
     border: none;
     background: transparent;
     color: #94a3b8;
@@ -857,9 +859,36 @@
     border-radius: 3px;
     cursor: pointer;
   }
-  .seg-btn.active {
+  .coriolis-subbox .seg-btn.active,
+  .coriolis-unit-bar .seg-btn.active {
     background: #0891b2;
     color: #020617;
+  }
+  .mini-scan-prof-wrap {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #1c2c44;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mini-scan-prof-label {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .mini-scan-prof-sel {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 11px;
+    background: #070d18;
+    border: 1px solid #2a4365;
+    border-radius: 4px;
+    color: #e2e8f0;
+  }
+  .rec-tag.warn {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(120, 53, 15, 0.35);
+    color: #fde68a;
   }
   .coriolis-unit-bar {
     margin-bottom: 10px;
@@ -1039,12 +1068,21 @@
     flex-shrink: 0;
     opacity: 0.9;
   }
+  .rs485-top-btn.sim-connected {
+    border-color: rgba(168, 85, 247, 0.72);
+    background: rgba(88, 28, 135, 0.34);
+    color: #e9d5ff;
+  }
+  .rs485-top-btn.sim-connected:hover {
+    border-color: #c084fc;
+    background: rgba(88, 28, 135, 0.52);
+  }
   .rs485-modal-card {
-    max-width: 520px;
+    max-width: 720px;
   }
   .conn-mode-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 5px;
     padding: 3px;
     border-radius: 7px;
@@ -1056,9 +1094,9 @@
     border: 1px solid transparent;
     background: transparent;
     color: #94a3b8;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
-    padding: 7px 10px;
+    padding: 7px 8px;
     border-radius: 5px;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -1071,6 +1109,132 @@
     background: #13253e;
     border-color: rgba(56, 189, 248, 0.65);
     color: #e0f2fe;
+  }
+  .conn-mode-btn.sim-tab.active {
+    background: rgba(88, 28, 135, 0.35);
+    border-color: rgba(192, 132, 252, 0.72);
+    color: #f3e8ff;
+  }
+  .sim-panel-box {
+    border: 1px solid #243652;
+    border-radius: 8px;
+    background: #08101c;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .sim-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .sim-panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sim-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .sim-dev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .sim-dev-card {
+    border: 1px solid #1e2f47;
+    border-radius: 6px;
+    background: #0c1626;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sim-dev-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sim-dev-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #e2e8f0;
+  }
+  .sim-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    background: #111c2e;
+    color: #cbd5e1;
+  }
+  .sim-pill.live {
+    border-color: rgba(16, 185, 129, 0.55);
+    background: rgba(6, 78, 59, 0.32);
+    color: #6ee7b7;
+  }
+  .sim-pill.static {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(120, 53, 15, 0.28);
+    color: #fde68a;
+  }
+  .sim-pill.sw {
+    border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(12, 74, 110, 0.25);
+    color: #7dd3fc;
+  }
+  .sim-dev-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11px;
+  }
+  .sim-inline-checks {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sim-inline-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .sim-tcp-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .sim-tcp-status {
+    margin-top: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .sim-tcp-status.on {
+    color: #6ee7b7;
   }
   .tcp-info-box {
     padding: 7px 9px;
@@ -1780,7 +1944,7 @@
       </button>
     </nav>
     <div class="topbar-right">
-      <button type="button" class="rs485-top-btn" id="btnOpenRs485Modal" title="Подключение RS-485 (Modbus RTU) или Ethernet (Modbus TCP)">
+      <button type="button" class="rs485-top-btn" id="btnOpenRs485Modal" title="Подключение RS-485 (RTU), Ethernet (TCP) или Симуляция по снимку">
         <span class="dot" id="connDot"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
         <span class="status-text" id="connText">RS-485 / TCP: Отключено</span>
@@ -1953,6 +2117,10 @@
             <select id="vfdScanSelect"></select>
             <button type="button" class="btn-small" id="btnVfdScanApplySel">Выбрать</button>
           </div>
+          <div class="mini-scan-prof-wrap" id="vfdScanOverrideWrap" style="margin-top:6px;">
+            <span class="mini-scan-prof-label">Профиль ЧРП (можно выбрать вручную):</span>
+            <select id="vfdScanOverrideProfile" class="mini-scan-prof-sel"></select>
+          </div>
         </div>
         <div class="mini-scan-list hidden" id="vfdScanList"></div>
       </section>
@@ -2007,8 +2175,8 @@
                   <!-- Корпус ЧРП -->
                   <rect x="6" y="5" width="80" height="110" rx="6" fill="url(#vfdChassis)" stroke="#3b5274" stroke-width="1.4"/>
                   <!-- Верхний шильдик -->
-                  <text x="14" y="16" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="7.5" font-weight="800">ONI</text>
-                  <text x="78" y="16" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="6.5">A650</text>
+                  <text id="vfdSvgBrand" x="14" y="16" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-size="7.5" font-weight="800">ONI</text>
+                  <text id="vfdSvgModel" x="78" y="16" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="6.5">A650</text>
                   <!-- Панель оператора (пульт) -->
                   <rect x="12" y="20" width="68" height="44" rx="3.5" fill="url(#vfdBezel)" stroke="#293b56" stroke-width="1"/>
                   <!-- Цифровой LED-экран -->
@@ -2236,6 +2404,7 @@
           <span class="target-tag" id="vfdParamsTargetBadge">Цель: ЧРП · Slave ID 1</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-small db-btn-accent" id="btnOpenSimFromParams" title="Снять снимок регистров для офлайн-симуляции или открыть виртуальную шину">Снимок / Симуляция</button>
           <button type="button" class="btn-small" id="btnExportParamsJson">Экспорт JSON (бэкап)</button>
           <button type="button" class="btn-small" id="btnExportParamsCsv">Экспорт CSV (протокол)</button>
           <button type="button" class="btn-small" id="btnImportParamsJson">Загрузить JSON ЧРП</button>
@@ -3127,13 +3296,16 @@
 <!-- Скрытый input для импорта JSON-базы устройств -->
 <input type="file" id="dbImportFileInput" accept=".json,application/json" class="hidden" />
 
-<!-- Модальное окно: Подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP) -->
+<!-- Скрытый input для импорта JSON-снимков виртуальной шины -->
+<input type="file" id="simImportFileInput" accept=".json,application/json" multiple class="hidden" />
+
+<!-- Модальное окно: Подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP) / Симуляция (Снимок) -->
 <div class="db-modal-backdrop hidden" id="rs485ModalBackdrop" role="dialog" aria-modal="true">
   <div class="db-modal rs485-modal-card">
     <div class="db-modal-head">
       <div>
-        <h3 id="connModalTitle">Подключение Modbus (RS-485 / TCP)</h3>
-        <div class="db-modal-sub">Общий канал связи для ЧРП, датчиков Modbus, параметров и сканера.</div>
+        <h3 id="connModalTitle">Подключение Modbus (RS-485 / TCP / Симуляция)</h3>
+        <div class="db-modal-sub">Общий канал связи для ЧРП, датчиков Modbus, параметров, сканера и офлайн-симуляции по снимкам.</div>
       </div>
       <button type="button" class="btn-small" id="btnRs485CloseX">✕</button>
     </div>
@@ -3141,6 +3313,7 @@
       <div class="conn-mode-tabs">
         <button type="button" class="conn-mode-btn active" id="btnConnTabRtu">RS-485 (Modbus RTU)</button>
         <button type="button" class="conn-mode-btn" id="btnConnTabTcp">Ethernet (Modbus TCP)</button>
+        <button type="button" class="conn-mode-btn sim-tab" id="btnConnTabSim">Симуляция (Снимок)</button>
       </div>
 
       <div id="connRtuFields">
@@ -3207,6 +3380,88 @@
         </div>
         <div class="tcp-info-box">
           Стандартный порт Modbus TCP — <strong>502</strong>. Для прямых Ethernet-устройств Unit ID обычно <strong>1</strong> или <strong>255</strong>; для шлюзов TCP→RS-485 — это Slave ID прибора на шине. Не знаете IP? Откройте <strong>Сканер Modbus → Поиск по IP</strong>.
+        </div>
+      </div>
+
+      <!-- Вкладка 3: Офлайн-симуляция (Вариант А + Вариант Б + Вариант В) -->
+      <div id="connSimFields" class="hidden">
+        <!-- Блок A+B: Виртуальная шина и снимки -->
+        <div class="sim-panel-box">
+          <div class="sim-panel-head">
+            <div class="sim-panel-title">
+              <span>1. Виртуальная шина (Вариант А + Б)</span>
+              <span class="sim-pill" id="simDevCountBadge">0 устр.</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn-small" id="btnSimImportJson">Импорт .json</button>
+              <button type="button" class="btn-small" id="btnSimExportAll">Экспорт всех (.json)</button>
+              <button type="button" class="btn-small btn-danger-outline" id="btnSimClearAll">Очистить</button>
+            </div>
+          </div>
+          <div class="sim-toolbar">
+            <button type="button" class="btn-small" id="btnSimTplOni">+ ONI A650 (ID 5)</button>
+            <button type="button" class="btn-small" id="btnSimTplSensor">+ Датчик LFT2800 (ID 10)</button>
+            <button type="button" class="btn-small db-btn-accent" id="btnSimTplWarehouse">+ Стенд склада (ID 2,3,4 + 10)</button>
+          </div>
+          <div class="sim-dev-list" id="simDeviceList">
+            <div class="hint" style="padding:6px 4px;">Загрузка списка виртуальных устройств...</div>
+          </div>
+        </div>
+
+        <!-- Блок снятия снимка с реального прибора -->
+        <div class="sim-panel-box">
+          <div class="sim-panel-head">
+            <div class="sim-panel-title">2. Снять снимок регистров с подключённого прибора (COM / TCP → .json)</div>
+            <button type="button" class="btn-small db-btn-accent hidden" id="btnSimCapDownload">Скачать .json</button>
+          </div>
+          <div class="grid-3" style="gap:6px;">
+            <div class="field" style="margin:0;">
+              <label for="simCapSlaveId">Slave ID прибора</label>
+              <input type="number" id="simCapSlaveId" min="1" max="247" value="5" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="simCapName">Название снимка</label>
+              <input type="text" id="simCapName" placeholder="Напр. ONI A650 Склад №1" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="simCapKind">Тип прибора</label>
+              <select id="simCapKind">
+                <option value="vfd">ЧРП (инвертор)</option>
+                <option value="sensor">Датчик Modbus</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" style="margin-top:6px;margin-bottom:6px;">
+            <label for="simCapRanges">Диапазоны чтения (безопасно по 1 регистру / Single WORD)</label>
+            <input type="text" id="simCapRanges" value="03:0x0000-0x002F, 03:0x2100-0x2105, 03:0x3000-0x300F" />
+          </div>
+          <div class="sim-dev-actions" style="margin-bottom:6px;">
+            <div class="sim-inline-checks">
+              <label class="check-line"><input type="checkbox" id="simCapLive" checked /><span>Живой ЧРП (Вариант Б)</span></label>
+              <label class="check-line"><input type="checkbox" id="simCapAutoLoad" checked /><span>Сразу на вирт. шину</span></label>
+            </div>
+            <div class="sim-inline-btns">
+              <button type="button" class="btn-primary btn-small" id="btnSimCapStart">Снять снимок</button>
+              <button type="button" class="btn-danger-outline btn-small hidden" id="btnSimCapStop">Стоп</button>
+            </div>
+          </div>
+          <div class="progress-wrap"><div class="progress-fill" id="simCapFill"></div></div>
+          <div class="hint" id="simCapInfo" style="margin-top:4px;">Подключитесь к реальному COM/TCP прибору и нажмите «Снять снимок» — программа считает рабочие регистры, паспорт FC43 и определит Single WORD.</div>
+        </div>
+
+        <!-- Блок C: Локальный Modbus TCP Slave сервер -->
+        <div class="sim-panel-box" style="margin-bottom:8px;">
+          <div class="sim-panel-head" style="margin-bottom:6px;">
+            <div class="sim-panel-title">3. Локальный Modbus TCP-сервер (Вариант В — для ПЛК LS Electric / SCADA)</div>
+            <span class="sim-pill" id="simTcpBadge">Остановлен</span>
+          </div>
+          <div class="sim-tcp-row">
+            <input type="text" id="simTcpBindAddr" value="0.0.0.0:502" style="width:160px;font-family:var(--mono);" placeholder="0.0.0.0:502" />
+            <button type="button" class="btn-small" id="btnSimTcpPreset502">:502</button>
+            <button type="button" class="btn-small" id="btnSimTcpPreset5020">:5020</button>
+            <button type="button" class="btn-primary btn-small" id="btnSimTcpToggle" style="margin-left:auto;">Запустить TCP-сервер</button>
+          </div>
+          <div class="sim-tcp-status" id="simTcpStatus">Сервер остановлен. Внешние клиенты (ПЛК, SCADA, Modbus Poll) смогут обращаться к вашим снимкам по Modbus TCP (Unit ID = Slave ID снимка).</div>
         </div>
       </div>
 
@@ -3807,9 +4062,18 @@
   let lastConnCfg = null;
   let selectedConnMode = 'rtu';
   let activeConnMode = 'rtu';
+  let simLastState = { devices: [], tcpRunning: false, tcpBindAddr: '0.0.0.0:502', tcpClients: 0, tcpRequests: 0 };
+  let simPollTimer = null;
+  let simCapTimer = null;
+  let simLastCapturedSnapshot = null;
 
   function formatConnLine(c, vfdId, sId) {
     if (!c) return 'RS-485 / TCP: Отключено';
+    if (c.connectionMode === 'sim') {
+      const cnt = (simLastState && Array.isArray(simLastState.devices)) ? simLastState.devices.length : 0;
+      const tcpTag = simLastState && simLastState.tcpRunning ? ` · TCP ${simLastState.tcpBindAddr}` : '';
+      return `SIM (${cnt} устр.)${tcpTag} · ЧРП ${vfdId} · Датч. ${sId}`;
+    }
     if (c.connectionMode === 'tcp') {
       const host = c.tcpHost || '192.168.1.10';
       const port = c.tcpPort || 502;
@@ -3822,28 +4086,32 @@
     const btn = $('btnConnect');
     const secBtn = $('btnDisconnectSecondary');
     const sameMode = isConnected && activeConnMode === selectedConnMode;
+    const modeLabel = selectedConnMode === 'tcp' ? 'TCP' : (selectedConnMode === 'sim' ? 'Симуляцию' : 'RS-485');
     if (sameMode) {
-      btn.textContent = selectedConnMode === 'tcp' ? 'Отключить TCP' : 'Отключиться';
+      btn.textContent = selectedConnMode === 'tcp' ? 'Отключить TCP' : (selectedConnMode === 'sim' ? 'Остановить симуляцию' : 'Отключиться');
       btn.className = 'btn-danger-outline';
       if (secBtn) secBtn.classList.add('hidden');
     } else if (isConnected && activeConnMode !== selectedConnMode) {
-      btn.textContent = selectedConnMode === 'tcp' ? 'Переключиться на TCP' : 'Переключиться на RS-485';
+      btn.textContent = `Переключиться на ${modeLabel}`;
       btn.className = 'btn-primary';
       if (secBtn) secBtn.classList.remove('hidden');
     } else {
-      btn.textContent = selectedConnMode === 'tcp' ? 'Подключиться (TCP)' : 'Подключиться (RS-485)';
+      btn.textContent = selectedConnMode === 'sim' ? 'Подключиться к виртуальной шине' : `Подключиться (${modeLabel})`;
       btn.className = 'btn-primary';
       if (secBtn) secBtn.classList.add('hidden');
     }
   }
 
   function setConnModalTab(mode) {
-    selectedConnMode = mode === 'tcp' ? 'tcp' : 'rtu';
+    selectedConnMode = mode === 'tcp' ? 'tcp' : (mode === 'sim' ? 'sim' : 'rtu');
     const isTcp = selectedConnMode === 'tcp';
-    if ($('btnConnTabRtu')) $('btnConnTabRtu').classList.toggle('active', !isTcp);
+    const isSim = selectedConnMode === 'sim';
+    if ($('btnConnTabRtu')) $('btnConnTabRtu').classList.toggle('active', selectedConnMode === 'rtu');
     if ($('btnConnTabTcp')) $('btnConnTabTcp').classList.toggle('active', isTcp);
-    if ($('connRtuFields')) $('connRtuFields').classList.toggle('hidden', isTcp);
+    if ($('btnConnTabSim')) $('btnConnTabSim').classList.toggle('active', isSim);
+    if ($('connRtuFields')) $('connRtuFields').classList.toggle('hidden', selectedConnMode !== 'rtu');
     if ($('connTcpFields')) $('connTcpFields').classList.toggle('hidden', !isTcp);
+    if ($('connSimFields')) $('connSimFields').classList.toggle('hidden', !isSim);
     if ($('slaveIdLabel')) $('slaveIdLabel').textContent = isTcp ? 'Unit ID ЧРП (0..255)' : 'Slave ID ЧРП (1..247)';
     if ($('slaveId')) {
       $('slaveId').min = isTcp ? '0' : '1';
@@ -3851,27 +4119,41 @@
     }
     if ($('scanSlaveIdLabel')) $('scanSlaveIdLabel').textContent = isTcp ? 'Unit ID' : 'Slave ID';
     refreshConnModalButtons();
+    if (isSim) {
+      refreshSimStatus();
+      if (!simPollTimer) simPollTimer = setInterval(refreshSimStatus, 1200);
+    } else if (simPollTimer) {
+      clearInterval(simPollTimer);
+      simPollTimer = null;
+    }
   }
 
   function updateConnUI(connected, cfg) {
     isConnected = connected;
     if (cfg) {
       lastConnCfg = cfg;
-      activeConnMode = cfg.connectionMode === 'tcp' ? 'tcp' : 'rtu';
+      activeConnMode = cfg.connectionMode === 'tcp' ? 'tcp' : (cfg.connectionMode === 'sim' ? 'sim' : 'rtu');
     }
     $('connDot').classList.toggle('on', connected);
     $('connText').classList.toggle('on', connected);
     const topBtn = $('btnOpenRs485Modal');
-    if (topBtn) topBtn.classList.toggle('connected', connected);
+    if (topBtn) {
+      topBtn.classList.toggle('connected', connected && activeConnMode !== 'sim');
+      topBtn.classList.toggle('sim-connected', connected && activeConnMode === 'sim');
+    }
     if (connected && (cfg || lastConnCfg)) {
       const c = cfg || lastConnCfg;
       const sId = ($('sensorSlaveId') && parseInt($('sensorSlaveId').value, 10)) || (sensorCfg && sensorCfg.slaveId) || 1;
       $('connText').textContent = formatConnLine(c, c.slaveId, sId);
       const hint = $('sensorPortHint');
       if (hint) {
-        hint.textContent = c.connectionMode === 'tcp'
-          ? `Активная линия: Modbus TCP ${c.tcpHost}:${c.tcpPort}. Unit ID датчика независим от ЧРП.`
-          : `Активная линия: ${c.port} (${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits}). Slave ID датчика независим от ЧРП.`;
+        if (c.connectionMode === 'sim') {
+          hint.textContent = `Активная линия: Офлайн-симуляция (виртуальная шина). Slave ID датчика независим от ЧРП.`;
+        } else if (c.connectionMode === 'tcp') {
+          hint.textContent = `Активная линия: Modbus TCP ${c.tcpHost}:${c.tcpPort}. Unit ID датчика независим от ЧРП.`;
+        } else {
+          hint.textContent = `Активная линия: ${c.port} (${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits}). Slave ID датчика независим от ЧРП.`;
+        }
       }
     } else {
       $('connText').textContent = 'RS-485 / TCP: Отключено';
@@ -3884,10 +4166,30 @@
     if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
   }
 
+  function updateVfdSvgLabel(profileId) {
+    const brandEl = $('vfdSvgBrand');
+    const modelEl = $('vfdSvgModel');
+    if (!brandEl || !modelEl) return;
+    const pid = profileId || 'oni_a650';
+    if (pid === 'oni_a650') { brandEl.textContent = 'ONI'; modelEl.textContent = 'A650'; return; }
+    if (pid === 'oni_a400') { brandEl.textContent = 'ONI'; modelEl.textContent = 'A400'; return; }
+    if (pid === 'delta_vfd') { brandEl.textContent = 'DELTA'; modelEl.textContent = 'VFD'; return; }
+    if (pid === 'vesper_e2') { brandEl.textContent = 'VESPER'; modelEl.textContent = 'E2'; return; }
+    const cv = typeof getCustomVfdById === 'function' ? getCustomVfdById(pid) : null;
+    if (cv) {
+      brandEl.textContent = (cv.brand || 'VFD').slice(0, 7).toUpperCase();
+      modelEl.textContent = (cv.model || 'USR').slice(0, 7);
+      return;
+    }
+    brandEl.textContent = 'VFD';
+    modelEl.textContent = 'USER';
+  }
+
   function applyConfigToForm(cfg) {
     if (!cfg) return;
     $('vfdProfile').value = cfg.profile || 'oni_a650';
-    setConnModalTab(cfg.connectionMode === 'tcp' ? 'tcp' : 'rtu');
+    updateVfdSvgLabel(cfg.profile || 'oni_a650');
+    setConnModalTab(cfg.connectionMode === 'tcp' ? 'tcp' : (cfg.connectionMode === 'sim' ? 'sim' : 'rtu'));
     if ($('tcpHost')) $('tcpHost').value = cfg.tcpHost || '192.168.1.10';
     if ($('tcpPort')) $('tcpPort').value = String(cfg.tcpPort || 502);
     $('portManual').value = cfg.port || 'COM1';
@@ -4456,7 +4758,7 @@
   });
   $('btnRefreshPorts').addEventListener('click', refreshPorts);
 
-  $('vfdProfile').addEventListener('change', () => {
+  $('vfdProfile').addEventListener('change', async () => {
     const val = $('vfdProfile').value;
     if (val === '__add_new_vfd__' || val === 'custom') {
       openVfdDbModal(null, val === 'custom');
@@ -4464,7 +4766,7 @@
     }
     const customVfd = getCustomVfdById(val);
     if (customVfd) {
-      applyCustomVfdProfile(customVfd);
+      await applyCustomVfdProfile(customVfd);
       return;
     }
     const prof = VFD_PROFILES[val];
@@ -4476,7 +4778,13 @@
     cur.registers = { ...prof.registers };
     applyConfigToForm(cur);
     updateVfdDbControls();
-    setDiag(`Выбран профиль «${prof.name}». Нажмите «Сохранить в config.json» для закрепления.`, '');
+    const res = await api('/api/config', { method: 'POST', body: JSON.stringify(cur) });
+    if (res && res.ok) {
+      if (isConnected) updateConnUI(true, res.config || cur);
+      setDiag(`Профиль «${prof.name}» применён и синхронизирован с сервером (config.json).`, 'ok');
+    } else {
+      setDiag(`Выбран профиль «${prof.name}». Нажмите «Сохранить в config.json» для закрепления.`, '');
+    }
   });
 
   $('maxFreqHz').addEventListener('change', () => {
@@ -4487,6 +4795,7 @@
 
   $('btnConnTabRtu').addEventListener('click', () => setConnModalTab('rtu'));
   $('btnConnTabTcp').addEventListener('click', () => setConnModalTab('tcp'));
+  $('btnConnTabSim').addEventListener('click', () => setConnModalTab('sim'));
 
   async function disconnectCurrentTransport() {
     await api('/api/disconnect', { method: 'POST' });
@@ -4505,10 +4814,18 @@
     const cfg = readConfigFromForm();
     const data = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
     if (data.connected) {
+      if (data.config.connectionMode === 'sim') {
+        await refreshSimStatus();
+      }
       updateConnUI(true, data.config);
-      const okText = data.config.connectionMode === 'tcp'
-        ? `Подключено по Modbus TCP: ${data.config.tcpHost}:${data.config.tcpPort} (Unit ID ЧРП=${data.config.slaveId}).`
-        : `Подключено к ${data.config.port} (${data.config.baudRate} ${data.config.dataBits}${data.config.parity}${data.config.stopBits}, ID ЧРП=${data.config.slaveId}).`;
+      let okText = '';
+      if (data.config.connectionMode === 'sim') {
+        okText = `Подключено к офлайн-симуляции (виртуальная шина, устройств: ${(simLastState.devices || []).length}, ЧРП ID=${data.config.slaveId}).`;
+      } else if (data.config.connectionMode === 'tcp') {
+        okText = `Подключено по Modbus TCP: ${data.config.tcpHost}:${data.config.tcpPort} (Unit ID ЧРП=${data.config.slaveId}).`;
+      } else {
+        okText = `Подключено к ${data.config.port} (${data.config.baudRate} ${data.config.dataBits}${data.config.parity}${data.config.stopBits}, ID ЧРП=${data.config.slaveId}).`;
+      }
       setDiag(okText, 'ok');
       setRs485ModalBanner(okText, 'ok');
     } else {
@@ -5516,7 +5833,8 @@
         const isS = it.recognizedKind === 'sensor';
         const isV = it.recognizedKind === 'vfd';
         const col = isS ? '#34d399' : (isV ? '#38bdf8' : '#fbbf24');
-        const src = it.recognizedSource ? ` [${escapeHtml(it.recognizedSource)}]` : '';
+        const rawSrc = it.idSource || it.recognizedSource || '';
+        const src = rawSrc ? ` [${escapeHtml(rawSrc)}]` : '';
         recHtml = ` <span style="color:${col};font-weight:600;">· ${escapeHtml(it.recognizedName)}${src}</span>`;
       } else if (it.fc43Vendor || it.fc43Product) {
         recHtml = ` <span style="color:#7dd3fc;font-weight:600;">· ${escapeHtml((it.fc43Vendor + ' ' + it.fc43Product).trim())} [FC43]</span>`;
@@ -6637,7 +6955,7 @@
     setSensorDiag(`Загружен датчик из вашей базы: «${formatDeviceLabel(cs)}» (Slave ID=${sensorCfg.slaveId}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
   }
 
-  function applyCustomVfdProfile(cv, overrideSlaveId) {
+  async function applyCustomVfdProfile(cv, overrideSlaveId, skipSave) {
     lastValidVfdProfile = cv.id;
     const cur = readConfigFromForm();
     cur.profile = cv.id;
@@ -6647,6 +6965,10 @@
     cur.registers = { ...cv.registers };
     applyConfigToForm(cur);
     updateVfdDbControls();
+    if (!skipSave) {
+      const res = await api('/api/config', { method: 'POST', body: JSON.stringify(cur) });
+      if (res && res.ok && isConnected) updateConnUI(true, res.config || cur);
+    }
     setDiag(`Загружен профиль ЧРП из вашей базы: «${formatDeviceLabel(cv)}» (Slave ID=${cur.slaveId}).`, 'ok');
   }
 
@@ -7180,33 +7502,108 @@
     }
   }
 
+  function getAllVfdProfileOptions() {
+    const list = [
+      { id: '__keep__', label: 'Не менять текущий профиль (только ID)' },
+      { id: 'oni_a650', label: 'ONI A650 (0x2000 / 0x2100 / 0x3000)' },
+      { id: 'oni_a400', label: 'ONI A400' },
+      { id: 'delta_vfd', label: 'Delta VFD-M / E / MS300' },
+      { id: 'vesper_e2', label: 'Веспер E2-8300 / EI-7011' },
+    ];
+    (deviceDb.vfds || []).forEach((v) => {
+      list.push({ id: v.id, label: `★ ${formatDeviceLabel(v)}` });
+    });
+    return list;
+  }
+
+  function resolveDefaultVfdProfileForHit(it) {
+    if (it && it.manualProfileId) return it.manualProfileId;
+    const rec = (it && it.recognizedProfileId) || '';
+    if (rec && (VFD_PROFILES[rec] || getCustomVfdById(rec))) {
+      return rec;
+    }
+    return $('vfdProfile') ? ($('vfdProfile').value || 'oni_a650') : 'oni_a650';
+  }
+
+  function populateVfdOverrideSelect(sel, selectedVal) {
+    if (!sel) return;
+    const opts = getAllVfdProfileOptions();
+    sel.innerHTML = '';
+    opts.forEach((o) => {
+      const el = document.createElement('option');
+      el.value = o.id;
+      el.textContent = o.label;
+      sel.appendChild(el);
+    });
+    if (selectedVal && opts.some((o) => o.id === selectedVal)) {
+      sel.value = selectedVal;
+    } else {
+      sel.value = 'oni_a650';
+    }
+  }
+
+  function syncVfdScanOverrideSelect() {
+    const selHit = $('vfdScanSelect');
+    const selProf = $('vfdScanOverrideProfile');
+    const wrap = $('vfdScanOverrideWrap');
+    if (!selHit || !selProf || !wrap) return;
+    const idx = parseInt(selHit.value, 10);
+    const it = (!Number.isNaN(idx) && lastBusScanResults[idx]) ? lastBusScanResults[idx] : null;
+    if (!it || it.recognizedKind === 'sensor') {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    populateVfdOverrideSelect(selProf, resolveDefaultVfdProfileForHit(it));
+  }
+
   function renderSmartScanItem(it, mode) {
     const row = document.createElement('div');
     row.className = 'mini-scan-row';
     const baudTxt = it.baudRate ? ` · ${it.baudRate}` : '';
     const hasRec = Boolean(it.recognizedName || it.deviceVendor || it.deviceProduct);
     const isFc = it.idSource === 'FC43' || it.idSource === 'FC17';
-    const isCustom = (it.recognizedProfileID || '').startsWith('usr_') || (it.recognizedProfileId || '').startsWith('usr_');
     const profId = it.recognizedProfileId || '';
-    const recTagCls = isFc ? 'rec-tag fc43' : isCustom ? 'rec-tag custom' : 'rec-tag';
+    const isCustom = profId.startsWith('usr_');
+    const isLowConf = Boolean(it.confidence && it.confidence < 85 && !isFc);
+    const recTagCls = isFc ? 'rec-tag fc43' : isCustom ? 'rec-tag custom' : (isLowConf ? 'rec-tag warn' : 'rec-tag');
     const factoryStr = [it.deviceVendor, it.deviceProduct, it.deviceRevision].filter(Boolean).join(' ');
     const recLabel = it.recognizedName || factoryStr;
     const confStr = it.confidence ? ` (${it.confidence}%)` : '';
     const srcStr = it.idSource ? `${it.idSource}: ` : '';
+    const showVfdOverride = mode === 'vfd' || it.recognizedKind === 'vfd' || (!it.recognizedKind && mode !== 'sensor');
 
     row.innerHTML = `
       <div class="mini-scan-top">
         <span><strong style="color:#4ade80;">ID ${it.slaveId}</strong> · ${it.funcCode}${baudTxt} · ${it.latencyMs} мс</span>
-        <button type="button" class="btn-small db-btn-accent">${profId ? 'Применить' : 'Выбрать'}</button>
+        <button type="button" class="btn-small db-btn-accent btn-mini-apply">${profId || showVfdOverride ? 'Применить' : 'Выбрать'}</button>
       </div>
       ${hasRec ? `
       <div class="mini-scan-rec">
         <span class="${recTagCls}">${escapeHtml(srcStr + recLabel + confStr)}</span>
         ${factoryStr && factoryStr !== recLabel ? `<span style="color:#94a3b8;">${escapeHtml(factoryStr)}</span>` : ''}
       </div>` : ''}
+      ${showVfdOverride ? `
+      <div class="mini-scan-prof-wrap">
+        <span class="mini-scan-prof-label">${isLowConf ? 'Низкая уверенность — выберите модель ЧРП вручную:' : 'Модель ЧРП (можно сменить вручную):'}</span>
+        <select class="mini-scan-prof-sel"></select>
+      </div>` : ''}
     `;
 
-    row.querySelector('button').addEventListener('click', () => applySmartScanHit(it, mode, false));
+    const profSel = row.querySelector('.mini-scan-prof-sel');
+    if (profSel) {
+      populateVfdOverrideSelect(profSel, resolveDefaultVfdProfileForHit(it));
+      profSel.addEventListener('change', async () => {
+        it.manualProfileId = profSel.value;
+        syncVfdScanOverrideSelect();
+        await applySmartScanHit(it, 'vfd', false, profSel.value);
+      });
+    }
+
+    row.querySelector('.btn-mini-apply').addEventListener('click', () => {
+      const chosenProf = profSel ? profSel.value : undefined;
+      applySmartScanHit(it, mode, false, chosenProf);
+    });
     return row;
   }
 
@@ -7227,7 +7624,13 @@
 
   function formatScanOptionLabel(it) {
     const kindTxt = it.recognizedKind === 'vfd' ? 'ЧРП' : (it.recognizedKind === 'sensor' ? 'Датчик' : 'Неизв.');
-    const nameTxt = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ') || it.funcCode;
+    let nameTxt = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ') || it.funcCode;
+    if (it.manualProfileId && it.manualProfileId !== '__keep__') {
+      const mProf = VFD_PROFILES[it.manualProfileId];
+      const mCust = getCustomVfdById(it.manualProfileId);
+      if (mProf) nameTxt = mProf.name;
+      else if (mCust) nameTxt = formatDeviceLabel(mCust);
+    }
     const baudTxt = it.baudRate ? ` · ${it.baudRate}` : '';
     return `ID ${it.slaveId} · ${kindTxt} · ${nameTxt}${baudTxt}`;
   }
@@ -7263,13 +7666,14 @@
         sel.value = prevIdx;
       }
     });
+    syncVfdScanOverrideSelect();
   }
 
-  async function applySmartScanHit(it, fallbackMode, allowSwitchTab) {
+  async function applySmartScanHit(it, fallbackMode, allowSwitchTab, overrideProfileId) {
     if (!it) return;
     await switchBaudIfNeeded(it.baudRate);
-    const profId = it.recognizedProfileId || '';
-    const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
+    const chosenOverride = overrideProfileId !== undefined ? overrideProfileId : it.manualProfileId;
+    const profId = chosenOverride !== undefined ? chosenOverride : (it.recognizedProfileId || '');
     const targetMode = (allowSwitchTab && (it.recognizedKind === 'vfd' || it.recognizedKind === 'sensor'))
       ? it.recognizedKind
       : fallbackMode;
@@ -7277,27 +7681,40 @@
     if (targetMode === 'vfd') {
       if (allowSwitchTab) switchTab('hmi');
       $('slaveId').value = String(it.slaveId);
-      if (profId) {
+      let appliedName = '';
+      if (profId && profId !== '__keep__') {
         const cv = getCustomVfdById(profId);
         if (cv) {
-          applyCustomVfdProfile(cv, it.slaveId);
+          await applyCustomVfdProfile(cv, it.slaveId, true);
+          appliedName = formatDeviceLabel(cv);
         } else if (VFD_PROFILES[profId]) {
+          lastValidVfdProfile = profId;
           const cur = readConfigFromForm();
           cur.profile = profId;
           cur.slaveId = it.slaveId;
           cur.maxFreqHz = VFD_PROFILES[profId].maxFreqHz;
           cur.registers = { ...VFD_PROFILES[profId].registers };
           applyConfigToForm(cur);
+          updateVfdDbControls();
+          appliedName = VFD_PROFILES[profId].name;
         }
+      } else {
+        const cur = readConfigFromForm();
+        cur.slaveId = it.slaveId;
+        applyConfigToForm(cur);
+        appliedName = 'текущий профиль сохранён';
       }
       const cfg = readConfigFromForm();
-      await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
-      setDiag(`Выбран ЧРП ID=${it.slaveId}${recLabel ? ` (${recLabel})` : ''}${it.baudRate ? `, ${it.baudRate} бод` : ''}. Нажмите «ПРОВЕРКА СВЯЗИ».`, 'ok');
+      const res = await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+      if (isConnected) updateConnUI(true, (res && res.config) || cfg);
+      const labelTxt = appliedName || it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
+      setDiag(`Выбран ЧРП ID=${it.slaveId}${labelTxt ? ` (${labelTxt})` : ''}${it.baudRate ? `, ${it.baudRate} бод` : ''}. Нажмите «ПРОВЕРКА СВЯЗИ».`, 'ok');
     } else {
+      const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
       if (allowSwitchTab) switchTab('sensors');
       $('sensorSlaveId').value = String(it.slaveId);
       sensorCfg.slaveId = it.slaveId;
-      if (profId) {
+      if (profId && profId !== '__keep__') {
         const cs = getCustomSensorById(profId);
         if (cs) {
           applyCustomSensorProfile(cs, it.slaveId);
@@ -7316,6 +7733,9 @@
           applySensorConfigToForm();
         }
       }
+      const cfg = readConfigFromForm();
+      const res = await api('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+      if (isConnected) updateConnUI(true, (res && res.config) || cfg);
       setSensorDiag(`Выбран датчик ID=${it.slaveId}${recLabel ? ` (${recLabel})` : ''}${it.baudRate ? `, ${it.baudRate} бод` : ''}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
     }
   }
@@ -7353,6 +7773,7 @@
       const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
       const srcTxt = it.idSource ? `${it.idSource}${it.confidence ? ` ${it.confidence}%` : ''}` : '';
       const passportTxt = [it.deviceVendor, it.deviceProduct, it.deviceRevision].filter(Boolean).join(' ').trim();
+      const allowVfdChoice = kind !== 'sensor';
 
       row.innerHTML = `
         <div class="scan-sum-left">
@@ -7366,6 +7787,11 @@
             ${srcTxt ? `<span class="rec-tag" style="margin-left:5px;">${escapeHtml(srcTxt)}</span>` : ''}
           </div>
           ${passportTxt && passportTxt !== recLabel ? `<div class="hint" style="margin:0;font-family:var(--mono);font-size:10px;">Паспорт: ${escapeHtml(passportTxt)}</div>` : ''}
+          ${allowVfdChoice ? `
+          <div style="margin-top:5px;display:flex;align-items:center;gap:6px;">
+            <span class="mini-scan-prof-label" style="white-space:nowrap;">Профиль ЧРП:</span>
+            <select class="mini-scan-prof-sel sum-prof-sel" style="max-width:260px;"></select>
+          </div>` : ''}
         </div>
         <div class="scan-sum-actions">
           <button type="button" class="btn-small db-btn-accent btn-sum-select">Выбрать</button>
@@ -7373,8 +7799,18 @@
         </div>
       `;
 
+      const sumProfSel = row.querySelector('.sum-prof-sel');
+      if (sumProfSel) {
+        populateVfdOverrideSelect(sumProfSel, resolveDefaultVfdProfileForHit(it));
+        sumProfSel.addEventListener('change', () => {
+          it.manualProfileId = sumProfSel.value;
+          syncVfdScanOverrideSelect();
+        });
+      }
+
       row.querySelector('.btn-sum-select').addEventListener('click', async () => {
-        await applySmartScanHit(it, lastBusScanOrigin, true);
+        const chosenProf = sumProfSel ? sumProfSel.value : undefined;
+        await applySmartScanHit(it, allowVfdChoice ? 'vfd' : lastBusScanOrigin, true, chosenProf);
         closeScanSummaryModal();
       });
 
@@ -7442,7 +7878,10 @@
   $('btnVfdScanApplySel').addEventListener('click', () => {
     const idx = parseInt($('vfdScanSelect').value, 10);
     if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
-      applySmartScanHit(lastBusScanResults[idx], 'vfd', true);
+      const overrideProf = $('vfdScanOverrideProfile') && !$('vfdScanOverrideWrap').classList.contains('hidden')
+        ? $('vfdScanOverrideProfile').value
+        : undefined;
+      applySmartScanHit(lastBusScanResults[idx], 'vfd', true, overrideProf);
     }
   });
   $('btnSensorScanApplySel').addEventListener('click', () => {
@@ -7452,9 +7891,16 @@
     }
   });
   $('vfdScanSelect').addEventListener('change', () => {
+    syncVfdScanOverrideSelect();
+  });
+  $('vfdScanOverrideProfile').addEventListener('change', async () => {
     const idx = parseInt($('vfdScanSelect').value, 10);
+    const profVal = $('vfdScanOverrideProfile').value;
     if (!Number.isNaN(idx) && lastBusScanResults[idx]) {
-      applySmartScanHit(lastBusScanResults[idx], 'vfd', false);
+      lastBusScanResults[idx].manualProfileId = profVal;
+      const cards = $('vfdScanList') ? $('vfdScanList').querySelectorAll('.mini-scan-prof-sel') : [];
+      if (cards[idx]) cards[idx].value = profVal;
+      await applySmartScanHit(lastBusScanResults[idx], 'vfd', false, profVal);
     }
   });
   $('sensorScanSelect').addEventListener('change', () => {
@@ -7610,16 +8056,365 @@
     setSensorDiag(`Экспортирован CSV-журнал датчика (${sensorTrendPoints.length} замеров).`, 'ok');
   });
 
-  // Модальное окно подключения RS-485
-  function openRs485Modal() {
+  // === Виртуальная шина, Снимки регистров и Локальный Modbus TCP-сервер (Варианты А + Б + В) ===
+  function renderSimStatusUI(st) {
+    if (!st) return;
+    simLastState = st;
+    const devs = Array.isArray(st.devices) ? st.devices : [];
+    if ($('simDevCountBadge')) $('simDevCountBadge').textContent = `${devs.length} устр.`;
+    if (isConnected && activeConnMode === 'sim') {
+      const c = lastConnCfg || readConfigFromForm();
+      const sId = ($('sensorSlaveId') && parseInt($('sensorSlaveId').value, 10)) || (sensorCfg && sensorCfg.slaveId) || 1;
+      $('connText').textContent = formatConnLine(c, c.slaveId, sId);
+    }
+
+    // TCP Slave Server UI (Вариант В)
+    const tcpOn = Boolean(st.tcpRunning);
+    if ($('simTcpBadge')) {
+      $('simTcpBadge').textContent = tcpOn ? 'Запущен' : 'Остановлен';
+      $('simTcpBadge').className = 'sim-pill ' + (tcpOn ? 'live' : '');
+    }
+    if ($('btnSimTcpToggle')) {
+      $('btnSimTcpToggle').textContent = tcpOn ? 'Остановить TCP-сервер' : 'Запустить TCP-сервер';
+      $('btnSimTcpToggle').className = tcpOn ? 'btn-danger-outline btn-small' : 'btn-primary btn-small';
+    }
+    if ($('simTcpStatus')) {
+      $('simTcpStatus').className = 'sim-tcp-status' + (tcpOn ? ' on' : '');
+      $('simTcpStatus').textContent = tcpOn
+        ? `Активен на ${st.tcpBindAddr} · Подключённых клиентов: ${st.tcpClients || 0} · Обработано запросов: ${st.tcpRequests || 0}`
+        : 'Сервер остановлен. Внешние клиенты (ПЛК LS Electric, SCADA, Modbus Poll) смогут обращаться к вашим снимкам по Modbus TCP (Unit ID = Slave ID снимка).';
+    }
+
+    // Device list (Варианты А + Б)
+    const listEl = $('simDeviceList');
+    if (!listEl) return;
+    if (devs.length === 0) {
+      listEl.innerHTML = '<div class="hint" style="padding:8px 6px;">Виртуальная шина пуста. Добавьте шаблон ONI A650 / Стенд склада или загрузите .json снимок реального прибора.</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    devs.forEach((d) => {
+      const card = document.createElement('div');
+      card.className = 'sim-dev-card';
+
+      const top = document.createElement('div');
+      top.className = 'sim-dev-top';
+
+      const meta = document.createElement('div');
+      meta.className = 'sim-dev-meta';
+      const kindLbl = d.kind === 'sensor' ? 'Датчик' : 'ЧРП';
+      const modePill = d.livePhysics
+        ? `<span class="sim-pill live">Живой ЧРП (Вар. Б)</span>`
+        : `<span class="sim-pill static">Статика (Вар. А)</span>`;
+      const swPill = d.singleWordOnly ? `<span class="sim-pill sw">Single WORD</span>` : '';
+      const hzInfo = d.kind === 'vfd' && d.livePhysics
+        ? `<span class="sim-pill" style="color:#22d3ee;">${d.running ? 'RUN' : 'STOP'} ${Number(d.actualHz || 0).toFixed(1)} Гц</span>`
+        : '';
+      meta.innerHTML = `<strong>ID ${d.slaveId}</strong> · <span>${escapeHtml(d.name || d.profile || kindLbl)}</span> ${modePill} ${swPill} ${hzInfo} <span style="color:var(--muted);font-size:10.5px;">(HR: ${d.holdingCount || 0}, IR: ${d.inputCount || 0})</span>`;
+      top.appendChild(meta);
+      card.appendChild(top);
+
+      const act = document.createElement('div');
+      act.className = 'sim-dev-actions';
+
+      const checks = document.createElement('div');
+      checks.className = 'sim-inline-checks';
+
+      if (d.kind === 'vfd') {
+        const lblLive = document.createElement('label');
+        lblLive.className = 'check-line';
+        const cbLive = document.createElement('input');
+        cbLive.type = 'checkbox';
+        cbLive.checked = Boolean(d.livePhysics);
+        cbLive.addEventListener('change', async () => {
+          const r = await api('/api/sim/devices/update', {
+            method: 'POST',
+            body: JSON.stringify({ slaveId: d.slaveId, livePhysics: cbLive.checked }),
+          });
+          if (r && r.ok) refreshSimStatus();
+        });
+        lblLive.appendChild(cbLive);
+        const spLive = document.createElement('span');
+        spLive.textContent = 'Живая физика';
+        lblLive.appendChild(spLive);
+        checks.appendChild(lblLive);
+      }
+
+      const lblSw = document.createElement('label');
+      lblSw.className = 'check-line';
+      const cbSw = document.createElement('input');
+      cbSw.type = 'checkbox';
+      cbSw.checked = Boolean(d.singleWordOnly);
+      cbSw.addEventListener('change', async () => {
+        const r = await api('/api/sim/devices/update', {
+          method: 'POST',
+          body: JSON.stringify({ slaveId: d.slaveId, singleWordOnly: cbSw.checked }),
+        });
+        if (r && r.ok) refreshSimStatus();
+      });
+      lblSw.appendChild(cbSw);
+      const spSw = document.createElement('span');
+      spSw.textContent = 'Single WORD';
+      lblSw.appendChild(spSw);
+      checks.appendChild(lblSw);
+
+      act.appendChild(checks);
+
+      const btns = document.createElement('div');
+      btns.className = 'sim-inline-btns';
+
+      const btnUse = document.createElement('button');
+      btnUse.type = 'button';
+      btnUse.className = 'btn-small';
+      btnUse.textContent = d.kind === 'sensor' ? 'В Датчики' : 'Выбрать ID';
+      btnUse.addEventListener('click', () => {
+        if (d.kind === 'sensor') {
+          if ($('sensorSlaveId')) $('sensorSlaveId').value = String(d.slaveId);
+          if (sensorCfg) sensorCfg.slaveId = d.slaveId;
+          setRs485ModalBanner(`Выбран Slave ID датчика = ${d.slaveId}.`, 'ok');
+        } else {
+          $('slaveId').value = String(d.slaveId);
+          if (d.profile && VFD_PROFILES[d.profile]) {
+            $('vfdProfile').value = d.profile;
+            $('vfdProfile').dispatchEvent(new Event('change'));
+          }
+          setRs485ModalBanner(`Выбран Slave ID ЧРП = ${d.slaveId} (${d.name}).`, 'ok');
+        }
+      });
+      btns.appendChild(btnUse);
+
+      const btnExp = document.createElement('button');
+      btnExp.type = 'button';
+      btnExp.className = 'btn-small';
+      btnExp.textContent = 'Скачать .json';
+      btnExp.addEventListener('click', async () => {
+        const r = await api(`/api/sim/devices/export?slaveId=${d.slaveId}`);
+        if (r && r.ok && r.snapshot) {
+          const safeName = (d.name || `device_id${d.slaveId}`).replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_');
+          downloadFile(`snapshot_id${d.slaveId}_${safeName}.json`, JSON.stringify(r.snapshot, null, 2), 'application/json');
+        }
+      });
+      btns.appendChild(btnExp);
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'btn-small btn-danger-outline';
+      btnDel.textContent = '✕';
+      btnDel.title = 'Удалить с виртуальной шины';
+      btnDel.addEventListener('click', async () => {
+        const r = await api('/api/sim/devices/delete', { method: 'POST', body: JSON.stringify({ slaveId: d.slaveId }) });
+        if (r && r.ok) refreshSimStatus();
+      });
+      btns.appendChild(btnDel);
+
+      act.appendChild(btns);
+      card.appendChild(act);
+      listEl.appendChild(card);
+    });
+  }
+
+  async function refreshSimStatus() {
+    try {
+      const st = await api('/api/sim/status');
+      if (st && st.ok !== false) renderSimStatusUI(st);
+    } catch (_) {}
+  }
+
+  async function loadSimTemplate(template, slaveId, replace) {
+    const res = await api('/api/sim/devices/load', {
+      method: 'POST',
+      body: JSON.stringify({ template, slaveId, replace: Boolean(replace) }),
+    });
+    if (res && res.ok) {
+      await refreshSimStatus();
+      setRs485ModalBanner(`На виртуальную шину добавлен шаблон (${res.loaded} устр.).`, 'ok');
+    } else {
+      setRs485ModalBanner((res && res.error) || 'Ошибка загрузки шаблона.', 'err');
+    }
+  }
+
+  $('btnSimTplOni').addEventListener('click', () => loadSimTemplate('oni_a650', 5, false));
+  $('btnSimTplSensor').addEventListener('click', () => loadSimTemplate('sensor_lft2800', 10, false));
+  $('btnSimTplWarehouse').addEventListener('click', () => loadSimTemplate('warehouse_demo', 2, true));
+  $('btnSimClearAll').addEventListener('click', async () => {
+    const res = await api('/api/sim/devices/delete', { method: 'POST', body: JSON.stringify({ all: true }) });
+    if (res && res.ok) {
+      await refreshSimStatus();
+      setRs485ModalBanner('Виртуальная шина очищена.', '');
+    }
+  });
+  $('btnSimExportAll').addEventListener('click', async () => {
+    const r = await api('/api/sim/devices/export?slaveId=all');
+    if (r && r.ok && Array.isArray(r.snapshots) && r.snapshots.length > 0) {
+      downloadFile(`virtual_bus_snapshots_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ format: 'modbus-vfd-lab-bus', version: 1, snapshots: r.snapshots }, null, 2), 'application/json');
+      setRs485ModalBanner(`Экспортировано снимков: ${r.snapshots.length}.`, 'ok');
+    } else {
+      setRs485ModalBanner('На виртуальной шине нет устройств для экспорта.', 'err');
+    }
+  });
+  $('btnSimImportJson').addEventListener('click', () => {
+    $('simImportFileInput').value = '';
+    $('simImportFileInput').click();
+  });
+  $('simImportFileInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const allSnaps = [];
+    for (const f of files) {
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (Array.isArray(parsed)) {
+          allSnaps.push(...parsed);
+        } else if (parsed && Array.isArray(parsed.snapshots)) {
+          allSnaps.push(...parsed.snapshots);
+        } else if (parsed && typeof parsed === 'object' && (parsed.holding || parsed.input)) {
+          allSnaps.push(parsed);
+        }
+      } catch (err) {
+        setRs485ModalBanner(`Ошибка чтения файла ${f.name}: ${err.message}`, 'err');
+        return;
+      }
+    }
+    if (allSnaps.length === 0) {
+      setRs485ModalBanner('В выбранных файлах не найдено корректных JSON-снимков.', 'err');
+      return;
+    }
+    const res = await api('/api/sim/devices/load', {
+      method: 'POST',
+      body: JSON.stringify({ snapshots: allSnaps, replace: false }),
+    });
+    if (res && res.ok) {
+      await refreshSimStatus();
+      setRs485ModalBanner(`Импортировано снимков на виртуальную шину: ${res.loaded}.`, 'ok');
+    } else {
+      setRs485ModalBanner((res && res.error) || 'Не удалось импортировать снимки.', 'err');
+    }
+  });
+
+  // Локальный Modbus TCP Slave сервер (Вариант В)
+  $('btnSimTcpPreset502').addEventListener('click', () => { $('simTcpBindAddr').value = '0.0.0.0:502'; });
+  $('btnSimTcpPreset5020').addEventListener('click', () => { $('simTcpBindAddr').value = '127.0.0.1:5020'; });
+  $('btnSimTcpToggle').addEventListener('click', async () => {
+    if (simLastState && simLastState.tcpRunning) {
+      const st = await api('/api/sim/tcp-server/stop', { method: 'POST' });
+      renderSimStatusUI(st);
+      setRs485ModalBanner('Локальный Modbus TCP-сервер остановлен.', '');
+    } else {
+      const bindAddr = ($('simTcpBindAddr').value || '0.0.0.0:502').trim();
+      const st = await api('/api/sim/tcp-server/start', {
+        method: 'POST',
+        body: JSON.stringify({ bindAddr }),
+      });
+      if (st && st.ok === false) {
+        setRs485ModalBanner(st.error || 'Не удалось запустить TCP-сервер.', 'err');
+      } else {
+        renderSimStatusUI(st);
+        setRs485ModalBanner(`Локальный Modbus TCP-сервер запущен на ${st.tcpBindAddr}.`, 'ok');
+      }
+    }
+  });
+
+  // Снятие снимка регистров с подключённого реального прибора
+  $('simCapKind').addEventListener('change', () => {
+    const isSensor = $('simCapKind').value === 'sensor';
+    $('simCapRanges').value = isSensor
+      ? '03:0x0000-0x002F, 04:0x0000-0x001F'
+      : '03:0x0000-0x002F, 03:0x2100-0x2105, 03:0x3000-0x300F';
+    $('simCapLive').checked = !isSensor;
+  });
+
+  async function pollSimCapture() {
+    const st = await api('/api/sim/capture/status');
+    if (!st) return;
+    const pct = st.total > 0 ? Math.min(100, Math.round((st.progress * 100) / st.total)) : 0;
+    $('simCapFill').style.width = pct + '%';
+    $('btnSimCapStart').disabled = Boolean(st.running);
+    $('btnSimCapStop').classList.toggle('hidden', !st.running);
+    if (st.error) {
+      $('simCapInfo').textContent = 'Ошибка: ' + st.error;
+    } else {
+      $('simCapInfo').textContent = `${st.currentLabel || ''} (${st.progress || 0}/${st.total || 0}, ${pct}%)`;
+    }
+    if (st.snapshot) {
+      simLastCapturedSnapshot = st.snapshot;
+      $('btnSimCapDownload').classList.remove('hidden');
+    }
+    if (!st.running) {
+      clearInterval(simCapTimer);
+      simCapTimer = null;
+      await refreshSimStatus();
+    }
+  }
+
+  $('btnSimCapStart').addEventListener('click', async () => {
+    if (!isConnected) {
+      setRs485ModalBanner('Для снятия снимка сначала подключитесь к реальному COM-порту или Modbus TCP.', 'err');
+      return;
+    }
+    stopAutoPoll();
+    stopSensorAutoPoll();
+    const res = await api('/api/sim/capture/start', {
+      method: 'POST',
+      body: JSON.stringify({
+        slaveId: parseInt($('simCapSlaveId').value, 10) || parseInt($('slaveId').value, 10) || 1,
+        name: $('simCapName').value.trim(),
+        kind: $('simCapKind').value,
+        ranges: $('simCapRanges').value.trim(),
+        livePhysics: $('simCapLive').checked,
+        autoLoad: $('simCapAutoLoad').checked,
+      }),
+    });
+    if (!res || !res.ok) {
+      setRs485ModalBanner((res && res.error) || 'Не удалось запустить снятие снимка.', 'err');
+      return;
+    }
+    $('btnSimCapDownload').classList.add('hidden');
+    clearInterval(simCapTimer);
+    simCapTimer = setInterval(pollSimCapture, 200);
+    pollSimCapture();
+  });
+
+  $('btnSimCapStop').addEventListener('click', async () => {
+    await api('/api/sim/capture/stop', { method: 'POST' });
+    pollSimCapture();
+  });
+
+  $('btnSimCapDownload').addEventListener('click', () => {
+    if (!simLastCapturedSnapshot) return;
+    const sid = simLastCapturedSnapshot.slaveId || 1;
+    const safeName = (simLastCapturedSnapshot.name || `device_id${sid}`).replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_');
+    downloadFile(`snapshot_id${sid}_${safeName}.json`, JSON.stringify(simLastCapturedSnapshot, null, 2), 'application/json');
+  });
+
+  if ($('btnOpenSimFromParams')) {
+    $('btnOpenSimFromParams').addEventListener('click', () => {
+      openRs485Modal('sim');
+    });
+  }
+
+  // Модальное окно подключения RS-485 / TCP / Симуляция
+  function openRs485Modal(forceTab) {
     setRs485ModalBanner('', '');
+    if ($('simCapSlaveId') && $('slaveId')) {
+      $('simCapSlaveId').value = $('slaveId').value || '1';
+    }
     $('rs485ModalBackdrop').classList.remove('hidden');
     refreshPorts();
+    if (forceTab) {
+      setConnModalTab(forceTab);
+    } else if (selectedConnMode === 'sim') {
+      refreshSimStatus();
+      if (!simPollTimer) simPollTimer = setInterval(refreshSimStatus, 1200);
+    }
   }
   function closeRs485Modal() {
     $('rs485ModalBackdrop').classList.add('hidden');
+    if (simPollTimer) {
+      clearInterval(simPollTimer);
+      simPollTimer = null;
+    }
   }
-  $('btnOpenRs485Modal').addEventListener('click', openRs485Modal);
+  $('btnOpenRs485Modal').addEventListener('click', () => openRs485Modal());
   $('btnRs485CloseX').addEventListener('click', closeRs485Modal);
   $('btnRs485Done').addEventListener('click', closeRs485Modal);
   $('rs485ModalBackdrop').addEventListener('click', (e) => {

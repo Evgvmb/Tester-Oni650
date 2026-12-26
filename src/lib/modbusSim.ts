@@ -81,7 +81,7 @@ export interface SensorConfig {
 
 export interface AppConfig {
   profile: VfdProfileId;
-  connectionMode: 'rtu' | 'tcp';
+  connectionMode: 'rtu' | 'tcp' | 'sim';
   port: string;
   baudRate: number;
   dataBits: number;
@@ -866,6 +866,9 @@ export interface VirtualVfdState {
   setpointHz: number;
   actualHz: number;
   registers: Map<number, number>;
+  livePhysics?: boolean;
+  singleWordOnly?: boolean;
+  exceptions?: Record<string, number>;
 }
 
 export function createInitialVfdState(): VirtualVfdState {
@@ -948,6 +951,7 @@ export function createInitialVfdState(): VirtualVfdState {
 }
 
 export function syncDynamicVfdRegisters(vfd: VirtualVfdState, regMap: RegisterMap): void {
+  if (vfd.livePhysics === false) return;
   const freqReadAddrParsed = parseUint16(regMap.freqReadAddr);
   const statusReadAddrParsed = parseUint16(regMap.statusReadAddr);
   const faultReadAddrParsed = parseUint16(regMap.faultReadAddr);
@@ -1078,6 +1082,35 @@ export function simulateModbusExchange(params: {
 
   if (funcCode === 3 || funcCode === 4) {
     const qty = params.quantity ?? 1;
+    if (vfd.singleWordOnly && qty > 1) {
+      const rxFrame = withCrc([slaveId, funcCode | 0x80, 0x03]);
+      return {
+        ok: false,
+        txFrame,
+        rxFrame,
+        exceptionCode: 0x03,
+        latencyMs,
+        error: `Исключение Modbus (FC 0x${(funcCode | 0x80).toString(16).toUpperCase()}, код 0x03): ${exceptionText(0x03)} (Single WORD режим снимка)`,
+      };
+    }
+    if (vfd.exceptions) {
+      const fcTag = funcCode === 4 ? '04' : '03';
+      for (let i = 0; i < qty; i++) {
+        const key = `${fcTag}:0x${((address + i) & 0xffff).toString(16).padStart(4, '0')}`;
+        const exc = vfd.exceptions[key];
+        if (exc !== undefined) {
+          const rxFrame = withCrc([slaveId, funcCode | 0x80, exc]);
+          return {
+            ok: false,
+            txFrame,
+            rxFrame,
+            exceptionCode: exc,
+            latencyMs,
+            error: `Исключение Modbus из снимка (FC 0x${(funcCode | 0x80).toString(16).toUpperCase()}, код 0x${exc.toString(16).toUpperCase().padStart(2, '0')}): ${exceptionText(exc)}`,
+          };
+        }
+      }
+    }
     if (strictMap) {
       for (let i = 0; i < qty; i++) {
         if (!vfd.registers.has(address + i)) {
@@ -1102,9 +1135,11 @@ export function simulateModbusExchange(params: {
   } else if (funcCode === 5) {
     const val = params.singleValue ?? 0;
     const coilOn = val !== 0;
-    const cmdAddrParsed = parseUint16(regMap.cmdAddr);
-    if (cmdAddrParsed.ok && address === cmdAddrParsed.value) {
-      vfd.running = coilOn && vfd.faultCode === 0;
+    if (vfd.livePhysics !== false) {
+      const cmdAddrParsed = parseUint16(regMap.cmdAddr);
+      if (cmdAddrParsed.ok && address === cmdAddrParsed.value) {
+        vfd.running = coilOn && vfd.faultCode === 0;
+      }
     }
     rxBody = [slaveId, 5, ...u16ToBytes(address), ...u16ToBytes(coilOn ? 0xff00 : 0x0000)];
     values = [coilOn ? 0xff00 : 0x0000];
@@ -1112,35 +1147,37 @@ export function simulateModbusExchange(params: {
     const val = params.singleValue ?? 0;
     vfd.registers.set(address, val);
 
-    const cmdAddrParsed = parseUint16(regMap.cmdAddr);
-    const startParsed = parseUint16(regMap.cmdStartVal);
-    const revParsed = parseUint16(regMap.cmdRevVal);
-    const stopParsed = parseUint16(regMap.cmdStopVal);
-    const coastParsed = parseUint16(regMap.cmdCoastVal);
-    const resetParsed = parseUint16(regMap.cmdResetVal);
-    const freqSetParsed = parseUint16(regMap.freqSetAddr);
+    if (vfd.livePhysics !== false) {
+      const cmdAddrParsed = parseUint16(regMap.cmdAddr);
+      const startParsed = parseUint16(regMap.cmdStartVal);
+      const revParsed = parseUint16(regMap.cmdRevVal);
+      const stopParsed = parseUint16(regMap.cmdStopVal);
+      const coastParsed = parseUint16(regMap.cmdCoastVal);
+      const resetParsed = parseUint16(regMap.cmdResetVal);
+      const freqSetParsed = parseUint16(regMap.freqSetAddr);
 
-    if (cmdAddrParsed.ok && address === cmdAddrParsed.value) {
-      if (resetParsed.ok && val === resetParsed.value) {
-        vfd.faultCode = 0;
-      } else if (startParsed.ok && val === startParsed.value) {
-        if (vfd.faultCode === 0) {
-          vfd.direction = 'fwd';
-          vfd.running = true;
+      if (cmdAddrParsed.ok && address === cmdAddrParsed.value) {
+        if (resetParsed.ok && val === resetParsed.value) {
+          vfd.faultCode = 0;
+        } else if (startParsed.ok && val === startParsed.value) {
+          if (vfd.faultCode === 0) {
+            vfd.direction = 'fwd';
+            vfd.running = true;
+          }
+        } else if (revParsed.ok && val === revParsed.value) {
+          if (vfd.faultCode === 0) {
+            vfd.direction = 'rev';
+            vfd.running = true;
+          }
+        } else if (stopParsed.ok && val === stopParsed.value) {
+          vfd.running = false;
+        } else if (coastParsed.ok && val === coastParsed.value) {
+          vfd.running = false;
         }
-      } else if (revParsed.ok && val === revParsed.value) {
-        if (vfd.faultCode === 0) {
-          vfd.direction = 'rev';
-          vfd.running = true;
-        }
-      } else if (stopParsed.ok && val === stopParsed.value) {
-        vfd.running = false;
-      } else if (coastParsed.ok && val === coastParsed.value) {
-        vfd.running = false;
       }
-    }
-    if (freqSetParsed.ok && address === freqSetParsed.value) {
-      vfd.setpointHz = val / (regMap.freqSetScale || 100);
+      if (freqSetParsed.ok && address === freqSetParsed.value) {
+        vfd.setpointHz = val / (regMap.freqSetScale || 100);
+      }
     }
 
     rxBody = [slaveId, 6, ...u16ToBytes(address), ...u16ToBytes(val)];
@@ -1311,6 +1348,9 @@ export interface VirtualSensorDevice {
   slaveId: number;
   idRegAddr: number;
   funcCode: 3 | 4;
+  snapshotName?: string;
+  snapshotHolding?: Map<number, number>;
+  snapshotInput?: Map<number, number>;
 }
 
 export function createInitialVirtualSensors(): VirtualSensorDevice[] {
@@ -1527,6 +1567,9 @@ export function simulateSensorExchange(params: {
 
   if (funcCode === 6) {
     const val = params.singleValue ?? 0;
+    if (dev.snapshotHolding) {
+      dev.snapshotHolding.set(address, val & 0xffff);
+    }
     if (address === dev.idRegAddr && val >= 1 && val <= 247) {
       dev.slaveId = val;
     }
@@ -1537,6 +1580,20 @@ export function simulateSensorExchange(params: {
       return { ok: false, txFrame, rxFrame: bad, latencyMs, error: 'Ошибка контрольной суммы CRC на линии RS-485.' };
     }
     return { ok: true, txFrame, rxFrame, values: [val], latencyMs };
+  }
+
+  // Если загружен JSON-снимок датчика — отдаём реальные регистры снимка (FC03 / FC04)
+  if (dev.snapshotHolding || dev.snapshotInput) {
+    const bank = funcCode === 4 ? dev.snapshotInput ?? dev.snapshotHolding : dev.snapshotHolding ?? dev.snapshotInput;
+    const values: number[] = [];
+    const rxBody: number[] = [slaveId, funcCode, qty * 2];
+    for (let i = 0; i < qty; i++) {
+      const v = bank?.get(address + i) ?? 0;
+      values.push(v);
+      rxBody.push(...u16ToBytes(v));
+    }
+    const rxFrame = withCrc(rxBody);
+    return { ok: true, txFrame, rxFrame, values, latencyMs };
   }
 
   // Кориолис в симуляторе поддерживает и FC 04 (Sure/KROHNE/ЭМИС), и FC 03 (Micro Motion/Promass)

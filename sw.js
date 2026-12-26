@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oni650-pwa-v1';
+const CACHE_NAME = 'modbus-vfd-lab-pwa-v3';
 
 const PRECACHE_URLS = [
   './',

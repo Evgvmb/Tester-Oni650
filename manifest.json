@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "Tester Oni650",
-  "short_name": "Oni650",
-  "description": "Modbus VFD & Sensor Lab",
+  "name": "Modbus VFD & Sensor Lab",
+  "short_name": "Modbus VFD & Sensor Lab",
+  "description": "Modbus VFD & Sensor Lab — пусконаладка ЧРП и датчиков Modbus RTU / TCP",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "./index.html",

@@ -607,8 +607,7 @@ export default function App() {
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 md:gap-4 md:px-6 md:py-2.5">
           <span className="inline-flex min-w-0 items-center gap-2 text-sm font-bold tracking-tight text-slate-50 sm:text-base whitespace-nowrap shrink-0">
             <BrandVfdIcon className="h-7 w-7 shrink-0" />
-            <span className="truncate md:hidden">Tester Oni650</span>
-            <span className="hidden md:inline">Modbus VFD &amp; Sensor Lab</span>
+            <span className="truncate">Modbus VFD &amp; Sensor Lab</span>
           </span>
 
           <nav className="hidden md:flex items-center gap-4 text-[13px] font-medium overflow-x-auto">

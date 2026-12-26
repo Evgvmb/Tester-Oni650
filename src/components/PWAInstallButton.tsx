@@ -72,7 +72,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={install}
-        title="Установить Tester Oni650 как приложение (PWA)"
+        title="Установить Modbus VFD & Sensor Lab как приложение (PWA)"
         className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-orange-400/75 bg-orange-600 font-bold text-slate-950 transition-colors hover:bg-orange-500 whitespace-nowrap shrink-0 ${
           compact ? 'min-h-[38px] px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
         }`}
@@ -89,7 +89,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          title="Установить Tester Oni650 на экран «Домой» (iOS)"
+          title="Установить Modbus VFD & Sensor Lab на экран «Домой» (iOS)"
           className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-orange-400/60 bg-orange-950/60 font-semibold text-orange-200 transition-colors hover:bg-orange-950/90 whitespace-nowrap shrink-0 ${
             compact ? 'min-h-[38px] px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
           }`}
@@ -102,7 +102,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
             <div className="w-full max-w-sm rounded-xl border border-[#243651] bg-[#0e1624] p-5 text-slate-100 shadow-2xl">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-base font-bold text-slate-50">Установка Tester Oni650 на iOS</h3>
+                <h3 className="text-base font-bold text-slate-50">Установка Modbus VFD & Sensor Lab на iOS</h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}

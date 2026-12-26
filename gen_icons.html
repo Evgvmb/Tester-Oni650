@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Генератор иконок PWA — Tester Oni650</title>
+    <style>
+      :root {
+        --bg: #090d14;
+        --panel: #101826;
+        --border: #1e2d44;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --blue: #38bdf8;
+        --orange: #f97316;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+        padding: 24px 16px 48px;
+      }
+      .wrap {
+        max-width: 820px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+      button,
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #132033;
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      button:hover,
+      a.btn:hover {
+        background: #1a2d47;
+        border-color: var(--blue);
+      }
+      button.primary {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #ffffff;
+      }
+      button.primary:hover {
+        background: #0369a1;
+      }
+      button.accent {
+        background: #c2410c;
+        border-color: #f97316;
+        color: #ffffff;
+      }
+      button.accent:hover {
+        background: #9a3412;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .meta {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .preview-box {
+        position: relative;
+        width: 192px;
+        height: 192px;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: #090d14;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .preview-box canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .mask-overlay {
+        position: absolute;
+        inset: 10%;
+        border-radius: 9999px;
+        border: 2px dashed rgba(249, 115, 22, 0.85);
+        pointer-events: none;
+        display: none;
+      }
+      .show-mask .mask-overlay {
+        display: block;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Генератор иконок PWA — Tester Oni650</h1>
+      <p class="sub">
+        Файлы <code>icon-192.png</code>, <code>icon-512.png</code>, <code>apple-touch-icon.png</code> и
+        <code>icon.svg</code> уже сгенерированы в корне проекта. Эта страница позволяет при необходимости
+        перегенерировать и скачать их из SVG/Canvas в один клик.
+      </p>
+
+      <div class="toolbar">
+        <button type="button" class="primary" id="btn-all">Скачать все PNG (192 + 512 + 180)</button>
+        <button type="button" id="btn-192">Скачать icon-192.png</button>
+        <button type="button" id="btn-512">Скачать icon-512.png</button>
+        <button type="button" id="btn-180">Скачать apple-touch-icon.png</button>
+        <button type="button" class="accent" id="btn-svg">Скачать icon.svg</button>
+        <a class="btn" href="./index.html">← Вернуться в Tester Oni650</a>
+      </div>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-mask" />
+        Показать безопасную зону Android Maskable (центральный круг 80%)
+      </label>
+
+      <div class="grid" id="cards">
+        <div class="card">
+          <h2>icon-512.png</h2>
+          <div class="preview-box">
+            <canvas id="c512" width="512" height="512"></canvas>
+            <div class="mask-overlay"></div>
+          </div>
+          <div class="meta">512×512 · PNG · any maskable</div>
+        </div>
+        <div class="card">
+          <h2>icon-192.png</h2>
+          <div class="preview-box">
+            <canvas id="c192" width="192" height="192"></canvas>
+            <div class="mask-overlay"></div>
+          </div>
+          <div class="meta">192×192 · PNG · any maskable</div>
+        </div>
+        <div class="card">
+          <h2>apple-touch-icon.png</h2>
+          <div class="preview-box">
+            <canvas id="c180" width="180" height="180"></canvas>
+            <div class="mask-overlay"></div>
+          </div>
+          <div class="meta">180×180 · PNG · iOS Home Screen</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#132238" />
+      <stop offset="55%" stop-color="#0b121e" />
+      <stop offset="100%" stop-color="#090d14" />
+    </radialGradient>
+    <linearGradient id="chassisGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22324a" />
+      <stop offset="50%" stop-color="#131e2f" />
+      <stop offset="100%" stop-color="#0c1320" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#f97316" />
+    </linearGradient>
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#04080f" />
+      <stop offset="100%" stop-color="#081322" />
+    </linearGradient>
+    <linearGradient id="dialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2d44" />
+      <stop offset="100%" stop-color="#0a101a" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 10" opacity="0.65" />
+  <rect x="108" y="88" width="296" height="336" rx="28" fill="url(#chassisGrad)" stroke="url(#borderGrad)" stroke-width="7" />
+  <rect x="184" y="84" width="144" height="9" rx="4.5" fill="#f97316" />
+  <rect x="136" y="116" width="240" height="94" rx="14" fill="url(#screenGrad)" stroke="#1e3a5f" stroke-width="3.5" />
+  <g fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 192 138 H 164 V 188 H 192 V 163 H 164" />
+    <path d="M 244 138 H 214 V 163 H 244 V 188 H 214" />
+    <rect x="266" y="138" width="30" height="50" rx="5" />
+  </g>
+  <rect x="314" y="138" width="42" height="10" rx="4" fill="#f97316" />
+  <rect x="314" y="158" width="32" height="8" rx="4" fill="#38bdf8" opacity="0.85" />
+  <rect x="314" y="176" width="42" height="10" rx="4" fill="#22c55e" opacity="0.9" />
+  <circle cx="156" cy="252" r="11" fill="#22c55e" />
+  <circle cx="156" cy="252" r="16" fill="none" stroke="#22c55e" stroke-width="2.5" opacity="0.4" />
+  <circle cx="202" cy="252" r="11" fill="#38bdf8" />
+  <circle cx="202" cy="252" r="16" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.4" />
+  <circle cx="248" cy="252" r="11" fill="#f97316" />
+  <circle cx="248" cy="252" r="16" fill="none" stroke="#f97316" stroke-width="2.5" opacity="0.45" />
+  <circle cx="332" cy="252" r="30" fill="url(#dialGrad)" stroke="#38bdf8" stroke-width="4" />
+  <circle cx="332" cy="252" r="19" fill="#090d14" stroke="#1e3a5f" stroke-width="2" />
+  <line x1="332" y1="252" x2="348" y2="236" stroke="#f97316" stroke-width="5.5" stroke-linecap="round" />
+  <circle cx="332" cy="252" r="4.5" fill="#f97316" />
+  <rect x="136" y="302" width="240" height="92" rx="14" fill="#070d16" stroke="#243854" stroke-width="3" />
+  <path d="M 152 346 H 168 V 324 H 190 V 368 H 212 V 324 H 230 V 346 H 242" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 152 350 H 168 V 372 H 190 V 328 H 212 V 372 H 230 V 350 H 242" fill="none" stroke="#f97316" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+  <rect x="256" y="318" width="104" height="60" rx="10" fill="#111c2d" stroke="#334b6e" stroke-width="2.5" />
+  <circle cx="277" cy="348" r="12" fill="#090d14" stroke="#38bdf8" stroke-width="3.5" />
+  <line x1="271" y1="342" x2="283" y2="354" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+  <circle cx="308" cy="348" r="12" fill="#090d14" stroke="#f97316" stroke-width="3.5" />
+  <line x1="302" y1="342" x2="314" y2="354" stroke="#f97316" stroke-width="3" stroke-linecap="round" />
+  <circle cx="339" cy="348" r="12" fill="#090d14" stroke="#94a3b8" stroke-width="3.5" />
+  <line x1="333" y1="342" x2="345" y2="354" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+</svg>`;
+
+      const canvases = [
+        { id: 'c512', size: 512, file: 'icon-512.png' },
+        { id: 'c192', size: 192, file: 'icon-192.png' },
+        { id: 'c180', size: 180, file: 'apple-touch-icon.png' },
+      ];
+
+      function renderAll() {
+        const blob = new Blob([ICON_SVG], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          canvases.forEach(({ id, size }) => {
+            const canvas = document.getElementById(id);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, size, size);
+            ctx.fillStyle = '#090d14';
+            ctx.fillRect(0, 0, size, size);
+            ctx.drawImage(img, 0, 0, size, size);
+          });
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
+
+      function downloadCanvas(id, filename) {
+        const canvas = document.getElementById(id);
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }, 'image/png');
+      }
+
+      document.getElementById('btn-192').addEventListener('click', () => downloadCanvas('c192', 'icon-192.png'));
+      document.getElementById('btn-512').addEventListener('click', () => downloadCanvas('c512', 'icon-512.png'));
+      document.getElementById('btn-180').addEventListener('click', () => downloadCanvas('c180', 'apple-touch-icon.png'));
+      document.getElementById('btn-all').addEventListener('click', () => {
+        downloadCanvas('c192', 'icon-192.png');
+        setTimeout(() => downloadCanvas('c512', 'icon-512.png'), 250);
+        setTimeout(() => downloadCanvas('c180', 'apple-touch-icon.png'), 500);
+      });
+      document.getElementById('btn-svg').addEventListener('click', () => {
+        const blob = new Blob([ICON_SVG], { type: 'image/svg+xml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'icon.svg';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      });
+      document.getElementById('toggle-mask').addEventListener('change', (e) => {
+        document.getElementById('cards').classList.toggle('show-mask', e.target.checked);
+      });
+
+      renderAll();
+    </script>
+  </body>
+</html>

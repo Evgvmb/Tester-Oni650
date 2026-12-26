@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Code2, Download, FileSliders, Gauge, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties } from 'lucide-react';
+import { Code2, Download, FileSliders, Gauge, ImageIcon, MoreHorizontal, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties, X } from 'lucide-react';
 import { GO_PROJECT_FILES } from './go-project/files';
 import { ANDROID_PROJECT_FILES } from './android-project/files';
 import { buildZipBlob } from './lib/zipBuilder';
@@ -18,6 +18,7 @@ import { DeviceDatabase, loadDeviceDb } from './lib/deviceDb';
 import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
 import { HmiWorkspace } from './components/HmiWorkspace';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
 import { Rs485ConnectionModal } from './components/Rs485ConnectionModal';
 import { BusScanHit } from './components/ScanSummaryModal';
@@ -115,6 +116,7 @@ export default function App() {
   const [vfdRunning, setVfdRunning] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
   const [rs485ModalOpen, setRs485ModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [availablePorts, setAvailablePorts] = useState<string[]>(SIM_PORTS);
   const [rs485Status, setRs485Status] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
     text: '',
@@ -386,13 +388,14 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#090d14] text-slate-100">
       <header className="sticky top-0 z-20 border-b border-[#1d2a3d] bg-[#0d141f]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          <span className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 md:gap-4 md:px-6 md:py-2.5">
+          <span className="inline-flex min-w-0 items-center gap-2 text-sm font-bold tracking-tight text-slate-50 sm:text-base whitespace-nowrap shrink-0">
             <BrandVfdIcon className="h-7 w-7 shrink-0" />
-            Modbus VFD &amp; Sensor Lab
+            <span className="truncate md:hidden">Tester Oni650</span>
+            <span className="hidden md:inline">Modbus VFD &amp; Sensor Lab</span>
           </span>
 
-          <nav className="flex items-center gap-4 text-[13px] font-medium overflow-x-auto">
+          <nav className="hidden md:flex items-center gap-4 text-[13px] font-medium overflow-x-auto">
             <button
               type="button"
               onClick={() => setView('hmi')}
@@ -467,7 +470,7 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -475,7 +478,7 @@ export default function App() {
                 setRs485ModalOpen(true);
               }}
               title="Настройки и подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP)"
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex min-h-[38px] md:min-h-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 connected
                   ? 'border-emerald-500/60 bg-emerald-950/45 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/75'
                   : 'border-[#2c405c] bg-[#142033] text-slate-200 hover:border-cyan-400/70 hover:bg-[#1a2b44]'
@@ -491,37 +494,43 @@ export default function App() {
               ) : (
                 <Plug className="h-3.5 w-3.5 shrink-0 opacity-90" />
               )}
-              <span className="font-mono">
+              <span className="font-mono max-w-[115px] truncate sm:max-w-none">
                 {connected
                   ? activeConnMode === 'tcp'
-                    ? `TCP: ${cfg.tcpHost}:${cfg.tcpPort}`
-                    : `RS-485: ${cfg.port}`
-                  : 'RS-485 / TCP'}
+                    ? `TCP: ${cfg.tcpHost}`
+                    : `${cfg.port}`
+                  : 'RS-485'}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Скачать ZIP (.exe)
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadAndroidApk}
-              title="Скачать готовый Android-проект (Kotlin + USB-RS485 OTG + Modbus TCP) для сборки APK"
-              className="inline-flex items-center gap-1.5 rounded-md border border-blue-400/70 bg-[#122b57] px-3 py-1.5 text-xs font-bold text-sky-100 transition-colors hover:bg-[#193b75] whitespace-nowrap shrink-0"
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              Скачать APK
-            </button>
+            <div className="md:hidden">
+              <PWAInstallButton compact />
+            </div>
+            <div className="hidden md:flex items-center gap-2">
+              <PWAInstallButton />
+              <button
+                type="button"
+                onClick={handleDownloadZip}
+                className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Скачать ZIP (.exe)
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadAndroidApk}
+                title="Скачать готовый Android-проект (Kotlin + USB-RS485 OTG + Modbus TCP) для сборки APK"
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-400/70 bg-[#122b57] px-3 py-1.5 text-xs font-bold text-sky-100 transition-colors hover:bg-[#193b75] whitespace-nowrap shrink-0"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                Скачать APK
+              </button>
+            </div>
             <DeveloperEmblemButton onClick={() => setDevModalOpen(true)} />
           </div>
         </div>
       </header>
 
-      <main>
+      <main className="pb-20 md:pb-6">
         {view === 'hmi' && (
           <HmiWorkspace
             cfg={cfg}
@@ -607,6 +616,168 @@ export default function App() {
         )}
         {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}
       </main>
+
+      <nav
+        aria-label="Мобильная навигация"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#1d2a3d] bg-[#0b121e]/95 backdrop-blur-md pb-safe md:hidden"
+      >
+        <div className="grid grid-cols-5 items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setView('hmi');
+            }}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
+              view === 'hmi' ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="h-5 w-5" />
+            <span>ЧРП</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setView('params');
+            }}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
+              view === 'params' ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <FileSliders className="h-5 w-5" />
+            <span>Парам.</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setView('sensors');
+            }}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
+              view === 'sensors' ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Gauge className="h-5 w-5" />
+            <span>Датчики</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setView('scanner');
+            }}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
+              view === 'scanner' ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Radar className="h-5 w-5" />
+            <span>Сканер</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
+              mobileMenuOpen || view === 'sensor_params' || view === 'source'
+                ? 'text-orange-400'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <MoreHorizontal className="h-5 w-5" />
+            <span>Ещё</span>
+          </button>
+        </div>
+      </nav>
+
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-black/65 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-2xl border-t border-[#243651] bg-[#0e1624] p-4 pb-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-600" />
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-100">Разделы и экспорт</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Закрыть меню"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#243651] text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setView('sensor_params');
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex min-h-[46px] items-center gap-3 rounded-xl border px-3.5 text-left text-sm font-semibold ${
+                  view === 'sensor_params'
+                    ? 'border-emerald-500/70 bg-emerald-950/50 text-emerald-200'
+                    : 'border-[#1f3049] bg-[#121c2e] text-slate-200'
+                }`}
+              >
+                <TableProperties className="h-4 w-4 shrink-0 text-emerald-400" />
+                Регистры датчика
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView('source');
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex min-h-[46px] items-center gap-3 rounded-xl border px-3.5 text-left text-sm font-semibold ${
+                  view === 'source'
+                    ? 'border-cyan-500/70 bg-cyan-950/50 text-cyan-200'
+                    : 'border-[#1f3049] bg-[#121c2e] text-slate-200'
+                }`}
+              >
+                <Code2 className="h-4 w-4 shrink-0 text-cyan-400" />
+                Исходный код Go
+              </button>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleDownloadZip();
+                  }}
+                  className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-cyan-500/70 bg-cyan-600 px-3 text-xs font-bold text-slate-950"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  ZIP (.exe)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleDownloadAndroidApk();
+                  }}
+                  className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-blue-400/70 bg-[#122b57] px-3 text-xs font-bold text-sky-100"
+                >
+                  <Smartphone className="h-4 w-4 shrink-0" />
+                  Android APK
+                </button>
+              </div>
+              <a
+                href="./gen_icons.html"
+                className="flex min-h-[44px] items-center gap-3 rounded-xl border border-[#1f3049] bg-[#121c2e] px-3.5 text-sm font-medium text-slate-300"
+              >
+                <ImageIcon className="h-4 w-4 shrink-0 text-orange-400" />
+                Генератор иконок PWA (gen_icons.html)
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <OfflineIndicator />
 
       <Rs485ConnectionModal
         open={rs485ModalOpen}

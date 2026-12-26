@@ -11,6 +11,8 @@
     font-family: var(--font-sans);
     background-color: #090d14;
     color: #e2e8f0;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   code,
@@ -18,6 +20,10 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+.pb-safe {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
 }
 
 /* Custom sleek scrollbars for industrial console & code panels */

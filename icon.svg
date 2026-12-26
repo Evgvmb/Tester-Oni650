@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#132238" />
+      <stop offset="55%" stop-color="#0b121e" />
+      <stop offset="100%" stop-color="#090d14" />
+    </radialGradient>
+    <linearGradient id="chassisGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22324a" />
+      <stop offset="50%" stop-color="#131e2f" />
+      <stop offset="100%" stop-color="#0c1320" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#f97316" />
+    </linearGradient>
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#04080f" />
+      <stop offset="100%" stop-color="#081322" />
+    </linearGradient>
+    <linearGradient id="dialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2d44" />
+      <stop offset="100%" stop-color="#0a101a" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed dark background (#090d14) for both 'any' and 'maskable' -->
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+
+  <!-- Subtle technical signal rings inside maskable safe zone -->
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 10" opacity="0.65" />
+
+  <!-- Industrial VFD Tester Chassis (fits comfortably within 80% maskable safe zone) -->
+  <rect x="108" y="88" width="296" height="336" rx="28" fill="url(#chassisGrad)" stroke="url(#borderGrad)" stroke-width="7" />
+
+  <!-- Top orange industrial accent bar -->
+  <rect x="184" y="84" width="144" height="9" rx="4.5" fill="#f97316" />
+
+  <!-- Recessed Digital LED Frequency Display -->
+  <rect x="136" y="116" width="240" height="94" rx="14" fill="url(#screenGrad)" stroke="#1e3a5f" stroke-width="3.5" />
+
+  <!-- Crisp geometric 7-segment style '650' readout (font-independent, ultra sharp) -->
+  <!-- Digit '6' -->
+  <g fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 192 138 H 164 V 188 H 192 V 163 H 164" />
+    <!-- Digit '5' -->
+    <path d="M 244 138 H 214 V 163 H 244 V 188 H 214" />
+    <!-- Digit '0' -->
+    <rect x="266" y="138" width="30" height="50" rx="5" />
+  </g>
+  <!-- Orange 'Hz / RS' status bars inside screen -->
+  <rect x="314" y="138" width="42" height="10" rx="4" fill="#f97316" />
+  <rect x="314" y="158" width="32" height="8" rx="4" fill="#38bdf8" opacity="0.85" />
+  <rect x="314" y="176" width="42" height="10" rx="4" fill="#22c55e" opacity="0.9" />
+
+  <!-- Middle Control Row: Indicator LEDs + Rotary Encoder -->
+  <circle cx="156" cy="252" r="11" fill="#22c55e" />
+  <circle cx="156" cy="252" r="16" fill="none" stroke="#22c55e" stroke-width="2.5" opacity="0.4" />
+
+  <circle cx="202" cy="252" r="11" fill="#38bdf8" />
+  <circle cx="202" cy="252" r="16" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.4" />
+
+  <circle cx="248" cy="252" r="11" fill="#f97316" />
+  <circle cx="248" cy="252" r="16" fill="none" stroke="#f97316" stroke-width="2.5" opacity="0.45" />
+
+  <!-- Rotary Frequency Dial -->
+  <circle cx="332" cy="252" r="30" fill="url(#dialGrad)" stroke="#38bdf8" stroke-width="4" />
+  <circle cx="332" cy="252" r="19" fill="#090d14" stroke="#1e3a5f" stroke-width="2" />
+  <line x1="332" y1="252" x2="348" y2="236" stroke="#f97316" stroke-width="5.5" stroke-linecap="round" />
+  <circle cx="332" cy="252" r="4.5" fill="#f97316" />
+
+  <!-- Bottom RS-485 Differential Signal & 3-Pin Connector Panel -->
+  <rect x="136" y="302" width="240" height="92" rx="14" fill="#070d16" stroke="#243854" stroke-width="3" />
+
+  <!-- RS-485 Differential Signal Waveform (Blue A+ and Orange B-) -->
+  <path
+    d="M 152 346 H 168 V 324 H 190 V 368 H 212 V 324 H 230 V 346 H 242"
+    fill="none"
+    stroke="#38bdf8"
+    stroke-width="6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 152 350 H 168 V 372 H 190 V 328 H 212 V 372 H 230 V 350 H 242"
+    fill="none"
+    stroke="#f97316"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.9"
+  />
+
+  <!-- 3-Pin Industrial RS-485 Screw Terminal Block (A+, B-, GND) -->
+  <rect x="256" y="318" width="104" height="60" rx="10" fill="#111c2d" stroke="#334b6e" stroke-width="2.5" />
+
+  <!-- Pin 1: A+ (Blue) -->
+  <circle cx="277" cy="348" r="12" fill="#090d14" stroke="#38bdf8" stroke-width="3.5" />
+  <line x1="271" y1="342" x2="283" y2="354" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Pin 2: B- (Orange) -->
+  <circle cx="308" cy="348" r="12" fill="#090d14" stroke="#f97316" stroke-width="3.5" />
+  <line x1="302" y1="342" x2="314" y2="354" stroke="#f97316" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Pin 3: GND (Slate) -->
+  <circle cx="339" cy="348" r="12" fill="#090d14" stroke="#94a3b8" stroke-width="3.5" />
+  <line x1="333" y1="342" x2="345" y2="354" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+</svg>

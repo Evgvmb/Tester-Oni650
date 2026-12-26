@@ -129,7 +129,7 @@ export function SensorParamsWorkspace({
 
   const handleReadGroup = async () => {
     if (!connected) {
-      setBanner({ text: 'COM-порт не подключен. Подключитесь на экране «Управление ЧРП».', tone: 'err' });
+      setBanner({ text: 'COM-порт не подключен. Нажмите «RS-485» в верхнем меню.', tone: 'err' });
       return;
     }
     const sParsed = parseUint16(startAddr);

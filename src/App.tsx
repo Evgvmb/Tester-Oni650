@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Code2, Download, FileSliders, Gauge, Radar, SlidersHorizontal, TableProperties } from 'lucide-react';
+import { Code2, Download, FileSliders, Gauge, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties } from 'lucide-react';
 import { GO_PROJECT_FILES } from './go-project/files';
+import { ANDROID_PROJECT_FILES } from './android-project/files';
 import { buildZipBlob } from './lib/zipBuilder';
 import {
   AppConfig,
@@ -18,6 +19,7 @@ import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
 import { HmiWorkspace } from './components/HmiWorkspace';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
+import { Rs485ConnectionModal } from './components/Rs485ConnectionModal';
 import { BusScanHit } from './components/ScanSummaryModal';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { SensorParamsWorkspace } from './components/SensorParamsWorkspace';
@@ -25,6 +27,8 @@ import { SensorsWorkspace } from './components/SensorsWorkspace';
 import { SourceCodeViewer } from './components/SourceCodeViewer';
 
 type ActiveView = 'hmi' | 'params' | 'sensors' | 'sensor_params' | 'scanner' | 'source';
+
+const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
 
 const STORAGE_KEY = 'oni_a650_tester_config_v2';
 
@@ -38,6 +42,12 @@ function loadSavedConfig(): AppConfig {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      connectionMode: parsed.connectionMode === 'tcp' ? 'tcp' : 'rtu',
+      tcpHost: parsed.tcpHost?.trim() || DEFAULT_CONFIG.tcpHost,
+      tcpPort:
+        parsed.tcpPort && parsed.tcpPort >= 1 && parsed.tcpPort <= 65535
+          ? parsed.tcpPort
+          : DEFAULT_CONFIG.tcpPort,
       stopOnClose: parsed.stopOnClose !== false,
       maxFreqHz: parsed.maxFreqHz && parsed.maxFreqHz >= 5 && parsed.maxFreqHz <= 400 ? parsed.maxFreqHz : 50,
       registers: {
@@ -78,7 +88,7 @@ function loadSavedConfig(): AppConfig {
                 preset: parsed.sensor.preset || DEFAULT_SENSOR_CONFIG.preset,
                 coriolisModel: parsed.sensor.coriolisModel || DEFAULT_SENSOR_CONFIG.coriolisModel,
                 slaveId:
-                  parsed.sensor.slaveId >= 1 && parsed.sensor.slaveId <= 247
+                  parsed.sensor.slaveId >= 0 && parsed.sensor.slaveId <= 255
                     ? parsed.sensor.slaveId
                     : DEFAULT_SENSOR_CONFIG.slaveId,
                 gaugeMax: parsed.sensor.gaugeMax > 0 ? parsed.sensor.gaugeMax : DEFAULT_SENSOR_CONFIG.gaugeMax,
@@ -100,9 +110,16 @@ export default function App() {
   const [cfg, setCfg] = useState<AppConfig>(loadSavedConfig);
   const [deviceDb, setDeviceDb] = useState<DeviceDatabase>(loadDeviceDb);
   const [connected, setConnected] = useState(true);
+  const [activeConnMode, setActiveConnMode] = useState<'rtu' | 'tcp'>(() => cfg.connectionMode);
   const [faultMode, setFaultMode] = useState<FaultMode>('normal');
   const [vfdRunning, setVfdRunning] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
+  const [rs485ModalOpen, setRs485ModalOpen] = useState(false);
+  const [availablePorts, setAvailablePorts] = useState<string[]>(SIM_PORTS);
+  const [rs485Status, setRs485Status] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
+    text: '',
+    tone: 'idle',
+  });
   const [busScanHits, setBusScanHits] = useState<BusScanHit[]>([]);
 
   const [diag, setDiag] = useState<{ text: string; tone: 'idle' | 'ok' | 'err' }>({
@@ -223,6 +240,101 @@ export default function App() {
     setView('hmi');
   };
 
+  const handleRefreshPorts = useCallback(() => {
+    setAvailablePorts([...SIM_PORTS]);
+    setRs485Status({ text: `Обнаружены порты: ${SIM_PORTS.join(', ')}`, tone: 'idle' });
+    pushLogs([{ kind: 'INFO', text: `Обнаружены порты: ${SIM_PORTS.join(', ')}` }]);
+  }, [pushLogs]);
+
+  const handleConnect = useCallback(() => {
+    if (cfg.connectionMode === 'tcp') {
+      const host = cfg.tcpHost.trim();
+      const port = Number(cfg.tcpPort) || 502;
+      if (!host) {
+        setDiag({ text: 'Укажите IP-адрес или хост Modbus TCP (например, 192.168.1.10).', tone: 'err' });
+        setRs485Status({ text: 'Укажите IP-адрес или хост Modbus TCP (например, 192.168.1.10).', tone: 'err' });
+        return;
+      }
+      if (port < 1 || port > 65535) {
+        setDiag({ text: 'TCP-порт должен быть в диапазоне 1..65535 (обычно 502).', tone: 'err' });
+        setRs485Status({ text: 'TCP-порт должен быть в диапазоне 1..65535 (обычно 502).', tone: 'err' });
+        return;
+      }
+      const nextCfg: AppConfig = { ...cfg, tcpHost: host, tcpPort: port };
+      setCfg(nextCfg);
+      saveConfig(nextCfg, false);
+      setConnected(true);
+      setActiveConnMode('tcp');
+      const msg = `Подключено по Modbus TCP: ${host}:${port} (Unit ID ЧРП=${nextCfg.slaveId}).`;
+      setDiag({ text: msg, tone: 'ok' });
+      setRs485Status({ text: msg, tone: 'ok' });
+      pushLogs([
+        {
+          kind: 'INFO',
+          text: `Подключено по Modbus TCP: ${host}:${port} (Unit ID=${nextCfg.slaveId}, Timeout=${nextCfg.timeoutMs} мс)`,
+        },
+      ]);
+      return;
+    }
+
+    if (!cfg.port.trim()) {
+      setDiag({ text: 'Укажите COM-порт (например, COM3).', tone: 'err' });
+      setRs485Status({ text: 'Укажите COM-порт (например, COM3).', tone: 'err' });
+      return;
+    }
+    saveConfig(cfg, false);
+    setConnected(true);
+    setActiveConnMode('rtu');
+    const msg = `Подключено к ${cfg.port} (${cfg.baudRate}, ${cfg.dataBits}${cfg.parity}${cfg.stopBits}, Slave ID ЧРП=${cfg.slaveId}).`;
+    setDiag({ text: msg, tone: 'ok' });
+    setRs485Status({ text: msg, tone: 'ok' });
+    pushLogs([
+      {
+        kind: 'INFO',
+        text: `Подключено к ${cfg.port} (${cfg.baudRate}, ${cfg.dataBits}${cfg.parity}${cfg.stopBits}, Slave ID=${cfg.slaveId}, Timeout=${cfg.timeoutMs} мс)`,
+      },
+    ]);
+  }, [cfg, pushLogs, saveConfig]);
+
+  const handleDisconnect = useCallback(() => {
+    const label = activeConnMode === 'tcp' ? `TCP ${cfg.tcpHost}:${cfg.tcpPort}` : `COM-порт ${cfg.port}`;
+    setConnected(false);
+    setDiag({ text: `Соединение (${label}) отключено.`, tone: 'idle' });
+    setRs485Status({ text: `Соединение (${label}) отключено.`, tone: 'idle' });
+    pushLogs([{ kind: 'INFO', text: `Соединение (${label}) закрыто.` }]);
+  }, [activeConnMode, cfg.port, cfg.tcpHost, cfg.tcpPort, pushLogs]);
+
+  const handleConnectTcpTarget = useCallback(
+    (ip: string, tcpPort: number, unitId: number, target: 'vfd' | 'sensor' | 'gateway') => {
+      const safeUnit = Math.max(0, Math.min(255, Number(unitId) || 1));
+      const updated: AppConfig = {
+        ...cfg,
+        connectionMode: 'tcp',
+        tcpHost: ip,
+        tcpPort,
+        slaveId: target === 'vfd' ? safeUnit : cfg.slaveId,
+        sensor: target === 'sensor' ? { ...cfg.sensor, slaveId: safeUnit } : cfg.sensor,
+      };
+      setCfg(updated);
+      saveConfig(updated, false);
+      setConnected(true);
+      setActiveConnMode('tcp');
+      const roleLabel =
+        target === 'vfd'
+          ? `как ЧРП (Unit ID ${safeUnit})`
+          : target === 'sensor'
+          ? `как датчик (Unit ID ${safeUnit})`
+          : 'для поиска Unit ID за шлюзом';
+      const msg = `Подключено по Modbus TCP ${ip}:${tcpPort} ${roleLabel}.`;
+      setDiag({ text: msg, tone: 'ok' });
+      setRs485Status({ text: msg, tone: 'ok' });
+      pushLogs([{ kind: 'INFO', text: msg }]);
+      if (target === 'vfd') setView('hmi');
+      else if (target === 'sensor') setView('sensors');
+    },
+    [cfg, pushLogs, saveConfig]
+  );
+
   const handleApplySensorSlaveId = (slaveId: number) => {
     const updated: AppConfig = { ...cfg, sensor: { ...cfg.sensor, slaveId } };
     setCfg(updated);
@@ -245,6 +357,26 @@ export default function App() {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'modbus-vfd-sensor-lab-go.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadAndroidApk = () => {
+    const zipBlob = buildZipBlob(
+      ANDROID_PROJECT_FILES.map((file) => {
+        const formatted = file.crlf ? file.content.replace(/\r?\n/g, '\r\n') : file.content;
+        return {
+          name: `modbus-vfd-sensor-lab-android/${file.path}`,
+          content: formatted,
+        };
+      })
+    );
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modbus-vfd-sensor-lab-android-apk.zip';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -335,14 +467,54 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setRs485Status({ text: '', tone: 'idle' });
+                setRs485ModalOpen(true);
+              }}
+              title="Настройки и подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP)"
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                connected
+                  ? 'border-emerald-500/60 bg-emerald-950/45 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-950/75'
+                  : 'border-[#2c405c] bg-[#142033] text-slate-200 hover:border-cyan-400/70 hover:bg-[#1a2b44]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  connected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-500'
+                }`}
+              />
+              {connected && activeConnMode === 'tcp' ? (
+                <Network className="h-3.5 w-3.5 shrink-0 opacity-90" />
+              ) : (
+                <Plug className="h-3.5 w-3.5 shrink-0 opacity-90" />
+              )}
+              <span className="font-mono">
+                {connected
+                  ? activeConnMode === 'tcp'
+                    ? `TCP: ${cfg.tcpHost}:${cfg.tcpPort}`
+                    : `RS-485: ${cfg.port}`
+                  : 'RS-485 / TCP'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleDownloadZip}
-              className="inline-flex items-center gap-2 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/80 bg-cyan-600 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-cyan-500 whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5" />
               Скачать ZIP (.exe)
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadAndroidApk}
+              title="Скачать готовый Android-проект (Kotlin + USB-RS485 OTG + Modbus TCP) для сборки APK"
+              className="inline-flex items-center gap-1.5 rounded-md border border-blue-400/70 bg-[#122b57] px-3 py-1.5 text-xs font-bold text-sky-100 transition-colors hover:bg-[#193b75] whitespace-nowrap shrink-0"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              Скачать APK
             </button>
             <DeveloperEmblemButton onClick={() => setDevModalOpen(true)} />
           </div>
@@ -357,7 +529,6 @@ export default function App() {
             deviceDb={deviceDb}
             setDeviceDb={setDeviceDb}
             connected={connected}
-            setConnected={setConnected}
             faultMode={faultMode}
             setFaultMode={setFaultMode}
             vfdRef={vfdRef}
@@ -404,13 +575,15 @@ export default function App() {
             connected={connected}
             faultMode={faultMode}
             vfdRef={vfdRef}
+            sensorsRef={sensorsRef}
             busScanHits={busScanHits}
             onPushLogs={pushLogs}
             onApplyFreqRegister={handleApplyFreqRegister}
             onApplySlaveId={handleApplySlaveId}
             onApplySensorSlaveId={handleApplySensorSlaveId}
+            onConnectTcpTarget={handleConnectTcpTarget}
             onGoToSensorParams={() => setView('sensor_params')}
-            onGoToHmi={() => setView('hmi')}
+            onOpenRs485Modal={() => setRs485ModalOpen(true)}
           />
         )}
         {view === 'sensors' && (
@@ -435,6 +608,19 @@ export default function App() {
         {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}
       </main>
 
+      <Rs485ConnectionModal
+        open={rs485ModalOpen}
+        onClose={() => setRs485ModalOpen(false)}
+        cfg={cfg}
+        setCfg={setCfg}
+        connected={connected}
+        activeMode={activeConnMode}
+        availablePorts={availablePorts}
+        onRefreshPorts={handleRefreshPorts}
+        onConnect={handleConnect}
+        onDisconnect={handleDisconnect}
+        statusMsg={rs485Status}
+      />
       <DeveloperSupportModal open={devModalOpen} onClose={() => setDevModalOpen(false)} />
     </div>
   );

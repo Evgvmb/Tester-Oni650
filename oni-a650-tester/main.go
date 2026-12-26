@@ -100,32 +100,38 @@ func defaultSensorConfig() SensorConfig {
 
 // AppConfig сохраняется в config.json рядом с исполняемым .exe файлом.
 type AppConfig struct {
-	Profile     string       `json:"profile"`     // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
-	Port        string       `json:"port"`
-	BaudRate    int          `json:"baudRate"`
-	DataBits    int          `json:"dataBits"`
-	Parity      string       `json:"parity"`      // "N", "E", "O"
-	StopBits    int          `json:"stopBits"`    // 1, 2
-	SlaveID     byte         `json:"slaveId"`     // 1..247
-	TimeoutMs   int          `json:"timeoutMs"`
-	StopOnClose bool         `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
-	MaxFreqHz   float64      `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
-	Registers   RegisterMap  `json:"registers"`
-	Sensor      SensorConfig `json:"sensor"`
+	Profile        string       `json:"profile"`        // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
+	ConnectionMode string       `json:"connectionMode"` // "rtu" | "tcp"
+	Port           string       `json:"port"`
+	BaudRate       int          `json:"baudRate"`
+	DataBits       int          `json:"dataBits"`
+	Parity         string       `json:"parity"`   // "N", "E", "O"
+	StopBits       int          `json:"stopBits"` // 1, 2
+	TcpHost        string       `json:"tcpHost"`  // IP-адрес Modbus TCP (например "192.168.1.10")
+	TcpPort        int          `json:"tcpPort"`  // Порт Modbus TCP (по умолчанию 502)
+	SlaveID        byte         `json:"slaveId"`  // 1..247 (для TCP допускается 0..255)
+	TimeoutMs      int          `json:"timeoutMs"`
+	StopOnClose    bool         `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
+	MaxFreqHz      float64      `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
+	Registers      RegisterMap  `json:"registers"`
+	Sensor         SensorConfig `json:"sensor"`
 }
 
 func defaultConfig() AppConfig {
 	return AppConfig{
-		Profile:     "oni_a650",
-		Port:        "COM1",
-		BaudRate:    9600,
-		DataBits:    8,
-		Parity:      "N",
-		StopBits:    1,
-		SlaveID:     1,
-		TimeoutMs:   500,
-		StopOnClose: true,
-		MaxFreqHz:   50,
+		Profile:        "oni_a650",
+		ConnectionMode: "rtu",
+		Port:           "COM1",
+		BaudRate:       9600,
+		DataBits:       8,
+		Parity:         "N",
+		StopBits:       1,
+		TcpHost:        "192.168.1.10",
+		TcpPort:        502,
+		SlaveID:        1,
+		TimeoutMs:      500,
+		StopOnClose:    true,
+		MaxFreqHz:      50,
 		Registers: RegisterMap{
 			CmdFunc:        "06",
 			CmdAddr:        "0x2000",
@@ -240,9 +246,10 @@ func (b *LogBroker) CloseAll() {
 	b.mu.Unlock()
 }
 
-// snifferWriter перехватывает сырые TX/RX байты из goburrow/modbus.RTUClientHandler.Logger.
+// snifferWriter перехватывает сырые TX/RX байты из goburrow/modbus Logger (RTU и TCP).
 type snifferWriter struct {
 	broker *LogBroker
+	prefix string
 }
 
 var reHexByte = regexp.MustCompile(`(?i)[0-9a-f]{2}`)
@@ -258,14 +265,14 @@ func (w *snifferWriter) Write(p []byte) (int, error) {
 		if idx := strings.Index(lower, "sending"); idx >= 0 {
 			hexStr := normalizeHexPayload(line[idx+len("sending"):])
 			if hexStr != "" {
-				w.broker.Publish("TX", hexStr)
+				w.broker.Publish("TX", w.prefix+hexStr)
 			}
 		}
 	case strings.Contains(lower, "received"):
 		if idx := strings.Index(lower, "received"); idx >= 0 {
 			hexStr := normalizeHexPayload(line[idx+len("received"):])
 			if hexStr != "" {
-				w.broker.Publish("RX", hexStr)
+				w.broker.Publish("RX", w.prefix+hexStr)
 			}
 		}
 	}
@@ -331,16 +338,35 @@ type ScanSlaveItem struct {
 	DeviceRevision      string `json:"deviceRevision,omitempty"`
 }
 
+// ScanTcpItem описывает устройство, найденное по IP-адресу в сети Modbus TCP.
+type ScanTcpItem struct {
+	IP                  string `json:"ip"`
+	Port                int    `json:"port"`
+	UnitID              byte   `json:"unitId"`
+	LatencyMs           int64  `json:"latencyMs"`
+	Status              string `json:"status"`
+	SampleValue         string `json:"sampleValue"`
+	IsGateway           bool   `json:"isGateway,omitempty"`
+	RecognizedKind      string `json:"recognizedKind,omitempty"` // "vfd" | "sensor" | "gateway" | ""
+	RecognizedProfileID string `json:"recognizedProfileId,omitempty"`
+	RecognizedName      string `json:"recognizedName,omitempty"`
+	IdSource            string `json:"idSource,omitempty"`
+	DeviceVendor        string `json:"deviceVendor,omitempty"`
+	DeviceProduct       string `json:"deviceProduct,omitempty"`
+	DeviceRevision      string `json:"deviceRevision,omitempty"`
+}
+
 // ScanState хранит текущее состояние и результаты фонового сканирования.
 type ScanState struct {
 	Running      bool            `json:"running"`
-	Mode         string          `json:"mode"` // "registers" | "slaves"
+	Mode         string          `json:"mode"` // "registers" | "slaves" | "tcp"
 	Progress     int             `json:"progress"`
 	Total        int             `json:"total"`
 	CurrentLabel string          `json:"currentLabel"`
 	Error        string          `json:"error"`
 	RegResults   []ScanRegItem   `json:"regResults"`
 	SlaveResults []ScanSlaveItem `json:"slaveResults"`
+	TcpResults   []ScanTcpItem   `json:"tcpResults"`
 }
 
 // ParamItem описывает один параметр ЧРП в модуле чтения/бэкапа параметров.
@@ -478,7 +504,7 @@ type SensorScanState struct {
 	Results      []SensorScanItem `json:"results"`
 }
 
-// App инкапсулирует состояние Modbus RTU, конфигурацию и потокобезопасный доступ к COM-порту.
+// App инкапсулирует состояние Modbus (RTU и TCP), конфигурацию и потокобезопасный доступ к транспорту.
 type App struct {
 	mu               sync.Mutex
 	cfgPath          string
@@ -487,6 +513,7 @@ type App struct {
 	dbPath           string
 	db               DeviceDatabase
 	handler          *modbus.RTUClientHandler
+	tcpHandler       *modbus.TCPClientHandler
 	client           modbus.Client
 	connected        bool
 	logs             *LogBroker
@@ -520,6 +547,7 @@ func newApp() *App {
 		scanState: ScanState{
 			RegResults:   make([]ScanRegItem, 0),
 			SlaveResults: make([]ScanSlaveItem, 0),
+			TcpResults:   make([]ScanTcpItem, 0),
 		},
 		paramState: ParamState{
 			Items: make([]ParamItem, 0),
@@ -613,6 +641,15 @@ func sanitizeConfig(cfg *AppConfig) {
 	if strings.TrimSpace(cfg.Profile) == "" {
 		cfg.Profile = "oni_a650"
 	}
+	if cfg.ConnectionMode != "tcp" {
+		cfg.ConnectionMode = "rtu"
+	}
+	if strings.TrimSpace(cfg.TcpHost) == "" {
+		cfg.TcpHost = "192.168.1.10"
+	}
+	if cfg.TcpPort < 1 || cfg.TcpPort > 65535 {
+		cfg.TcpPort = 502
+	}
 	if cfg.BaudRate <= 0 {
 		cfg.BaudRate = 9600
 	}
@@ -625,8 +662,10 @@ func sanitizeConfig(cfg *AppConfig) {
 	if cfg.StopBits != 1 && cfg.StopBits != 2 {
 		cfg.StopBits = 1
 	}
-	if cfg.SlaveID < 1 || cfg.SlaveID > 247 {
-		cfg.SlaveID = 1
+	if cfg.ConnectionMode == "rtu" {
+		if cfg.SlaveID < 1 || cfg.SlaveID > 247 {
+			cfg.SlaveID = 1
+		}
 	}
 	if cfg.TimeoutMs < 50 || cfg.TimeoutMs > 10000 {
 		cfg.TimeoutMs = 500
@@ -842,15 +881,70 @@ func (a *App) stopParamJob() {
 	a.paramMu.Unlock()
 }
 
+func (a *App) hasTransportLocked() bool {
+	return a.connected && a.client != nil && (a.handler != nil || a.tcpHandler != nil)
+}
+
+func (a *App) isTCPLocked() bool {
+	return a.tcpHandler != nil
+}
+
+func (a *App) getSlaveIDLocked() byte {
+	if a.tcpHandler != nil {
+		return a.tcpHandler.SlaveId
+	}
+	if a.handler != nil {
+		return a.handler.SlaveId
+	}
+	return a.cfg.SlaveID
+}
+
+func (a *App) setSlaveIDLocked(id byte) {
+	if a.tcpHandler != nil {
+		a.tcpHandler.SlaveId = id
+	}
+	if a.handler != nil {
+		a.handler.SlaveId = id
+	}
+}
+
+func (a *App) getTimeoutLocked() time.Duration {
+	if a.tcpHandler != nil {
+		return a.tcpHandler.Timeout
+	}
+	if a.handler != nil {
+		return a.handler.Timeout
+	}
+	return time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+}
+
+func (a *App) setTimeoutLocked(d time.Duration) {
+	if a.tcpHandler != nil {
+		a.tcpHandler.Timeout = d
+	}
+	if a.handler != nil {
+		a.handler.Timeout = d
+	}
+}
+
 func (a *App) disconnectLocked() {
+	wasTCP := a.tcpHandler != nil
 	if a.handler != nil {
 		_ = a.handler.Close()
 		a.handler = nil
-		a.client = nil
 	}
+	if a.tcpHandler != nil {
+		_ = a.tcpHandler.Close()
+		a.tcpHandler = nil
+	}
+	a.client = nil
 	if a.connected {
 		a.connected = false
-		a.logs.Publish("INFO", "COM-порт закрыт.")
+		if wasTCP {
+			a.logs.Publish("INFO", "Соединение Modbus TCP закрыто.")
+		} else {
+			a.logs.Publish("INFO", "COM-порт закрыт.")
+		}
 	}
 }
 
@@ -962,9 +1056,9 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		a.cfg = incoming
 		sanitizeConfig(&a.cfg)
-		if a.handler != nil {
-			a.handler.SlaveId = a.cfg.SlaveID
-			a.handler.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+		if a.handler != nil || a.tcpHandler != nil {
+			a.setSlaveIDLocked(a.cfg.SlaveID)
+			a.setTimeoutLocked(time.Duration(a.cfg.TimeoutMs) * time.Millisecond)
 		}
 		err := a.saveConfigLocked()
 		cfgCopy := a.cfg
@@ -1023,18 +1117,65 @@ func (a *App) handleConnect(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Ошибка параметров подключения: " + err.Error()})
 		return
 	}
-	if strings.TrimSpace(incoming.Port) == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Укажите COM-порт (например, COM3)"})
-		return
+	mode := incoming.ConnectionMode
+	if mode != "tcp" {
+		mode = "rtu"
 	}
+	incoming.ConnectionMode = mode
+
+	if mode == "tcp" {
+		if strings.TrimSpace(incoming.TcpHost) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Укажите IP-адрес устройства Modbus TCP (например, 192.168.1.10)"})
+			return
+		}
+		if incoming.TcpPort < 1 || incoming.TcpPort > 65535 {
+			incoming.TcpPort = 502
+		}
+	} else {
+		if strings.TrimSpace(incoming.Port) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Укажите COM-порт (например, COM3)"})
+			return
+		}
+	}
+
+	a.stopScan()
+	a.stopParamJob()
+	a.stopSensorScan()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	if a.cfg.StopOnClose && a.hasTransportLocked() && a.cfg.ConnectionMode != mode {
+		a.sendStopLocked()
+	}
 	a.disconnectLocked()
 	a.cfg = incoming
 	sanitizeConfig(&a.cfg)
 	_ = a.saveConfigLocked()
+
+	if a.cfg.ConnectionMode == "tcp" {
+		targetAddr := net.JoinHostPort(strings.TrimSpace(a.cfg.TcpHost), strconv.Itoa(a.cfg.TcpPort))
+		th := modbus.NewTCPClientHandler(targetAddr)
+		th.SlaveId = a.cfg.SlaveID
+		th.Timeout = time.Duration(a.cfg.TimeoutMs) * time.Millisecond
+		th.Logger = log.New(&snifferWriter{broker: a.logs, prefix: "[TCP] "}, "", 0)
+
+		if err := th.Connect(); err != nil {
+			msg := fmt.Sprintf("Не удалось подключиться по Modbus TCP к %s: %v", targetAddr, err)
+			a.logs.Publish("ERR", msg)
+			writeJSON(w, http.StatusBadRequest, map[string]any{"connected": false, "error": msg})
+			return
+		}
+
+		a.tcpHandler = th
+		a.client = modbus.NewClient(th)
+		a.connected = true
+
+		a.logs.Publish("INFO", fmt.Sprintf("Подключено по Modbus TCP к %s (Unit ID=%d, Timeout=%d мс)",
+			targetAddr, a.cfg.SlaveID, a.cfg.TimeoutMs))
+		writeJSON(w, http.StatusOK, map[string]any{"connected": true, "config": a.cfg})
+		return
+	}
 
 	devPath := normalizeSerialPort(a.cfg.Port)
 	h := modbus.NewRTUClientHandler(devPath)
@@ -1800,6 +1941,7 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		SlaveID   byte   `json:"slaveId"`
 		FuncCode  int    `json:"funcCode"`
 		StartAddr string `json:"startAddr"`
 		EndAddr   string `json:"endAddr"`
@@ -1833,6 +1975,10 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	isConn := a.connected && a.client != nil
+	effSlaveID := req.SlaveID
+	if effSlaveID < 1 || effSlaveID > 247 {
+		effSlaveID = a.cfg.SlaveID
+	}
 	a.mu.Unlock()
 	if !isConn {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
@@ -1849,14 +1995,15 @@ func (a *App) handleScanRegisters(w http.ResponseWriter, r *http.Request) {
 		Mode:         "registers",
 		Progress:     0,
 		Total:        total,
-		CurrentLabel: fmt.Sprintf("0x%04X", startAddr),
+		CurrentLabel: fmt.Sprintf("ID %d · 0x%04X", effSlaveID, startAddr),
 		RegResults:   make([]ScanRegItem, 0, total),
 		SlaveResults: a.scanState.SlaveResults,
+		TcpResults:   a.scanState.TcpResults,
 	}
 	a.scanMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Запуск сканера регистров FC %02d: 0x%04X..0x%04X (%d шт.)", req.FuncCode, startAddr, endAddr, total))
-	go a.runRegisterScan(ctx, req.FuncCode, startAddr, endAddr)
+	a.logs.Publish("INFO", fmt.Sprintf("Запуск сканера регистров ID %d · FC %02d: 0x%04X..0x%04X (%d шт.)", effSlaveID, req.FuncCode, startAddr, endAddr, total))
+	go a.runRegisterScan(ctx, effSlaveID, req.FuncCode, startAddr, endAddr)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -1867,15 +2014,17 @@ func (a *App) readRegBlock(fc int, addr, qty uint16) ([]byte, error) {
 func (a *App) readRegBlockWithSlaveID(slaveID byte, fc int, addr, qty uint16) ([]byte, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.connected || a.client == nil || a.handler == nil {
-		return nil, errors.New("COM-порт не подключен")
+	if !a.hasTransportLocked() {
+		return nil, errors.New("Нет активного подключения (RS-485 или Modbus TCP)")
 	}
-	origID := a.handler.SlaveId
+	origID := a.getSlaveIDLocked()
 	if slaveID >= 1 && slaveID <= 247 {
-		a.handler.SlaveId = slaveID
+		a.setSlaveIDLocked(slaveID)
+	} else if a.isTCPLocked() && (slaveID == 0 || slaveID == 255) {
+		a.setSlaveIDLocked(slaveID)
 	}
 	defer func() {
-		a.handler.SlaveId = origID
+		a.setSlaveIDLocked(origID)
 	}()
 	if fc == 4 {
 		return a.client.ReadInputRegisters(addr, qty)
@@ -1883,7 +2032,7 @@ func (a *App) readRegBlockWithSlaveID(slaveID byte, fc int, addr, qty uint16) ([
 	return a.client.ReadHoldingRegisters(addr, qty)
 }
 
-func (a *App) runRegisterScan(ctx context.Context, fc int, startAddr, endAddr uint16) {
+func (a *App) runRegisterScan(ctx context.Context, slaveID byte, fc int, startAddr, endAddr uint16) {
 	const chunkSize uint16 = 8
 	total := int(endAddr) - int(startAddr) + 1
 	newSnap := make(map[uint16]uint16, total)
@@ -1902,10 +2051,10 @@ func (a *App) runRegisterScan(ctx context.Context, fc int, startAddr, endAddr ui
 		addr := uint16(cur)
 
 		a.scanMu.Lock()
-		a.scanState.CurrentLabel = fmt.Sprintf("0x%04X..0x%04X", addr, addr+qty-1)
+		a.scanState.CurrentLabel = fmt.Sprintf("ID %d · 0x%04X..0x%04X", slaveID, addr, addr+qty-1)
 		a.scanMu.Unlock()
 
-		raw, err := a.readRegBlock(fc, addr, qty)
+		raw, err := a.readRegBlockWithSlaveID(slaveID, fc, addr, qty)
 		if err == nil && len(raw) >= int(qty)*2 {
 			items := make([]ScanRegItem, 0, qty)
 			a.scanMu.Lock()
@@ -1943,10 +2092,10 @@ func (a *App) runRegisterScan(ctx context.Context, fc int, startAddr, endAddr ui
 				}
 				regAddr := addr + i
 				a.scanMu.Lock()
-				a.scanState.CurrentLabel = fmt.Sprintf("0x%04X", regAddr)
+				a.scanState.CurrentLabel = fmt.Sprintf("ID %d · 0x%04X", slaveID, regAddr)
 				a.scanMu.Unlock()
 
-				single, sErr := a.readRegBlock(fc, regAddr, 1)
+				single, sErr := a.readRegBlockWithSlaveID(slaveID, fc, regAddr, 1)
 				if sErr == nil && len(single) >= 2 {
 					v := binary.BigEndian.Uint16(single[:2])
 					newSnap[regAddr] = v
@@ -2050,10 +2199,11 @@ func (a *App) handleScanSlaves(w http.ResponseWriter, r *http.Request) {
 		CurrentLabel: fmt.Sprintf("ID %d", req.StartID),
 		RegResults:   a.scanState.RegResults,
 		SlaveResults: make([]ScanSlaveItem, 0, 8),
+		TcpResults:   a.scanState.TcpResults,
 	}
 	a.scanMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Поиск устройств Modbus RTU: Slave ID %d..%d (адрес 0x%04X)", req.StartID, req.EndID, testAddr))
+	a.logs.Publish("INFO", fmt.Sprintf("Поиск устройств Modbus: Unit/Slave ID %d..%d (адрес 0x%04X)", req.StartID, req.EndID, testAddr))
 	go a.runSlaveScan(ctx, req.StartID, req.EndID, req.FuncCode, testAddr)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -2068,15 +2218,20 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 		a.scanMu.Unlock()
 
 		a.mu.Lock()
-		if !a.connected || a.handler == nil || a.client == nil {
+		if !a.hasTransportLocked() {
 			a.mu.Unlock()
 			break
 		}
-		origID := a.handler.SlaveId
-		origTimeout := a.handler.Timeout
-		a.handler.SlaveId = byte(id)
-		if origTimeout > 180*time.Millisecond {
-			a.handler.Timeout = 180 * time.Millisecond
+		origID := a.getSlaveIDLocked()
+		origTimeout := a.getTimeoutLocked()
+		isTCP := a.isTCPLocked()
+		a.setSlaveIDLocked(byte(id))
+		probeTimeout := 180 * time.Millisecond
+		if isTCP {
+			probeTimeout = 250 * time.Millisecond
+		}
+		if origTimeout > probeTimeout {
+			a.setTimeoutLocked(probeTimeout)
 		}
 
 		start := time.Now()
@@ -2089,8 +2244,8 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 		}
 		ms := time.Since(start).Milliseconds()
 
-		a.handler.SlaveId = origID
-		a.handler.Timeout = origTimeout
+		a.setSlaveIDLocked(origID)
+		a.setTimeoutLocked(origTimeout)
 		a.mu.Unlock()
 
 		var mbErr *modbus.ModbusError
@@ -2118,6 +2273,11 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 		a.scanMu.Lock()
 		a.scanState.Progress = id - startID + 1
 		a.scanMu.Unlock()
+
+		// Небольшая пауза на TCP-шлюзе защищает последовательную шину RS-485 за шлюзом от коллизий
+		if isTCP && ctx.Err() == nil {
+			time.Sleep(15 * time.Millisecond)
+		}
 	}
 
 	a.scanMu.Lock()
@@ -2125,7 +2285,469 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 	a.scanState.Running = false
 	a.scanCancel = nil
 	a.scanMu.Unlock()
-	a.logs.Publish("INFO", fmt.Sprintf("Поиск Slave ID завершен: найдено устройств — %d.", found))
+	a.logs.Publish("INFO", fmt.Sprintf("Поиск Slave/Unit ID завершен: найдено устройств — %d.", found))
+}
+
+// --- Сетевые интерфейсы ПК и сканер подсети Modbus TCP (IP:port) ---
+
+type NetInterfaceInfo struct {
+	Name    string `json:"name"`
+	IP      string `json:"ip"`
+	CIDR    string `json:"cidr"`
+	StartIP string `json:"startIp"`
+	EndIP   string `json:"endIp"`
+}
+
+func parseIPv4Uint32(raw string) (uint32, error) {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil {
+		return 0, fmt.Errorf("некорректный IPv4-адрес: %q", raw)
+	}
+	v4 := ip.To4()
+	if v4 == nil {
+		return 0, fmt.Errorf("требуется IPv4-адрес: %q", raw)
+	}
+	return binary.BigEndian.Uint32(v4), nil
+}
+
+func uint32ToIPv4(v uint32) string {
+	var b [4]byte
+	binary.BigEndian.PutUint32(b[:], v)
+	return net.IPv4(b[0], b[1], b[2], b[3]).String()
+}
+
+func (a *App) handleNetInterfaces(w http.ResponseWriter, r *http.Request) {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"interfaces": []NetInterfaceInfo{}, "error": err.Error()})
+		return
+	}
+	list := make([]NetInterfaceInfo, 0, 4)
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok || ipNet.IP == nil {
+				continue
+			}
+			v4 := ipNet.IP.To4()
+			if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
+				continue
+			}
+			prefix := fmt.Sprintf("%d.%d.%d", v4[0], v4[1], v4[2])
+			list = append(list, NetInterfaceInfo{
+				Name:    iface.Name,
+				IP:      v4.String(),
+				CIDR:    ipNet.String(),
+				StartIP: prefix + ".1",
+				EndIP:   prefix + ".254",
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"interfaces": list})
+}
+
+func (a *App) handleScanTcp(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		StartIP   string `json:"startIp"`
+		EndIP     string `json:"endIp"`
+		Port      int    `json:"port"`
+		UnitID    byte   `json:"unitId"`
+		TestAddr  string `json:"testAddr"`
+		TimeoutMs int    `json:"timeoutMs"`
+		Recognize *bool  `json:"recognize"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры TCP-сканера"})
+		return
+	}
+	startNum, err := parseIPv4Uint32(req.StartIP)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Начальный IP: " + err.Error()})
+		return
+	}
+	endNum, err := parseIPv4Uint32(req.EndIP)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный IP: " + err.Error()})
+		return
+	}
+	if endNum < startNum {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Конечный IP меньше начального"})
+		return
+	}
+	total := int(endNum-startNum) + 1
+	if total > 512 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "За один проход допускается до 512 IP-адресов (например /24 подсеть)"})
+		return
+	}
+	if req.Port < 1 || req.Port > 65535 {
+		req.Port = 502
+	}
+	if req.TimeoutMs < 80 || req.TimeoutMs > 3000 {
+		req.TimeoutMs = 220
+	}
+	testAddr, err := parseUint16(req.TestAddr)
+	if err != nil {
+		testAddr = 0x0000
+	}
+	recognize := true
+	if req.Recognize != nil {
+		recognize = *req.Recognize
+	}
+
+	a.stopScan()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	a.scanMu.Lock()
+	a.scanCancel = cancel
+	a.scanState = ScanState{
+		Running:      true,
+		Mode:         "tcp",
+		Progress:     0,
+		Total:        total,
+		CurrentLabel: fmt.Sprintf("%s:%d", uint32ToIPv4(startNum), req.Port),
+		RegResults:   a.scanState.RegResults,
+		SlaveResults: a.scanState.SlaveResults,
+		TcpResults:   make([]ScanTcpItem, 0, 8),
+	}
+	a.scanMu.Unlock()
+
+	a.logs.Publish("INFO", fmt.Sprintf("Запуск сканера Modbus TCP: %s..%s:%d (Unit ID %d, таймаут %d мс)",
+		uint32ToIPv4(startNum), uint32ToIPv4(endNum), req.Port, req.UnitID, req.TimeoutMs))
+	go a.runTcpScan(ctx, startNum, endNum, req.Port, req.UnitID, testAddr, time.Duration(req.TimeoutMs)*time.Millisecond, recognize)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (a *App) runTcpScan(ctx context.Context, startNum, endNum uint32, port int, unitID byte, testAddr uint16, timeout time.Duration, recognize bool) {
+	const workerCount = 24
+	jobs := make(chan uint32, workerCount*2)
+
+	var wg sync.WaitGroup
+	for w := 0; w < workerCount; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for ipNum := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				ipStr := uint32ToIPv4(ipNum)
+				a.scanMu.Lock()
+				a.scanState.CurrentLabel = fmt.Sprintf("%s:%d", ipStr, port)
+				a.scanMu.Unlock()
+
+				item := a.probeTcpHost(ctx, ipStr, port, unitID, testAddr, timeout, recognize)
+
+				a.scanMu.Lock()
+				a.scanState.Progress++
+				if item != nil {
+					a.scanState.TcpResults = append(a.scanState.TcpResults, *item)
+					sort.Slice(a.scanState.TcpResults, func(i, j int) bool {
+						ai, _ := parseIPv4Uint32(a.scanState.TcpResults[i].IP)
+						aj, _ := parseIPv4Uint32(a.scanState.TcpResults[j].IP)
+						return ai < aj
+					})
+				}
+				a.scanMu.Unlock()
+			}
+		}()
+	}
+
+	for ipNum := startNum; ipNum <= endNum; ipNum++ {
+		if ctx.Err() != nil {
+			break
+		}
+		jobs <- ipNum
+		if ipNum == ^uint32(0) {
+			break
+		}
+	}
+	close(jobs)
+	wg.Wait()
+
+	a.scanMu.Lock()
+	found := len(a.scanState.TcpResults)
+	a.scanState.Running = false
+	a.scanCancel = nil
+	a.scanMu.Unlock()
+	a.logs.Publish("INFO", fmt.Sprintf("Сканирование Modbus TCP завершено: найдено узлов — %d.", found))
+}
+
+func (a *App) probeTcpHost(ctx context.Context, ipStr string, port int, primaryUID byte, testAddr uint16, dialTimeout time.Duration, recognize bool) *ScanTcpItem {
+	hostPort := net.JoinHostPort(ipStr, strconv.Itoa(port))
+
+	// Шаг 1: быстрая проверка TCP-порта (1 сокет, закрываем сразу)
+	startDial := time.Now()
+	dialer := net.Dialer{Timeout: dialTimeout}
+	conn, err := dialer.DialContext(ctx, "tcp", hostPort)
+	if err != nil {
+		return nil
+	}
+	dialMs := time.Since(startDial).Milliseconds()
+	_ = conn.Close()
+
+	if ctx.Err() != nil {
+		return nil
+	}
+
+	// Шаг 2: одиночный Modbus TCP клиент на этот IP (без параллельных сокетов к одному прибору)
+	h := modbus.NewTCPClientHandler(hostPort)
+	mbTimeout := dialTimeout
+	if mbTimeout < 260*time.Millisecond {
+		mbTimeout = 260 * time.Millisecond
+	}
+	h.Timeout = mbTimeout
+	if err := h.Connect(); err != nil {
+		return &ScanTcpItem{
+			IP:             ipStr,
+			Port:           port,
+			UnitID:         primaryUID,
+			LatencyMs:      dialMs,
+			Status:         "Порт открыт (устройство занято — лимит TCP-сессий)",
+			SampleValue:    "—",
+			IsGateway:      true,
+			RecognizedKind: "gateway",
+		}
+	}
+	client := modbus.NewClient(h)
+
+	// Пробуем основной Unit ID, а при тишине — запасные 255 и 0 (частые для Ethernet-контроллеров)
+	candidates := []byte{primaryUID}
+	for _, fb := range []byte{1, 255, 0} {
+		dup := false
+		for _, c := range candidates {
+			if c == fb {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			candidates = append(candidates, fb)
+		}
+	}
+
+	var hitUID byte
+	var hitRaw []byte
+	var hitErr error
+	var hitMbErr *modbus.ModbusError
+	var hitMs int64
+	modbusAnswered := false
+
+	for _, uid := range candidates {
+		if ctx.Err() != nil {
+			_ = h.Close()
+			return nil
+		}
+		h.SlaveId = uid
+		t0 := time.Now()
+		raw, rErr := client.ReadHoldingRegisters(testAddr, 1)
+		ms := time.Since(t0).Milliseconds()
+		var mbErr *modbus.ModbusError
+		if (rErr == nil && len(raw) >= 2) || errors.As(rErr, &mbErr) {
+			hitUID, hitRaw, hitErr, hitMbErr, hitMs = uid, raw, rErr, mbErr, ms
+			modbusAnswered = true
+			break
+		}
+		if ctx.Err() != nil {
+			_ = h.Close()
+			return nil
+		}
+		t1 := time.Now()
+		raw2, rErr2 := client.ReadInputRegisters(testAddr, 1)
+		ms2 := time.Since(t1).Milliseconds()
+		var mbErr2 *modbus.ModbusError
+		if (rErr2 == nil && len(raw2) >= 2) || errors.As(rErr2, &mbErr2) {
+			hitUID, hitRaw, hitErr, hitMbErr, hitMs = uid, raw2, rErr2, mbErr2, ms2
+			modbusAnswered = true
+			break
+		}
+	}
+
+	if !modbusAnswered {
+		_ = h.Close()
+		return &ScanTcpItem{
+			IP:             ipStr,
+			Port:           port,
+			UnitID:         primaryUID,
+			LatencyMs:      dialMs,
+			Status:         "Порт открыт (вероятно TCP-шлюз — просканируйте Unit ID)",
+			SampleValue:    "—",
+			IsGateway:      true,
+			RecognizedKind: "gateway",
+		}
+	}
+
+	item := &ScanTcpItem{
+		IP:        ipStr,
+		Port:      port,
+		UnitID:    hitUID,
+		LatencyMs: hitMs,
+	}
+	if hitErr == nil && len(hitRaw) >= 2 {
+		v := binary.BigEndian.Uint16(hitRaw[:2])
+		item.Status = fmt.Sprintf("Modbus TCP OK (ID %d)", hitUID)
+		item.SampleValue = fmt.Sprintf("%d (0x%04X)", v, v)
+	} else if hitMbErr != nil {
+		item.Status = fmt.Sprintf("Ответил ID %d (Exc 0x%02X)", hitUID, hitMbErr.ExceptionCode)
+		item.SampleValue = "—"
+	}
+
+	// Шаг 3: быстрая проверка сигнатур по текущему TCP-соединению (ЧРП ONI / датчик LFT2800 / база)
+	if recognize && ctx.Err() == nil {
+		h.SlaveId = hitUID
+		readProbe := func(fc string, addr, qty uint16) ([]uint16, bool) {
+			if qty == 0 {
+				qty = 1
+			}
+			var b []byte
+			var e error
+			if fc == "04" {
+				b, e = client.ReadInputRegisters(addr, qty)
+			} else {
+				b, e = client.ReadHoldingRegisters(addr, qty)
+			}
+			if e != nil || len(b) < int(qty)*2 {
+				return nil, false
+			}
+			out := make([]uint16, qty)
+			for i := uint16(0); i < qty; i++ {
+				out[i] = binary.BigEndian.Uint16(b[i*2 : i*2+2])
+			}
+			return out, true
+		}
+
+		// Проверка по пользовательской базе ПК
+		a.dbMu.Lock()
+		sensorsSnap := append([]CustomSensorProfile(nil), a.db.Sensors...)
+		vfdsSnap := append([]CustomVfdProfile(nil), a.db.VFDs...)
+		a.dbMu.Unlock()
+
+		bestScore := 0
+		for _, cv := range vfdsSnap {
+			if len(cv.Fingerprint) == 0 {
+				continue
+			}
+			matched := 0
+			for _, fp := range cv.Fingerprint {
+				ad, pe := parseUint16(fp.Addr)
+				if pe != nil {
+					continue
+				}
+				vals, ok := readProbe(fp.FuncCode, ad, fp.Qty)
+				if !ok {
+					continue
+				}
+				if fp.MatchMode == "exact" && vals[0] != fp.ExpectedVal {
+					continue
+				}
+				matched++
+			}
+			if matched == len(cv.Fingerprint) {
+				bestScore = 95
+				item.RecognizedKind = "vfd"
+				item.RecognizedProfileID = cv.ID
+				item.RecognizedName = strings.TrimSpace(cv.Brand + " " + cv.Model)
+				item.IdSource = "База"
+				break
+			}
+		}
+		if bestScore == 0 {
+			for _, cs := range sensorsSnap {
+				if len(cs.Fingerprint) == 0 {
+					continue
+				}
+				matched := 0
+				for _, fp := range cs.Fingerprint {
+					ad, pe := parseUint16(fp.Addr)
+					if pe != nil {
+						continue
+					}
+					vals, ok := readProbe(fp.FuncCode, ad, fp.Qty)
+					if !ok {
+						continue
+					}
+					if fp.MatchMode == "exact" && vals[0] != fp.ExpectedVal {
+						continue
+					}
+					matched++
+				}
+				if matched == len(cs.Fingerprint) {
+					bestScore = 95
+					item.RecognizedKind = "sensor"
+					item.RecognizedProfileID = cs.ID
+					item.RecognizedName = strings.TrimSpace(cs.Brand + " " + cs.Model)
+					item.IdSource = "База"
+					break
+				}
+			}
+		}
+
+		// Встроенные сигнатуры (ONI A650 / LFT2800), если не совпала пользовательская база
+		if bestScore == 0 {
+			if st, ok := readProbe("03", 0x2100, 1); ok && st[0] <= 10 {
+				if _, ok2 := readProbe("03", 0x3000, 1); ok2 {
+					item.RecognizedKind = "vfd"
+					item.RecognizedProfileID = "oni_a650"
+					item.RecognizedName = "ЧРП ONI A650 / совместимый"
+					item.IdSource = "База"
+					bestScore = 80
+				}
+			}
+			if bestScore == 0 {
+				if r5, ok := readProbe("03", 0x0005, 1); ok && r5[0] == uint16(hitUID) {
+					if r9, ok2 := readProbe("03", 0x0009, 1); ok2 && r9[0] <= 10 {
+						item.RecognizedKind = "sensor"
+						item.RecognizedProfileID = "pressure_lft2800"
+						item.RecognizedName = "Датчик давления LFT2800"
+						item.IdSource = "База"
+						bestScore = 85
+					}
+				}
+			}
+		}
+	}
+
+	// Закрываем Modbus-сокет ДО пробы FC43, чтобы не держать 2 соединения одновременно
+	_ = h.Close()
+
+	if recognize && ctx.Err() == nil {
+		vendor, product, rev, src := tryReadDeviceIDTCPRaw(hostPort, hitUID, 240*time.Millisecond)
+		if src != "" {
+			item.DeviceVendor = vendor
+			item.DeviceProduct = product
+			item.DeviceRevision = rev
+			item.IdSource = src
+			full := strings.TrimSpace(vendor + " " + product)
+			if full != "" && item.RecognizedName == "" {
+				item.RecognizedName = full
+			}
+			if item.RecognizedKind == "" && full != "" {
+				low := strings.ToLower(full)
+				switch {
+				case strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
+					strings.Contains(low, "oni") || strings.Contains(low, "delta") || strings.Contains(low, "vesper") ||
+					strings.Contains(low, "danfoss") || strings.Contains(low, "sinamics") || strings.Contains(low, "atv"):
+					item.RecognizedKind = "vfd"
+				case strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
+					strings.Contains(low, "coriolis") || strings.Contains(low, "krohne") || strings.Contains(low, "lft") ||
+					strings.Contains(low, "oven") || strings.Contains(low, "овен"):
+					item.RecognizedKind = "sensor"
+				}
+			}
+		}
+	}
+
+	return item
 }
 
 // --- Массовое чтение / запись параметров ЧРП и бэкап ---
@@ -2342,21 +2964,21 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.connected || a.client == nil || a.handler == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+	if !a.hasTransportLocked() {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
 
-	origID := a.handler.SlaveId
+	origID := a.getSlaveIDLocked()
 	effSlaveID := origID
 	if req.SlaveID >= 1 && req.SlaveID <= 247 {
 		effSlaveID = req.SlaveID
-		a.handler.SlaveId = effSlaveID
+		a.setSlaveIDLocked(effSlaveID)
 	}
 	start := time.Now()
 	_, err = a.client.WriteSingleRegister(addr, val)
 	ms := time.Since(start).Milliseconds()
-	a.handler.SlaveId = origID
+	a.setSlaveIDLocked(origID)
 
 	if err != nil {
 		msg := formatModbusError(err)
@@ -2450,15 +3072,15 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 			a.paramMu.Unlock()
 
 			a.mu.Lock()
-			if !a.connected || a.client == nil || a.handler == nil {
+			if !a.hasTransportLocked() {
 				a.mu.Unlock()
-				fatalErr = "COM-порт отключен"
+				fatalErr = "Соединение разорвано"
 				break
 			}
-			origID := a.handler.SlaveId
-			a.handler.SlaveId = effSlaveID
+			origID := a.getSlaveIDLocked()
+			a.setSlaveIDLocked(effSlaveID)
 			_, err := a.client.WriteSingleRegister(item.Address, item.Value)
-			a.handler.SlaveId = origID
+			a.setSlaveIDLocked(origID)
 			a.mu.Unlock()
 
 			resItem := ParamItem{
@@ -2604,13 +3226,13 @@ func (a *App) handleSensorRead(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	if !a.connected || a.handler == nil || a.client == nil {
+	if !a.hasTransportLocked() {
 		a.mu.Unlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
-	origID := a.handler.SlaveId
-	a.handler.SlaveId = req.SlaveID
+	origID := a.getSlaveIDLocked()
+	a.setSlaveIDLocked(req.SlaveID)
 
 	results := make([]chResult, 0, len(req.Channels))
 	var totalMs int64
@@ -2654,7 +3276,7 @@ func (a *App) handleSensorRead(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	a.handler.SlaveId = origID
+	a.setSlaveIDLocked(origID)
 	a.mu.Unlock()
 
 	if okCount == 0 && firstErr != "" {
@@ -2694,13 +3316,13 @@ func (a *App) handleSensorDecode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	if !a.connected || a.handler == nil || a.client == nil {
+	if !a.hasTransportLocked() {
 		a.mu.Unlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
-	origID := a.handler.SlaveId
-	a.handler.SlaveId = req.SlaveID
+	origID := a.getSlaveIDLocked()
+	a.setSlaveIDLocked(req.SlaveID)
 	vals, ms, rErr := a.readMultiRegsLocked(req.FuncCode, addr, 2)
 	singleOnly := false
 	if rErr != nil {
@@ -2715,7 +3337,7 @@ func (a *App) handleSensorDecode(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	a.handler.SlaveId = origID
+	a.setSlaveIDLocked(origID)
 	a.mu.Unlock()
 
 	if rErr != nil {
@@ -2780,17 +3402,17 @@ func (a *App) handleSensorSetID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	if !a.connected || a.handler == nil || a.client == nil {
+	if !a.hasTransportLocked() {
 		a.mu.Unlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
-	origID := a.handler.SlaveId
-	a.handler.SlaveId = req.CurrentSlaveID
+	origID := a.getSlaveIDLocked()
+	a.setSlaveIDLocked(req.CurrentSlaveID)
 	start := time.Now()
 	_, wErr := a.client.WriteSingleRegister(addr, uint16(req.NewSlaveID))
 	ms := time.Since(start).Milliseconds()
-	a.handler.SlaveId = origID
+	a.setSlaveIDLocked(origID)
 	a.mu.Unlock()
 
 	// При широковещательном пакете (Slave ID = 0, например сброс LFT2800: 00 06 00 05 00 01) устройство по стандарту не отвечает
@@ -3243,9 +3865,80 @@ func rawReadSerialResponse(port serial.Port, maxWait time.Duration) []byte {
 	return out
 }
 
+// tryReadDeviceIDTCPRaw отправляет FC 43/MEI 14 и FC 17 поверх Modbus TCP (с 6-байтным заголовком MBAP).
+func tryReadDeviceIDTCPRaw(hostPort string, unitID byte, timeout time.Duration) (vendor, product, revision, source string) {
+	conn, err := net.DialTimeout("tcp", hostPort, timeout)
+	if err != nil {
+		return "", "", "", ""
+	}
+	defer func() { _ = conn.Close() }()
+
+	// 1) FC 43 / MEI 14 (0x2B 0x0E 0x01 0x00)
+	req43 := []byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x05, unitID, 0x2B, 0x0E, 0x01, 0x00}
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	if _, wErr := conn.Write(req43); wErr == nil {
+		buf := make([]byte, 260)
+		n, rErr := conn.Read(buf)
+		if rErr == nil && n >= 14 {
+			resp := buf[:n]
+			// MBAP (6 байт) + UnitID (1 байт) + FC 0x2B (1) + MEI 0x0E (1) + ReadDevIDCode (1) + Conformity (1) + More (1) + NextObj (1) + NumObjs (1)
+			if resp[6] == unitID && resp[7] == 0x2B && resp[8] == 0x0E {
+				numObjs := int(resp[13])
+				idx := 14
+				for o := 0; o < numObjs && idx+2 <= len(resp); o++ {
+					objID := resp[idx]
+					objLen := int(resp[idx+1])
+					idx += 2
+					if idx+objLen > len(resp) {
+						break
+					}
+					val := extractPrintableASCII(resp[idx : idx+objLen])
+					idx += objLen
+					switch objID {
+					case 0x00:
+						vendor = val
+					case 0x01:
+						product = val
+					case 0x02:
+						revision = val
+					}
+				}
+				if vendor != "" || product != "" {
+					return vendor, product, revision, "FC43"
+				}
+			}
+		}
+	}
+
+	// 2) FC 17 (0x11) Report Server ID
+	req17 := []byte{0x00, 0x02, 0x00, 0x00, 0x00, 0x02, unitID, 0x11}
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	if _, wErr := conn.Write(req17); wErr == nil {
+		buf := make([]byte, 260)
+		n, rErr := conn.Read(buf)
+		if rErr == nil && n >= 10 {
+			resp := buf[:n]
+			if resp[6] == unitID && resp[7] == 0x11 {
+				byteCount := int(resp[8])
+				if 9+byteCount <= len(resp) && byteCount >= 2 {
+					txt := extractPrintableASCII(resp[9 : 9+byteCount])
+					if len(txt) >= 3 {
+						return "", txt, "", "FC17"
+					}
+				}
+			}
+		}
+	}
+	return "", "", "", ""
+}
+
 // tryReadDeviceIDRawLocked отправляет стандартные Modbus FC 43/MEI 14 (Read Device Identification)
-// и FC 17 (Report Server ID) напрямую через COM-порт. Вызывается только для уже найденного устройства.
+// и FC 17 (Report Server ID) напрямую через COM-порт (или TCP-сокет в режиме Modbus TCP).
 func (a *App) tryReadDeviceIDRawLocked(slaveID byte, baud int) (vendor, product, revision, source string) {
+	if a.isTCPLocked() {
+		targetAddr := net.JoinHostPort(strings.TrimSpace(a.cfg.TcpHost), strconv.Itoa(a.cfg.TcpPort))
+		return tryReadDeviceIDTCPRaw(targetAddr, slaveID, 260*time.Millisecond)
+	}
 	if !a.connected || a.handler == nil {
 		return "", "", "", ""
 	}
@@ -3399,15 +4092,19 @@ func (a *App) reconnectBaudLocked(baud int) error {
 // 2) прямое чтение паспорта по Modbus FC43 (MEI 14) / FC17.
 func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) recognitionResult {
 	res := recognitionResult{}
-	if !a.connected || a.handler == nil || a.client == nil {
+	if !a.hasTransportLocked() {
 		return res
 	}
 
-	origID := a.handler.SlaveId
-	origTimeout := a.handler.Timeout
-	a.handler.SlaveId = slaveID
-	if origTimeout > 150*time.Millisecond {
-		a.handler.Timeout = 150 * time.Millisecond
+	origID := a.getSlaveIDLocked()
+	origTimeout := a.getTimeoutLocked()
+	a.setSlaveIDLocked(slaveID)
+	probeTimeout := 150 * time.Millisecond
+	if a.isTCPLocked() {
+		probeTimeout = 240 * time.Millisecond
+	}
+	if origTimeout > probeTimeout {
+		a.setTimeoutLocked(probeTimeout)
 	}
 
 	cache := make(map[string]regCacheEntry)
@@ -3727,8 +4424,8 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		}
 	}
 
-	a.handler.SlaveId = origID
-	a.handler.Timeout = origTimeout
+	a.setSlaveIDLocked(origID)
+	a.setTimeoutLocked(origTimeout)
 
 	// 5. Прямая идентификация по стандарту Modbus (FC43 MEI 14 / FC17)
 	vendor, product, rev, src := a.tryReadDeviceIDRawLocked(slaveID, curBaud)
@@ -3792,13 +4489,13 @@ func (a *App) handleDeviceFingerprint(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.connected || a.handler == nil || a.client == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+	if !a.hasTransportLocked() {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
 
-	origID := a.handler.SlaveId
-	a.handler.SlaveId = req.SlaveID
+	origID := a.getSlaveIDLocked()
+	a.setSlaveIDLocked(req.SlaveID)
 
 	probes := make([]FingerprintProbe, 0, len(req.Targets))
 	for _, t := range req.Targets {
@@ -3835,7 +4532,7 @@ func (a *App) handleDeviceFingerprint(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	a.handler.SlaveId = origID
+	a.setSlaveIDLocked(origID)
 
 	vendor, product, rev, idSrc := a.tryReadDeviceIDRawLocked(req.SlaveID, a.cfg.BaudRate)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -3911,16 +4608,17 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	isConn := a.connected && a.client != nil
+	isConn := a.hasTransportLocked()
+	isTCP := a.isTCPLocked()
 	origBaud := a.cfg.BaudRate
 	a.mu.Unlock()
 	if !isConn {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (RS-485 / Modbus TCP)"})
 		return
 	}
 
 	baudList := []int{origBaud}
-	if req.ScanBauds {
+	if req.ScanBauds && !isTCP {
 		candidates := req.Bauds
 		if len(candidates) == 0 {
 			candidates = []int{9600, 19200, 38400}
@@ -3938,6 +4636,10 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	totalSteps := (req.EndID - req.StartID + 1) * len(baudList)
+	startLabel := fmt.Sprintf("%d бод · ID %d", baudList[0], req.StartID)
+	if isTCP {
+		startLabel = fmt.Sprintf("TCP · Unit ID %d", req.StartID)
+	}
 	a.sensorScanMu.Lock()
 	a.sensorScanCancel = cancel
 	a.sensorScanState = SensorScanState{
@@ -3945,12 +4647,16 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 		TargetKind:   targetKind,
 		Progress:     0,
 		Total:        totalSteps,
-		CurrentLabel: fmt.Sprintf("%d бод · ID %d", baudList[0], req.StartID),
+		CurrentLabel: startLabel,
 		Results:      make([]SensorScanItem, 0, 8),
 	}
 	a.sensorScanMu.Unlock()
 
-	a.logs.Publish("INFO", fmt.Sprintf("Умный поиск (%s): ID %d..%d, скорости %v, распознавание=%v", targetKind, req.StartID, req.EndID, baudList, recognize))
+	if isTCP {
+		a.logs.Publish("INFO", fmt.Sprintf("Умный поиск Modbus TCP (%s): Unit ID %d..%d, распознавание=%v", targetKind, req.StartID, req.EndID, recognize))
+	} else {
+		a.logs.Publish("INFO", fmt.Sprintf("Умный поиск (%s): ID %d..%d, скорости %v, распознавание=%v", targetKind, req.StartID, req.EndID, baudList, recognize))
+	}
 
 	go func() {
 		step := 0
@@ -3959,7 +4665,7 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 			if ctx.Err() != nil {
 				break
 			}
-			if bi > 0 {
+			if bi > 0 && !isTCP {
 				a.mu.Lock()
 				rErr := a.reconnectBaudLocked(curBaud)
 				a.mu.Unlock()
@@ -3976,7 +4682,9 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				a.sensorScanMu.Lock()
-				if len(baudList) > 1 {
+				if isTCP {
+					a.sensorScanState.CurrentLabel = fmt.Sprintf("TCP · Unit ID %d", id)
+				} else if len(baudList) > 1 {
 					a.sensorScanState.CurrentLabel = fmt.Sprintf("%d бод · ID %d", curBaud, id)
 				} else {
 					a.sensorScanState.CurrentLabel = fmt.Sprintf("ID %d", id)
@@ -3984,15 +4692,19 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 				a.sensorScanMu.Unlock()
 
 				a.mu.Lock()
-				if !a.connected || a.handler == nil || a.client == nil {
+				if !a.hasTransportLocked() {
 					a.mu.Unlock()
 					break
 				}
-				origID := a.handler.SlaveId
-				origTimeout := a.handler.Timeout
-				a.handler.SlaveId = byte(id)
-				if origTimeout > 160*time.Millisecond {
-					a.handler.Timeout = 160 * time.Millisecond
+				origID := a.getSlaveIDLocked()
+				origTimeout := a.getTimeoutLocked()
+				a.setSlaveIDLocked(byte(id))
+				probeTimeout := 160 * time.Millisecond
+				if isTCP {
+					probeTimeout = 240 * time.Millisecond
+				}
+				if origTimeout > probeTimeout {
+					a.setTimeoutLocked(probeTimeout)
 				}
 
 				start := time.Now()
@@ -4014,18 +4726,25 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 
-				a.handler.SlaveId = origID
-				a.handler.Timeout = origTimeout
+				a.setSlaveIDLocked(origID)
+				a.setTimeoutLocked(origTimeout)
 
 				var rec recognitionResult
 				if hit && recognize && ctx.Err() == nil {
 					a.sensorScanMu.Lock()
-					a.sensorScanState.CurrentLabel = fmt.Sprintf("Распознавание ID %d (%d бод)...", id, curBaud)
+					if isTCP {
+						a.sensorScanState.CurrentLabel = fmt.Sprintf("Распознавание Unit ID %d (TCP)...", id)
+					} else {
+						a.sensorScanState.CurrentLabel = fmt.Sprintf("Распознавание ID %d (%d бод)...", id, curBaud)
+					}
 					a.sensorScanMu.Unlock()
 					// Классифицируем все типы устройств на шине (и ЧРП, и датчики), чтобы сводка была точной
 					rec = a.identifySlaveLocked(byte(id), curBaud, "any")
 				}
 				a.mu.Unlock()
+				if isTCP && ctx.Err() == nil {
+					time.Sleep(15 * time.Millisecond)
+				}
 
 				if hit {
 					item := SensorScanItem{
@@ -4099,6 +4818,7 @@ func main() {
 		_, _ = w.Write(embeddedHTML)
 	})
 	mux.HandleFunc("/api/ports", app.handlePorts)
+	mux.HandleFunc("/api/net/interfaces", app.handleNetInterfaces)
 	mux.HandleFunc("/api/config", app.handleConfig)
 	mux.HandleFunc("/api/connect", app.handleConnect)
 	mux.HandleFunc("/api/disconnect", app.handleDisconnect)
@@ -4113,6 +4833,7 @@ func main() {
 	mux.HandleFunc("/api/logs/clear", app.handleLogsClear)
 	mux.HandleFunc("/api/scan/registers", app.handleScanRegisters)
 	mux.HandleFunc("/api/scan/slaves", app.handleScanSlaves)
+	mux.HandleFunc("/api/scan/tcp", app.handleScanTcp)
 	mux.HandleFunc("/api/scan/status", app.handleScanStatus)
 	mux.HandleFunc("/api/scan/stop", app.handleScanStop)
 	mux.HandleFunc("/api/params/read", app.handleParamsRead)

@@ -1002,6 +1002,106 @@
     gap: 10px;
     flex-shrink: 0;
   }
+  .rs485-top-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #2b405c;
+    background: #121c2d;
+    color: #cbd5e1;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  .rs485-top-btn:hover {
+    border-color: var(--cyan);
+    background: #17263d;
+    color: #f8fafc;
+  }
+  .rs485-top-btn.connected {
+    border-color: rgba(16, 185, 129, 0.6);
+    background: rgba(6, 78, 59, 0.35);
+    color: #a7f3d0;
+  }
+  .rs485-top-btn.connected:hover {
+    border-color: #34d399;
+    background: rgba(6, 78, 59, 0.55);
+  }
+  .rs485-top-btn svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    opacity: 0.9;
+  }
+  .rs485-modal-card {
+    max-width: 520px;
+  }
+  .conn-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    padding: 3px;
+    border-radius: 7px;
+    background: #070c16;
+    border: 1px solid #22344f;
+    margin-bottom: 10px;
+  }
+  .conn-mode-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .conn-mode-btn:hover {
+    color: #e2e8f0;
+    background: #101b2e;
+  }
+  .conn-mode-btn.active {
+    background: #13253e;
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #e0f2fe;
+  }
+  .tcp-info-box {
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    background: rgba(12, 74, 110, 0.16);
+    color: #bae6fd;
+    font-size: 11px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+  .tcp-scan-bar {
+    display: grid;
+    grid-template-columns: 215px 135px 135px 76px 76px 92px 88px auto;
+    gap: 7px;
+    align-items: end;
+  }
+  @media (max-width: 1120px) {
+    .tcp-scan-bar {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+  .btn-gw-outline {
+    background: #271a08;
+    border-color: rgba(245, 158, 11, 0.65);
+    color: #fde68a;
+  }
+  .btn-gw-outline:hover {
+    background: #3b260a;
+    border-color: #fbbf24;
+  }
   .dev-emblem-btn {
     display: inline-flex;
     align-items: center;
@@ -1680,10 +1780,11 @@
       </button>
     </nav>
     <div class="topbar-right">
-      <div class="conn-status">
+      <button type="button" class="rs485-top-btn" id="btnOpenRs485Modal" title="Подключение RS-485 (Modbus RTU) или Ethernet (Modbus TCP)">
         <span class="dot" id="connDot"></span>
-        <span class="status-text" id="connText">Отключено</span>
-      </div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+        <span class="status-text" id="connText">RS-485 / TCP: Отключено</span>
+      </button>
       <button type="button" class="dev-emblem-btn" id="btnOpenDevModal" title="Разработчик: ИП Моисеев — Связь с техподдержкой">
         <svg class="dev-emblem-mini" viewBox="0 0 420 230" aria-hidden="true">
           <defs>
@@ -1707,84 +1808,6 @@
   <!-- Экран 1: HMI Управление ЧРП -->
   <div class="workspace" id="screenHmi">
     <aside class="sidebar">
-      <!-- Подключение RS-485 -->
-      <section class="section">
-        <div class="section-head">
-          <div class="section-title">Подключение RS-485</div>
-          <button type="button" class="btn-small" id="btnRefreshPorts">Обновить</button>
-        </div>
-
-        <div class="field">
-          <label>COM-порт (список или ручной ввод)</label>
-          <div class="port-row">
-            <select id="portSelect"></select>
-            <input type="text" id="portManual" placeholder="COM3" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="baudRate">Скорость (бод)</label>
-            <select id="baudRate">
-              <option value="4800">4800</option>
-              <option value="9600">9600</option>
-              <option value="19200">19200</option>
-              <option value="38400">38400</option>
-              <option value="57600">57600</option>
-              <option value="115200">115200</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="parity">Четность</label>
-            <select id="parity">
-              <option value="N">None (N)</option>
-              <option value="E">Even (E)</option>
-              <option value="O">Odd (O)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div class="field">
-            <label for="stopBits">Стоп-бит</label>
-            <select id="stopBits">
-              <option value="1">1</option>
-              <option value="2">2</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="dataBits">Биты</label>
-            <select id="dataBits">
-              <option value="8">8</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="slaveId">Slave ID</label>
-            <input type="number" id="slaveId" min="1" max="247" value="1" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="timeoutMs">Таймаут (мс)</label>
-            <input type="number" id="timeoutMs" min="50" max="10000" step="50" value="500" />
-          </div>
-          <div class="field">
-            <label for="maxFreqHz">Макс. шкала (Гц)</label>
-            <input type="number" id="maxFreqHz" min="5" max="400" step="5" value="50" />
-          </div>
-        </div>
-
-        <div class="field" style="margin-top:4px;">
-          <label class="check-line">
-            <input type="checkbox" id="stopOnClose" checked />
-            <span>Авто-СТОП при закрытии окна</span>
-          </label>
-        </div>
-
-        <button type="button" class="btn-primary btn-full" id="btnConnect">Подключиться</button>
-      </section>
-
       <!-- Профиль и Карта регистров -->
       <section class="section">
         <div class="section-head">
@@ -2403,15 +2426,20 @@
   <div class="screen-wrap hidden" id="screenScanner">
     <section class="section">
       <div class="section-head">
-        <div class="section-title">Сканер регистров и поиск Slave ID на шине RS-485</div>
-        <div class="seg-group">
-          <button type="button" class="seg-btn active" id="btnModeRegs">Диапазон регистров</button>
-          <button type="button" class="seg-btn" id="btnModeSlaves">Поиск Slave ID (1..247)</button>
+        <div class="section-title">Сканер Modbus: регистры, Slave / Unit ID и поиск по IP (Modbus TCP)</div>
+        <div class="seg-group" style="display:inline-flex;grid-template-columns:none;">
+          <button type="button" class="seg-btn active" id="btnModeRegs" style="padding:5px 11px;">Диапазон регистров</button>
+          <button type="button" class="seg-btn" id="btnModeSlaves" style="padding:5px 11px;">Поиск Slave / Unit ID</button>
+          <button type="button" class="seg-btn" id="btnModeTcp" style="padding:5px 11px;">Поиск по IP (Modbus TCP)</button>
         </div>
       </div>
 
       <div id="panelRegScan">
-        <div class="scan-bar">
+        <div class="scan-bar" style="grid-template-columns: 90px 165px 115px 115px 1fr auto;">
+          <div class="field">
+            <label for="scanSlaveId" id="scanSlaveIdLabel">Slave ID</label>
+            <input type="number" id="scanSlaveId" min="0" max="255" value="1" />
+          </div>
           <div class="field">
             <label for="scanFunc">Функция</label>
             <select id="scanFunc">
@@ -2431,11 +2459,14 @@
           </div>
         </div>
         <div class="preset-row">
-          <span class="hint">Пресеты ONI A650:</span>
-          <button type="button" class="preset-btn" data-start="0x3000" data-end="0x301F">Монитор (0x3000–0x301F)</button>
-          <button type="button" class="preset-btn" data-start="0x2100" data-end="0x210F">Статус/Авария (0x2100–0x210F)</button>
-          <button type="button" class="preset-btn" data-start="0x2000" data-end="0x200F">Управление (0x2000–0x200F)</button>
-          <button type="button" class="preset-btn" data-start="0x0000" data-end="0x001F">Базовые P00 (0x0000–0x001F)</button>
+          <span class="hint">ЧРП:</span>
+          <button type="button" class="preset-btn" data-target="vfd" data-fc="3" data-start="0x3000" data-end="0x301F">Монитор (0x3000–0x301F)</button>
+          <button type="button" class="preset-btn" data-target="vfd" data-fc="3" data-start="0x2100" data-end="0x210F">Статус/Авария (0x2100–0x210F)</button>
+          <button type="button" class="preset-btn" data-target="vfd" data-fc="3" data-start="0x2000" data-end="0x200F">Управление (0x2000–0x200F)</button>
+          <button type="button" class="preset-btn" data-target="vfd" data-fc="3" data-start="0x0000" data-end="0x001F">Базовые P00 (0x0000–0x001F)</button>
+          <span class="hint" style="margin-left:6px;">Датчики:</span>
+          <button type="button" class="preset-btn" data-target="sensor" data-fc="3" data-start="0x0000" data-end="0x001F" style="color:#6ee7b7;border-color:rgba(16,185,129,0.45);background:#0b1f1b;">Датчик LFT2800 (0x0000–0x001F)</button>
+          <button type="button" class="preset-btn" data-target="sensor" data-fc="4" data-start="0x0000" data-end="0x001F" style="color:#6ee7b7;border-color:rgba(16,185,129,0.45);background:#0b1f1b;">Кориолис FC04 (0x0000–0x001F)</button>
         </div>
       </div>
 
@@ -2445,13 +2476,41 @@
             <label for="slaveFunc">Функция пробы</label>
             <select id="slaveFunc"><option value="3">FC 03 — Holding</option><option value="4">FC 04 — Input</option></select>
           </div>
-          <div class="field"><label for="slaveStart">Начальный ID</label><input type="number" id="slaveStart" min="1" max="247" value="1" /></div>
-          <div class="field"><label for="slaveEnd">Конечный ID</label><input type="number" id="slaveEnd" min="1" max="247" value="16" /></div>
+          <div class="field"><label for="slaveStart">Начальный ID</label><input type="number" id="slaveStart" min="0" max="255" value="1" /></div>
+          <div class="field"><label for="slaveEnd">Конечный ID</label><input type="number" id="slaveEnd" min="0" max="255" value="16" /></div>
           <div class="field"><label for="slaveTestAddr">Тестовый адрес</label><input id="slaveTestAddr" value="0x3000" /></div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn-primary" id="btnStartSlaveScan">Найти устройства</button>
             <button type="button" class="btn-danger-outline hidden" id="btnStopScan2">Стоп</button>
           </div>
+        </div>
+      </div>
+
+      <div id="panelTcpScan" class="hidden">
+        <div class="tcp-scan-bar">
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <label for="tcpNetIfaceSelect" style="margin:0;">Сетевая карта ПК</label>
+              <button type="button" class="btn-small" id="btnRefreshNetIfaces" style="padding:1px 6px;font-size:10px;">Обновить</button>
+            </div>
+            <select id="tcpNetIfaceSelect">
+              <option value="">Загрузка адаптеров...</option>
+            </select>
+          </div>
+          <div class="field"><label for="tcpStartIp">IP от</label><input id="tcpStartIp" value="192.168.1.1" placeholder="192.168.1.1" /></div>
+          <div class="field"><label for="tcpEndIp">IP до</label><input id="tcpEndIp" value="192.168.1.254" placeholder="192.168.1.254" /></div>
+          <div class="field"><label for="tcpScanPort">Порт</label><input type="number" id="tcpScanPort" min="1" max="65535" value="502" /></div>
+          <div class="field"><label for="tcpScanUnitId">Unit ID</label><input type="number" id="tcpScanUnitId" min="0" max="255" value="1" /></div>
+          <div class="field"><label for="tcpScanTestAddr">Регистр</label><input id="tcpScanTestAddr" value="0x0000" /></div>
+          <div class="field"><label for="tcpScanTimeout">Таймаут (мс)</label><input type="number" id="tcpScanTimeout" min="80" max="2000" step="20" value="220" /></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-primary" id="btnStartTcpScan">Искать по IP</button>
+            <button type="button" class="btn-danger-outline hidden" id="btnStopScan3">Стоп</button>
+          </div>
+        </div>
+        <div class="preset-row" style="justify-content:space-between;">
+          <label class="check-line"><input type="checkbox" id="tcpScanRecognize" checked /><span>Распознавать модель (FC43 + база ПК)</span></label>
+          <span class="hint">1 TCP-сокет на IP (без перегрузки ПЛК) · авто-резерв Unit ID 255 / 0 · определение шлюзов TCP→RS-485</span>
         </div>
       </div>
 
@@ -2465,7 +2524,7 @@
           <tr><th>Адрес (HEX)</th><th>Адрес (DEC)</th><th>Функция</th><th>Значение (DEC)</th><th>HEX</th><th>Δ / Было</th><th style="text-align:right;">Действие</th></tr>
         </thead>
         <tbody id="regScanTbody">
-          <tr><td colspan="7" class="empty-state">Нажмите «Сканировать», чтобы опросить диапазон регистров ЧРП.</td></tr>
+          <tr><td colspan="7" class="empty-state">Нажмите «Сканировать», чтобы опросить диапазон регистров устройства.</td></tr>
         </tbody>
       </table>
     </div>
@@ -2473,10 +2532,21 @@
     <div class="table-wrap hidden" id="slaveTableWrap">
       <table class="scan-table">
         <thead>
-          <tr><th>Slave ID</th><th>Статус ответа / Подсказка</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Назначить устройство</th></tr>
+          <tr><th>Slave / Unit ID</th><th>Статус ответа / Подсказка</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Назначить устройство</th></tr>
         </thead>
         <tbody id="slaveScanTbody">
-          <tr><td colspan="5" class="empty-state">Нажмите «Найти устройства», чтобы обнаружить активные Slave ID на линии RS-485.</td></tr>
+          <tr><td colspan="5" class="empty-state">Нажмите «Найти устройства», чтобы обнаружить активные Slave / Unit ID на линии RS-485 или за TCP-шлюзом.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap hidden" id="tcpTableWrap">
+      <table class="scan-table">
+        <thead>
+          <tr><th>IP : Порт</th><th>Unit ID</th><th>Статус / Распознанная модель</th><th>Тестовый регистр</th><th>Отклик (мс)</th><th style="text-align:right;">Подключиться и назначить</th></tr>
+        </thead>
+        <tbody id="tcpScanTbody">
+          <tr><td colspan="6" class="empty-state">Выберите сетевую карту ПК и нажмите «Искать по IP», чтобы найти ЧРП, датчики и шлюзы Modbus TCP в сети.</td></tr>
         </tbody>
       </table>
     </div>
@@ -2492,7 +2562,7 @@
           <button type="button" class="btn-small" id="btnSaveSensorCfg">Сохранить</button>
         </div>
 
-        <div class="hint" id="sensorPortHint" style="margin-bottom:7px;">Используется общий COM-порт с экрана «Управление ЧРП».</div>
+        <div class="hint" id="sensorPortHint" style="margin-bottom:7px;">COM-порт настраивается через кнопку «RS-485» в верхнем меню.</div>
 
         <div class="field">
           <label for="sensorPreset">Тип датчика (пресет карты регистров)</label>
@@ -2868,7 +2938,7 @@
           <div class="sensor-cards-grid" id="sensorCardsGrid"></div>
         </div>
 
-        <div class="diag-banner" id="sensorDiagBanner">Подключите COM-порт на вкладке «Управление ЧРП», выберите тип датчика и нажмите «ОПРОСИТЬ ДАТЧИК».</div>
+        <div class="diag-banner" id="sensorDiagBanner">Подключите COM-порт через кнопку «RS-485» в верхнем меню, выберите тип датчика и нажмите «ОПРОСИТЬ ДАТЧИК».</div>
       </section>
 
       <!-- Живой декодер регистров (UINT16 / INT16 / UINT32 / INT32 / FLOAT32 ABCD & CDAB) -->
@@ -3056,6 +3126,125 @@
 
 <!-- Скрытый input для импорта JSON-базы устройств -->
 <input type="file" id="dbImportFileInput" accept=".json,application/json" class="hidden" />
+
+<!-- Модальное окно: Подключение RS-485 (Modbus RTU) / Ethernet (Modbus TCP) -->
+<div class="db-modal-backdrop hidden" id="rs485ModalBackdrop" role="dialog" aria-modal="true">
+  <div class="db-modal rs485-modal-card">
+    <div class="db-modal-head">
+      <div>
+        <h3 id="connModalTitle">Подключение Modbus (RS-485 / TCP)</h3>
+        <div class="db-modal-sub">Общий канал связи для ЧРП, датчиков Modbus, параметров и сканера.</div>
+      </div>
+      <button type="button" class="btn-small" id="btnRs485CloseX">✕</button>
+    </div>
+    <div class="db-modal-body">
+      <div class="conn-mode-tabs">
+        <button type="button" class="conn-mode-btn active" id="btnConnTabRtu">RS-485 (Modbus RTU)</button>
+        <button type="button" class="conn-mode-btn" id="btnConnTabTcp">Ethernet (Modbus TCP)</button>
+      </div>
+
+      <div id="connRtuFields">
+        <div class="field">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <label style="margin:0;">COM-порт (список или ручной ввод)</label>
+            <button type="button" class="btn-small" id="btnRefreshPorts">Обновить порты</button>
+          </div>
+          <div class="port-row">
+            <select id="portSelect"></select>
+            <input type="text" id="portManual" placeholder="COM3" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="baudRate">Скорость (бод)</label>
+            <select id="baudRate">
+              <option value="4800">4800</option>
+              <option value="9600">9600</option>
+              <option value="19200">19200</option>
+              <option value="38400">38400</option>
+              <option value="57600">57600</option>
+              <option value="115200">115200</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="parity">Четность</label>
+            <select id="parity">
+              <option value="N">None (N)</option>
+              <option value="E">Even (E)</option>
+              <option value="O">Odd (O)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="stopBits">Стоп-бит</label>
+            <select id="stopBits">
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dataBits">Биты</label>
+            <select id="dataBits">
+              <option value="8">8</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="connTcpFields" class="hidden">
+        <div class="grid-2" style="grid-template-columns: 1fr 125px;">
+          <div class="field">
+            <label for="tcpHost">IP-адрес или хост (Modbus TCP)</label>
+            <input type="text" id="tcpHost" placeholder="192.168.1.10" value="192.168.1.10" />
+          </div>
+          <div class="field">
+            <label for="tcpPort">TCP-порт</label>
+            <input type="number" id="tcpPort" min="1" max="65535" value="502" />
+          </div>
+        </div>
+        <div class="tcp-info-box">
+          Стандартный порт Modbus TCP — <strong>502</strong>. Для прямых Ethernet-устройств Unit ID обычно <strong>1</strong> или <strong>255</strong>; для шлюзов TCP→RS-485 — это Slave ID прибора на шине. Не знаете IP? Откройте <strong>Сканер Modbus → Поиск по IP</strong>.
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="slaveId" id="slaveIdLabel">Slave ID ЧРП</label>
+          <input type="number" id="slaveId" min="0" max="255" value="1" />
+        </div>
+        <div class="field">
+          <label for="timeoutMs">Таймаут (мс)</label>
+          <input type="number" id="timeoutMs" min="50" max="10000" step="50" value="500" />
+        </div>
+        <div class="field">
+          <label for="maxFreqHz">Макс. шкала ЧРП (Гц)</label>
+          <input type="number" id="maxFreqHz" min="5" max="400" step="5" value="50" />
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:4px;">
+        <label class="check-line">
+          <input type="checkbox" id="stopOnClose" checked />
+          <span>Авто-СТОП ЧРП при закрытии окна</span>
+        </label>
+      </div>
+
+      <div class="diag-banner hidden" id="rs485ModalBanner"></div>
+    </div>
+    <div class="db-modal-foot">
+      <div class="db-foot-left">
+        <button type="button" class="btn-small" id="btnRs485Done">Закрыть</button>
+      </div>
+      <div class="db-foot-right" style="flex:1;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn-danger-outline hidden" id="btnDisconnectSecondary">Отключиться</button>
+        <button type="button" class="btn-primary" id="btnConnect" style="min-width:190px;">Подключиться</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Модальное окно: Конструктор датчика (Моя база ПК) -->
 <div class="db-modal-backdrop hidden" id="sensorDbModalBackdrop" role="dialog" aria-modal="true">
@@ -3602,42 +3791,111 @@
     el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
+  function setRs485ModalBanner(text, type = '') {
+    const el = $('rs485ModalBanner');
+    if (!el) return;
+    if (!text) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      el.className = 'diag-banner hidden';
+      return;
+    }
+    el.textContent = text;
+    el.className = 'diag-banner' + (type ? ' ' + type : '');
+  }
+
   let lastConnCfg = null;
+  let selectedConnMode = 'rtu';
+  let activeConnMode = 'rtu';
+
+  function formatConnLine(c, vfdId, sId) {
+    if (!c) return 'RS-485 / TCP: Отключено';
+    if (c.connectionMode === 'tcp') {
+      const host = c.tcpHost || '192.168.1.10';
+      const port = c.tcpPort || 502;
+      return `TCP: ${host}:${port} · ЧРП ${vfdId} · Датч. ${sId}`;
+    }
+    return `RS-485: ${c.port} · ${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits} · ЧРП ${vfdId} · Датч. ${sId}`;
+  }
+
+  function refreshConnModalButtons() {
+    const btn = $('btnConnect');
+    const secBtn = $('btnDisconnectSecondary');
+    const sameMode = isConnected && activeConnMode === selectedConnMode;
+    if (sameMode) {
+      btn.textContent = selectedConnMode === 'tcp' ? 'Отключить TCP' : 'Отключиться';
+      btn.className = 'btn-danger-outline';
+      if (secBtn) secBtn.classList.add('hidden');
+    } else if (isConnected && activeConnMode !== selectedConnMode) {
+      btn.textContent = selectedConnMode === 'tcp' ? 'Переключиться на TCP' : 'Переключиться на RS-485';
+      btn.className = 'btn-primary';
+      if (secBtn) secBtn.classList.remove('hidden');
+    } else {
+      btn.textContent = selectedConnMode === 'tcp' ? 'Подключиться (TCP)' : 'Подключиться (RS-485)';
+      btn.className = 'btn-primary';
+      if (secBtn) secBtn.classList.add('hidden');
+    }
+  }
+
+  function setConnModalTab(mode) {
+    selectedConnMode = mode === 'tcp' ? 'tcp' : 'rtu';
+    const isTcp = selectedConnMode === 'tcp';
+    if ($('btnConnTabRtu')) $('btnConnTabRtu').classList.toggle('active', !isTcp);
+    if ($('btnConnTabTcp')) $('btnConnTabTcp').classList.toggle('active', isTcp);
+    if ($('connRtuFields')) $('connRtuFields').classList.toggle('hidden', isTcp);
+    if ($('connTcpFields')) $('connTcpFields').classList.toggle('hidden', !isTcp);
+    if ($('slaveIdLabel')) $('slaveIdLabel').textContent = isTcp ? 'Unit ID ЧРП (0..255)' : 'Slave ID ЧРП (1..247)';
+    if ($('slaveId')) {
+      $('slaveId').min = isTcp ? '0' : '1';
+      $('slaveId').max = isTcp ? '255' : '247';
+    }
+    if ($('scanSlaveIdLabel')) $('scanSlaveIdLabel').textContent = isTcp ? 'Unit ID' : 'Slave ID';
+    refreshConnModalButtons();
+  }
+
   function updateConnUI(connected, cfg) {
     isConnected = connected;
-    if (cfg) lastConnCfg = cfg;
+    if (cfg) {
+      lastConnCfg = cfg;
+      activeConnMode = cfg.connectionMode === 'tcp' ? 'tcp' : 'rtu';
+    }
     $('connDot').classList.toggle('on', connected);
     $('connText').classList.toggle('on', connected);
-    const btn = $('btnConnect');
+    const topBtn = $('btnOpenRs485Modal');
+    if (topBtn) topBtn.classList.toggle('connected', connected);
     if (connected && (cfg || lastConnCfg)) {
       const c = cfg || lastConnCfg;
       const sId = ($('sensorSlaveId') && parseInt($('sensorSlaveId').value, 10)) || (sensorCfg && sensorCfg.slaveId) || 1;
-      $('connText').textContent = `Подключено: ${c.port} · ${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits} · ЧРП ID ${c.slaveId} · Датчик ID ${sId}`;
-      btn.textContent = 'Отключиться';
-      btn.className = 'btn-danger-outline btn-full';
+      $('connText').textContent = formatConnLine(c, c.slaveId, sId);
       const hint = $('sensorPortHint');
-      if (hint) hint.textContent = `Активная линия: ${c.port} (${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits}). Slave ID датчика независим от ЧРП.`;
+      if (hint) {
+        hint.textContent = c.connectionMode === 'tcp'
+          ? `Активная линия: Modbus TCP ${c.tcpHost}:${c.tcpPort}. Unit ID датчика независим от ЧРП.`
+          : `Активная линия: ${c.port} (${c.baudRate} ${c.dataBits}${c.parity}${c.stopBits}). Slave ID датчика независим от ЧРП.`;
+      }
     } else {
-      $('connText').textContent = 'Отключено';
-      btn.textContent = 'Подключиться';
-      btn.className = 'btn-primary btn-full';
+      $('connText').textContent = 'RS-485 / TCP: Отключено';
       stopAutoPoll();
       stopSensorAutoPoll();
       const hint = $('sensorPortHint');
-      if (hint) hint.textContent = 'COM-порт отключен. Подключите порт на вкладке «Управление ЧРП».';
+      if (hint) hint.textContent = 'Соединение отключено. Нажмите «RS-485 / TCP» в верхнем меню.';
     }
+    refreshConnModalButtons();
     if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
   }
 
   function applyConfigToForm(cfg) {
     if (!cfg) return;
     $('vfdProfile').value = cfg.profile || 'oni_a650';
+    setConnModalTab(cfg.connectionMode === 'tcp' ? 'tcp' : 'rtu');
+    if ($('tcpHost')) $('tcpHost').value = cfg.tcpHost || '192.168.1.10';
+    if ($('tcpPort')) $('tcpPort').value = String(cfg.tcpPort || 502);
     $('portManual').value = cfg.port || 'COM1';
     $('baudRate').value = String(cfg.baudRate || 9600);
     $('parity').value = cfg.parity || 'N';
     $('stopBits').value = String(cfg.stopBits || 1);
     $('dataBits').value = String(cfg.dataBits || 8);
-    $('slaveId').value = String(cfg.slaveId || 1);
+    $('slaveId').value = String(cfg.slaveId !== undefined && cfg.slaveId !== null ? cfg.slaveId : 1);
     $('timeoutMs').value = String(cfg.timeoutMs || 500);
     $('stopOnClose').checked = cfg.stopOnClose !== false;
     maxFreqHz = Math.max(5, Math.min(400, Number(cfg.maxFreqHz) || 50));
@@ -3685,7 +3943,7 @@
         sensorCfg = {
           preset: cfg.sensor.preset || 'pressure_lft2800',
           coriolisModel: cfg.sensor.coriolisModel || 'sure_smf',
-          slaveId: Math.max(1, Math.min(247, Number(cfg.sensor.slaveId) || 1)),
+          slaveId: Math.max(0, Math.min(255, Number(cfg.sensor.slaveId) || 1)),
           gaugeMax: Number(cfg.sensor.gaugeMax) > 0 ? Number(cfg.sensor.gaugeMax) : 100,
           idRegAddr: cfg.sensor.idRegAddr || '0x0005',
           channels: cfg.sensor.channels.map((c, idx) => ({
@@ -3713,14 +3971,21 @@
 
   function readConfigFromForm() {
     const port = $('portManual').value.trim() || $('portSelect').value;
+    const isTcp = selectedConnMode === 'tcp';
+    const rawSlave = parseInt($('slaveId').value, 10);
+    const safeSlave = isNaN(rawSlave) ? 1 : (isTcp ? Math.max(0, Math.min(255, rawSlave)) : Math.max(1, Math.min(247, rawSlave)));
+    const tcpPortVal = Math.max(1, Math.min(65535, parseInt($('tcpPort') ? $('tcpPort').value : '502', 10) || 502));
     return {
       profile: $('vfdProfile').value,
+      connectionMode: selectedConnMode,
+      tcpHost: ($('tcpHost') ? $('tcpHost').value.trim() : '') || '192.168.1.10',
+      tcpPort: tcpPortVal,
       port,
       baudRate: parseInt($('baudRate').value, 10) || 9600,
       dataBits: parseInt($('dataBits').value, 10) || 8,
       parity: $('parity').value || 'N',
       stopBits: parseInt($('stopBits').value, 10) || 1,
-      slaveId: Math.max(1, Math.min(247, parseInt($('slaveId').value, 10) || 1)),
+      slaveId: safeSlave,
       timeoutMs: Math.max(50, parseInt($('timeoutMs').value, 10) || 500),
       stopOnClose: $('stopOnClose').checked,
       maxFreqHz: Math.max(5, Math.min(400, parseFloat($('maxFreqHz').value) || 50)),
@@ -4220,21 +4485,37 @@
     setSetpoint(Math.min(setpointHz, maxFreqHz), false);
   });
 
+  $('btnConnTabRtu').addEventListener('click', () => setConnModalTab('rtu'));
+  $('btnConnTabTcp').addEventListener('click', () => setConnModalTab('tcp'));
+
+  async function disconnectCurrentTransport() {
+    await api('/api/disconnect', { method: 'POST' });
+    updateConnUI(false);
+    setDiag('Соединение отключено.', '');
+    setRs485ModalBanner('Соединение отключено.', '');
+  }
+
+  $('btnDisconnectSecondary').addEventListener('click', disconnectCurrentTransport);
+
   $('btnConnect').addEventListener('click', async () => {
-    if (isConnected) {
-      await api('/api/disconnect', { method: 'POST' });
-      updateConnUI(false);
-      setDiag('COM-порт отключен.', '');
+    if (isConnected && activeConnMode === selectedConnMode) {
+      await disconnectCurrentTransport();
       return;
     }
     const cfg = readConfigFromForm();
     const data = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
     if (data.connected) {
       updateConnUI(true, data.config);
-      setDiag(`Подключено к ${data.config.port} (${data.config.baudRate} ${data.config.dataBits}${data.config.parity}${data.config.stopBits}, ID=${data.config.slaveId}).`, 'ok');
+      const okText = data.config.connectionMode === 'tcp'
+        ? `Подключено по Modbus TCP: ${data.config.tcpHost}:${data.config.tcpPort} (Unit ID ЧРП=${data.config.slaveId}).`
+        : `Подключено к ${data.config.port} (${data.config.baudRate} ${data.config.dataBits}${data.config.parity}${data.config.stopBits}, ID ЧРП=${data.config.slaveId}).`;
+      setDiag(okText, 'ok');
+      setRs485ModalBanner(okText, 'ok');
     } else {
       updateConnUI(false);
-      setDiag(data.error || 'Не удалось подключиться к COM-порту.', 'err');
+      const errText = data.error || 'Не удалось установить соединение.';
+      setDiag(errText, 'err');
+      setRs485ModalBanner(errText, 'err');
     }
   });
 
@@ -4431,7 +4712,7 @@
       $('sensorParamsTargetBadge').textContent = `Цель: Датчик · Slave ID ${sensorId}`;
     }
     if (isConnected && lastConnCfg) {
-      $('connText').textContent = `Подключено: ${lastConnCfg.port} · ${lastConnCfg.baudRate} ${lastConnCfg.dataBits}${lastConnCfg.parity}${lastConnCfg.stopBits} · ЧРП ID ${vfdId} · Датчик ID ${sensorId}`;
+      $('connText').textContent = formatConnLine(lastConnCfg, vfdId, sensorId);
     }
 
     const sensorOnVfd = getSensorConflictForVfd(vfdId);
@@ -4584,7 +4865,7 @@
   });
 
   $('btnReadParams').addEventListener('click', async () => {
-    if (!isConnected) { setParamBanner('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    if (!isConnected) { setParamBanner('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
     const vfdId = parseInt($('slaveId').value, 10) || 1;
     const res = await api('/api/params/read', {
@@ -4871,7 +5152,7 @@
   });
 
   $('btnReadSensorParams').addEventListener('click', async () => {
-    if (!isConnected) { setSensorParamBanner('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    if (!isConnected) { setSensorParamBanner('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
     stopSensorAutoPoll();
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
@@ -5009,22 +5290,84 @@
     el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
+  let cachedNetIfaces = [];
+  async function refreshNetInterfaces() {
+    try {
+      const data = await api('/api/net/interfaces');
+      const sel = $('tcpNetIfaceSelect');
+      if (!sel) return;
+      cachedNetIfaces = (data && Array.isArray(data.interfaces)) ? data.interfaces : [];
+      sel.innerHTML = '';
+      if (cachedNetIfaces.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Активные IPv4-карты не найдены (введите IP вручную)';
+        sel.appendChild(opt);
+        return;
+      }
+      cachedNetIfaces.forEach((ifc, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `${ifc.name} · ${ifc.ip} (${ifc.cidr})`;
+        sel.appendChild(opt);
+      });
+      const first = cachedNetIfaces[0];
+      if (first && !$('tcpStartIp').dataset.userEdited) {
+        $('tcpStartIp').value = first.startIp;
+        $('tcpEndIp').value = first.endIp;
+      }
+    } catch (_) {}
+  }
+
+  if ($('tcpNetIfaceSelect')) {
+    $('tcpNetIfaceSelect').addEventListener('change', () => {
+      const idx = parseInt($('tcpNetIfaceSelect').value, 10);
+      const ifc = cachedNetIfaces[idx];
+      if (ifc) {
+        $('tcpStartIp').value = ifc.startIp;
+        $('tcpEndIp').value = ifc.endIp;
+        delete $('tcpStartIp').dataset.userEdited;
+      }
+    });
+  }
+  if ($('tcpStartIp')) {
+    $('tcpStartIp').addEventListener('input', () => { $('tcpStartIp').dataset.userEdited = '1'; });
+  }
+  if ($('btnRefreshNetIfaces')) {
+    $('btnRefreshNetIfaces').addEventListener('click', refreshNetInterfaces);
+  }
+
   function switchScanMode(mode) {
     scanMode = mode;
     $('btnModeRegs').classList.toggle('active', mode === 'registers');
     $('btnModeSlaves').classList.toggle('active', mode === 'slaves');
+    if ($('btnModeTcp')) $('btnModeTcp').classList.toggle('active', mode === 'tcp');
     $('panelRegScan').classList.toggle('hidden', mode !== 'registers');
     $('panelSlaveScan').classList.toggle('hidden', mode !== 'slaves');
+    if ($('panelTcpScan')) $('panelTcpScan').classList.toggle('hidden', mode !== 'tcp');
     $('regTableWrap').classList.toggle('hidden', mode !== 'registers');
     $('slaveTableWrap').classList.toggle('hidden', mode !== 'slaves');
+    if ($('tcpTableWrap')) $('tcpTableWrap').classList.toggle('hidden', mode !== 'tcp');
+    if (mode === 'tcp' && cachedNetIfaces.length === 0) refreshNetInterfaces();
   }
   $('btnModeRegs').addEventListener('click', () => switchScanMode('registers'));
   $('btnModeSlaves').addEventListener('click', () => switchScanMode('slaves'));
+  if ($('btnModeTcp')) $('btnModeTcp').addEventListener('click', () => switchScanMode('tcp'));
 
   document.querySelectorAll('[data-start]').forEach((btn) => {
     btn.addEventListener('click', () => {
       $('scanStart').value = btn.getAttribute('data-start');
       $('scanEnd').value = btn.getAttribute('data-end');
+      const fc = btn.getAttribute('data-fc');
+      if (fc) $('scanFunc').value = fc;
+      const target = btn.getAttribute('data-target');
+      if (target === 'sensor') {
+        const sid = parseInt($('sensorSlaveId').value, 10) || (sensorCfg && sensorCfg.slaveId) || 1;
+        $('scanSlaveId').value = String(Math.max(0, Math.min(255, sid)));
+      } else if (target === 'vfd') {
+        const vid = parseInt($('slaveId').value, 10) || 1;
+        $('scanSlaveId').value = String(Math.max(0, Math.min(255, vid)));
+      }
     });
   });
 
@@ -5098,8 +5441,8 @@
         <td>${escapeHtml(it.sampleValue)}</td>
         <td>${it.latencyMs} мс</td>
         <td style="text-align:right;white-space:nowrap;">
-          <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" title="Назначить как Slave ID частотного преобразователя">В ЧРП</button>
-          <button type="button" class="btn-small btn-sensor-outline btn-slave-to-sensor" style="margin-left:4px;" title="Назначить как независимый Slave ID датчика">В датчик</button>
+          <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" title="Назначить как ID частотного преобразователя">В ЧРП</button>
+          <button type="button" class="btn-small btn-sensor-outline btn-slave-to-sensor" style="margin-left:4px;" title="Назначить как независимый ID датчика">В датчик</button>
         </td>
       `;
       tr.querySelector('.btn-slave-to-vfd').addEventListener('click', async () => {
@@ -5107,7 +5450,7 @@
         const res = await api('/api/config', { method: 'POST', body: JSON.stringify(readConfigFromForm()) });
         if (res.ok && isConnected) updateConnUI(true, res.config);
         switchTab('hmi');
-        setDiag(`Выбран Slave ID ЧРП = ${it.slaveId} и сохранен в config.json.`, 'ok');
+        setDiag(`Выбран ID ЧРП = ${it.slaveId} и сохранен в config.json.`, 'ok');
       });
       tr.querySelector('.btn-slave-to-sensor').addEventListener('click', () => {
         $('sensorSlaveId').value = String(it.slaveId);
@@ -5116,9 +5459,87 @@
         refreshSafetyBanners();
         switchTab('sensors');
         if (typeof setSensorDiag === 'function') {
-          setSensorDiag(`Из сканера назначен независимый Slave ID датчика = ${it.slaveId}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+          setSensorDiag(`Из сканера назначен независимый ID датчика = ${it.slaveId}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
         }
       });
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function connectTcpTargetFromScanner(ip, port, unitId, target) {
+    setConnModalTab('tcp');
+    $('tcpHost').value = ip;
+    $('tcpPort').value = String(port || 502);
+    const safeUnit = Math.max(0, Math.min(255, Number(unitId) || 1));
+    if (target === 'vfd') {
+      $('slaveId').value = String(safeUnit);
+    } else if (target === 'sensor') {
+      $('sensorSlaveId').value = String(safeUnit);
+      $('sensorParamSlaveId').value = String(safeUnit);
+      if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = safeUnit;
+    }
+    const cfg = readConfigFromForm();
+    const data = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
+    if (!data.connected) {
+      setScanBanner(data.error || `Не удалось подключиться к ${ip}:${port}.`, 'err');
+      return;
+    }
+    updateConnUI(true, data.config);
+    if (target === 'vfd') {
+      switchTab('hmi');
+      setDiag(`Подключено по Modbus TCP ${ip}:${port} (Unit ID ЧРП=${safeUnit}).`, 'ok');
+    } else if (target === 'sensor') {
+      switchTab('sensors');
+      if (typeof setSensorDiag === 'function') {
+        setSensorDiag(`Подключено по Modbus TCP ${ip}:${port} (Unit ID датчика=${safeUnit}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
+      }
+    } else {
+      switchScanMode('slaves');
+      $('slaveStart').value = '1';
+      $('slaveEnd').value = '16';
+      setScanBanner(`Подключено к шлюзу ${ip}:${port}. Нажмите «Найти устройства» для поиска Unit ID на шине за шлюзом.`, 'ok');
+    }
+  }
+
+  function renderTcpResults(items) {
+    const tbody = $('tcpScanTbody');
+    if (!tbody) return;
+    if (!items || items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Устройства Modbus TCP пока не найдены.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    for (const it of items) {
+      const tr = document.createElement('tr');
+      let recHtml = '';
+      if (it.recognizedName) {
+        const isS = it.recognizedKind === 'sensor';
+        const isV = it.recognizedKind === 'vfd';
+        const col = isS ? '#34d399' : (isV ? '#38bdf8' : '#fbbf24');
+        const src = it.recognizedSource ? ` [${escapeHtml(it.recognizedSource)}]` : '';
+        recHtml = ` <span style="color:${col};font-weight:600;">· ${escapeHtml(it.recognizedName)}${src}</span>`;
+      } else if (it.fc43Vendor || it.fc43Product) {
+        recHtml = ` <span style="color:#7dd3fc;font-weight:600;">· ${escapeHtml((it.fc43Vendor + ' ' + it.fc43Product).trim())} [FC43]</span>`;
+      }
+      const statusCol = it.isGateway ? '#fbbf24' : '#86efac';
+      const unitLabel = it.isGateway ? '— (шлюз)' : `ID ${it.unitId}`;
+      const gwBtnClass = it.isGateway ? 'btn-small btn-gw-outline btn-tcp-gw' : 'btn-small btn-tcp-gw';
+      tr.innerHTML = `
+        <td style="color:#7dd3fc;font-weight:700;">${escapeHtml(it.ip)}:${it.port}</td>
+        <td>${unitLabel}</td>
+        <td><span style="color:${statusCol};">${escapeHtml(it.status)}</span>${recHtml}</td>
+        <td>${escapeHtml(it.sampleValue || '—')}</td>
+        <td>${it.latencyMs} мс</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button type="button" class="btn-small btn-vfd-outline btn-tcp-to-vfd" title="Подключиться по TCP и открыть управление ЧРП">В ЧРП</button>
+          <button type="button" class="btn-small btn-sensor-outline btn-tcp-to-sensor" style="margin-left:4px;" title="Подключиться по TCP и открыть датчики">В датчик</button>
+          <button type="button" class="${gwBtnClass}" style="margin-left:4px;" title="Подключиться к IP и сканировать Unit ID за шлюзом">Искать Unit ID</button>
+        </td>
+      `;
+      const uid = it.isGateway ? 1 : (it.unitId || 1);
+      tr.querySelector('.btn-tcp-to-vfd').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'vfd'));
+      tr.querySelector('.btn-tcp-to-sensor').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'sensor'));
+      tr.querySelector('.btn-tcp-gw').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'gateway'));
       tbody.appendChild(tr);
     }
   }
@@ -5134,11 +5555,14 @@
     $('scanProgressFill').style.width = pct + '%';
     $('btnStartRegScan').disabled = st.running;
     $('btnStartSlaveScan').disabled = st.running;
+    if ($('btnStartTcpScan')) $('btnStartTcpScan').disabled = st.running;
     $('btnStopScan').classList.toggle('hidden', !st.running);
     $('btnStopScan2').classList.toggle('hidden', !st.running);
+    if ($('btnStopScan3')) $('btnStopScan3').classList.toggle('hidden', !st.running);
 
     if (st.mode === 'registers') renderRegResults(st.regResults);
     if (st.mode === 'slaves') renderSlaveResults(st.slaveResults);
+    if (st.mode === 'tcp') renderTcpResults(st.tcpResults);
 
     if (st.running) {
       setScanBanner(`Сканирование: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
@@ -5153,16 +5577,23 @@
         setScanBanner(`Готово: найдено ${(st.regResults || []).length} активных регистров${diffInfo}.`, 'ok');
       } else if (st.mode === 'slaves') {
         setScanBanner(`Готово: найдено устройств — ${(st.slaveResults || []).length}.`, 'ok');
+      } else if (st.mode === 'tcp') {
+        const cnt = (st.tcpResults || []).length;
+        setScanBanner(cnt > 0 ? `Готово: найдено узлов Modbus TCP — ${cnt}.` : 'Готово: в указанном диапазоне IP устройства Modbus TCP не найдены.', cnt > 0 ? 'ok' : '');
       }
     }
   }
 
   $('btnStartRegScan').addEventListener('click', async () => {
-    if (!isConnected) { setScanBanner('Сначала подключитесь к COM-порту на экране «Управление ЧРП».', 'err'); return; }
+    if (!isConnected) { setScanBanner('Соединение отключено. Нажмите «RS-485 / TCP» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
+    const rawSid = parseInt($('scanSlaveId').value, 10);
+    const scanSid = isNaN(rawSid) ? 1 : (activeConnMode === 'tcp' ? Math.max(0, Math.min(255, rawSid)) : Math.max(1, Math.min(247, rawSid)));
+    $('scanSlaveId').value = String(scanSid);
     const res = await api('/api/scan/registers', {
       method: 'POST',
       body: JSON.stringify({
+        slaveId: scanSid,
         funcCode: parseInt($('scanFunc').value, 10),
         startAddr: $('scanStart').value.trim(),
         endAddr: $('scanEnd').value.trim(),
@@ -5175,22 +5606,44 @@
   });
 
   $('btnStartSlaveScan').addEventListener('click', async () => {
-    if (!isConnected) { setScanBanner('Сначала подключитесь к COM-порту на экране «Управление ЧРП».', 'err'); return; }
+    if (!isConnected) { setScanBanner('Соединение отключено. Нажмите «RS-485 / TCP» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
     const res = await api('/api/scan/slaves', {
       method: 'POST',
       body: JSON.stringify({
         funcCode: parseInt($('slaveFunc').value, 10),
-        startId: parseInt($('slaveStart').value, 10) || 1,
-        endId: parseInt($('slaveEnd').value, 10) || 16,
+        startId: parseInt($('slaveStart').value, 10),
+        endId: parseInt($('slaveEnd').value, 10),
         testAddr: $('slaveTestAddr').value.trim(),
       }),
     });
-    if (!res.ok) { setScanBanner(res.error || 'Не удалось запустить поиск Slave ID.', 'err'); return; }
+    if (!res.ok) { setScanBanner(res.error || 'Не удалось запустить поиск ID.', 'err'); return; }
     clearInterval(scanPollTimer);
     scanPollTimer = setInterval(pollScanStatus, 180);
     pollScanStatus();
   });
+
+  if ($('btnStartTcpScan')) {
+    $('btnStartTcpScan').addEventListener('click', async () => {
+      stopAutoPoll();
+      const res = await api('/api/scan/tcp', {
+        method: 'POST',
+        body: JSON.stringify({
+          startIp: $('tcpStartIp').value.trim(),
+          endIp: $('tcpEndIp').value.trim(),
+          port: parseInt($('tcpScanPort').value, 10) || 502,
+          unitId: parseInt($('tcpScanUnitId').value, 10) || 1,
+          testAddr: $('tcpScanTestAddr').value.trim() || '0x0000',
+          timeoutMs: parseInt($('tcpScanTimeout').value, 10) || 220,
+          recognize: $('tcpScanRecognize').checked,
+        }),
+      });
+      if (!res.ok) { setScanBanner(res.error || 'Не удалось запустить поиск по IP.', 'err'); return; }
+      clearInterval(scanPollTimer);
+      scanPollTimer = setInterval(pollScanStatus, 180);
+      pollScanStatus();
+    });
+  }
 
   const stopScanNow = async () => {
     await api('/api/scan/stop', { method: 'POST' });
@@ -5198,6 +5651,7 @@
   };
   $('btnStopScan').addEventListener('click', stopScanNow);
   $('btnStopScan2').addEventListener('click', stopScanNow);
+  if ($('btnStopScan3')) $('btnStopScan3').addEventListener('click', stopScanNow);
 
   // --- Живая анимация ЧРП и манометра датчика ---
   function updateLiveVfdVisual(hz, running, rev, fault) {
@@ -5671,7 +6125,7 @@
 
   async function pollSensorOnce(silent = false) {
     if (!isConnected) {
-      if (!silent) setSensorDiag('COM-порт не подключен. Сначала подключите порт на вкладке «Управление ЧРП».', 'err');
+      if (!silent) setSensorDiag('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err');
       return;
     }
     if (sensorPollBusy) return;
@@ -5910,7 +6364,7 @@
     if ($('sensorAutoPoll').checked) {
       if (!isConnected) {
         $('sensorAutoPoll').checked = false;
-        setSensorDiag('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err');
+        setSensorDiag('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err');
         return;
       }
       stopAutoPoll();
@@ -6373,7 +6827,7 @@
 
   $('btnSDbCaptureFp').addEventListener('click', async () => {
     if (!isConnected) {
-      $('sDbFpInfo').textContent = 'Сначала подключитесь к COM-порту на вкладке «Управление ЧРП».';
+      $('sDbFpInfo').textContent = 'Сначала подключите COM-порт через кнопку «RS-485» в верхнем меню.';
       return;
     }
     const sid = parseInt($('sDbSlaveId').value, 10) || parseInt($('sensorSlaveId').value, 10) || 1;
@@ -7073,7 +7527,7 @@
   }
 
   $('btnSensorScanStart').addEventListener('click', async () => {
-    if (!isConnected) { setSensorDiag('Подключитесь к COM-порту на вкладке «Управление ЧРП».', 'err'); return; }
+    if (!isConnected) { setSensorDiag('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
     stopSensorAutoPoll();
     const res = await api('/api/sensor/scan', {
@@ -7156,6 +7610,22 @@
     setSensorDiag(`Экспортирован CSV-журнал датчика (${sensorTrendPoints.length} замеров).`, 'ok');
   });
 
+  // Модальное окно подключения RS-485
+  function openRs485Modal() {
+    setRs485ModalBanner('', '');
+    $('rs485ModalBackdrop').classList.remove('hidden');
+    refreshPorts();
+  }
+  function closeRs485Modal() {
+    $('rs485ModalBackdrop').classList.add('hidden');
+  }
+  $('btnOpenRs485Modal').addEventListener('click', openRs485Modal);
+  $('btnRs485CloseX').addEventListener('click', closeRs485Modal);
+  $('btnRs485Done').addEventListener('click', closeRs485Modal);
+  $('rs485ModalBackdrop').addEventListener('click', (e) => {
+    if (e.target === $('rs485ModalBackdrop')) closeRs485Modal();
+  });
+
   // Модальное окно разработчика ИП Моисеев
   function closeDevModal() {
     $('devModalBackdrop').classList.add('hidden');
@@ -7170,6 +7640,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (!$('rs485ModalBackdrop').classList.contains('hidden')) closeRs485Modal();
       if (!$('devModalBackdrop').classList.contains('hidden')) closeDevModal();
       if (!$('sensorDbModalBackdrop').classList.contains('hidden')) closeSensorDbModal(true);
       if (!$('vfdDbModalBackdrop').classList.contains('hidden')) closeVfdDbModal(true);
@@ -7208,6 +7679,7 @@
     startVisualAnimationLoop();
     startLogStream();
     await refreshPorts();
+    await refreshNetInterfaces();
     await loadDeviceDb();
     const state = await api('/api/config');
     applyConfigToForm(state.config);

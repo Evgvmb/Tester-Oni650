@@ -5,16 +5,13 @@ import {
   Copy,
   Download,
   Pencil,
-  Plug,
   Plus,
-  RefreshCw,
   RotateCcw,
   Save,
   Search,
   Send,
   Square,
   Trash2,
-  Unplug,
 } from 'lucide-react';
 import {
   AppConfig,
@@ -52,15 +49,12 @@ import { LiveVfdVisual } from './LiveVfdVisual';
 import { BusScanHit, ScanSummaryModal, countBusScanHits, formatBusHitOption } from './ScanSummaryModal';
 import { TrendChart, TrendSample } from './TrendChart';
 
-const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
-
 interface HmiWorkspaceProps {
   cfg: AppConfig;
   setCfg: React.Dispatch<React.SetStateAction<AppConfig>>;
   deviceDb: DeviceDatabase;
   setDeviceDb: React.Dispatch<React.SetStateAction<DeviceDatabase>>;
   connected: boolean;
-  setConnected: React.Dispatch<React.SetStateAction<boolean>>;
   faultMode: FaultMode;
   setFaultMode: React.Dispatch<React.SetStateAction<FaultMode>>;
   vfdRef: React.MutableRefObject<VirtualVfdState>;
@@ -83,7 +77,6 @@ export function HmiWorkspace({
   deviceDb,
   setDeviceDb,
   connected,
-  setConnected,
   faultMode,
   setFaultMode,
   vfdRef,
@@ -100,7 +93,6 @@ export function HmiWorkspace({
   onSaveConfig,
 }: HmiWorkspaceProps) {
   const activeCustomVfd = deviceDb.vfds.find((v) => v.id === cfg.profile) ?? null;
-  const [availablePorts, setAvailablePorts] = useState<string[]>(SIM_PORTS);
 
   const [currentFreq, setCurrentFreq] = useState<number | null>(0.0);
   const [rawFreqReg, setRawFreqReg] = useState<number | null>(0);
@@ -156,41 +148,16 @@ export function HmiWorkspace({
     }
   }, [logs]);
 
-  const handleRefreshPorts = () => {
-    setAvailablePorts([...SIM_PORTS]);
-    pushLogs([{ kind: 'INFO', text: `Обнаружены порты: ${SIM_PORTS.join(', ')}` }]);
-  };
-
-  const handleToggleConnect = () => {
-    if (connected) {
-      setConnected(false);
+  useEffect(() => {
+    if (!connected) {
       setAutoPoll(false);
-      setDiag({ text: 'COM-порт отключен.', tone: 'idle' });
-      pushLogs([{ kind: 'INFO', text: `COM-порт ${cfg.port} закрыт.` }]);
-      return;
     }
-    if (!cfg.port.trim()) {
-      setDiag({ text: 'Укажите COM-порт (например, COM3).', tone: 'err' });
-      return;
-    }
-    saveConfig(cfg, false);
-    setConnected(true);
-    setDiag({
-      text: `Подключено к ${cfg.port} (${cfg.baudRate}, ${cfg.dataBits}${cfg.parity}${cfg.stopBits}, Slave ID=${cfg.slaveId}).`,
-      tone: 'ok',
-    });
-    pushLogs([
-      {
-        kind: 'INFO',
-        text: `Подключено к ${cfg.port} (${cfg.baudRate}, ${cfg.dataBits}${cfg.parity}${cfg.stopBits}, Slave ID=${cfg.slaveId}, Timeout=${cfg.timeoutMs} мс)`,
-      },
-    ]);
-  };
+  }, [connected]);
 
   const executeReadTelemetry = useCallback(
     (mode: 'test' | 'read' | 'poll') => {
       if (!connected) {
-        setDiag({ text: 'COM-порт не подключен. Нажмите «Подключиться».', tone: 'err' });
+        setDiag({ text: 'COM-порт не подключен. Нажмите «RS-485» в верхнем меню.', tone: 'err' });
         return;
       }
       const reg = cfg.registers;
@@ -1011,8 +978,10 @@ export function HmiWorkspace({
           <span className="text-slate-600" aria-hidden="true">·</span>
           <span className={`font-mono ${connected ? 'text-emerald-400' : 'text-slate-400'}`}>
             {connected
-              ? `● Подключено: ${cfg.port} · ${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits} · ID ${cfg.slaveId}`
-              : '○ Порт отключен'}
+              ? cfg.connectionMode === 'tcp'
+                ? `● Подключено (TCP): ${cfg.tcpHost}:${cfg.tcpPort} · Unit ID ${cfg.slaveId}`
+                : `● Подключено (RS-485): ${cfg.port} · ${cfg.baudRate} ${cfg.dataBits}${cfg.parity}${cfg.stopBits} · ID ${cfg.slaveId}`
+              : '○ Подключение отключено'}
           </span>
           <span className="text-slate-600" aria-hidden="true">·</span>
           <span className="font-mono text-slate-400">
@@ -1053,197 +1022,8 @@ export function HmiWorkspace({
 
       {/* Основная 2-колоночная компоновка HMI */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[335px_1fr]">
-        {/* Левая колонка: Настройки COM и Карта регистров */}
+        {/* Левая колонка: Профиль и Карта регистров */}
         <aside className="flex flex-col gap-4">
-          <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
-            <div className="mb-3 flex items-center justify-between border-b border-[#1d2a3d] pb-2">
-              <h2 className="text-sm font-semibold text-slate-100">Подключение RS-485</h2>
-              <button
-                type="button"
-                onClick={handleRefreshPorts}
-                className="inline-flex items-center gap-1.5 rounded border border-[#2a3c57] bg-[#172233] px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-[#1f2e45] whitespace-nowrap shrink-0"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Обновить
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">COM-порт (список и ручной ввод)</label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label="Выбор COM-порта"
-                    value={availablePorts.includes(cfg.port) ? cfg.port : ''}
-                    onChange={(e) => {
-                      if (e.target.value) setCfg((p) => ({ ...p, port: e.target.value }));
-                    }}
-                    className="flex-1 rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
-                  >
-                    <option value="">Выбрать...</option>
-                    {availablePorts.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    aria-label="Ручной ввод COM-порта"
-                    value={cfg.port}
-                    onChange={(e) => setCfg((p) => ({ ...p, port: e.target.value }))}
-                    placeholder="COM3"
-                    className="w-24 rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label htmlFor="baudRate" className="mb-1 block text-xs text-slate-400">
-                    Скорость (бод)
-                  </label>
-                  <select
-                    id="baudRate"
-                    value={cfg.baudRate}
-                    onChange={(e) => setCfg((p) => ({ ...p, baudRate: Number(e.target.value) }))}
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
-                  >
-                    {[4800, 9600, 19200, 38400, 57600, 115200].map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="parity" className="mb-1 block text-xs text-slate-400">
-                    Четность
-                  </label>
-                  <select
-                    id="parity"
-                    value={cfg.parity}
-                    onChange={(e) => setCfg((p) => ({ ...p, parity: e.target.value as 'N' | 'E' | 'O' }))}
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
-                  >
-                    <option value="N">None (N)</option>
-                    <option value="E">Even (E)</option>
-                    <option value="O">Odd (O)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label htmlFor="stopBits" className="mb-1 block text-xs text-slate-400">
-                    Стоп-бит
-                  </label>
-                  <select
-                    id="stopBits"
-                    value={cfg.stopBits}
-                    onChange={(e) => setCfg((p) => ({ ...p, stopBits: Number(e.target.value) as 1 | 2 }))}
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1.5 font-mono text-xs text-slate-100"
-                  >
-                    <option value={1}>1</option>
-                    <option value={2}>2</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="dataBits" className="mb-1 block text-xs text-slate-400">
-                    Биты
-                  </label>
-                  <select
-                    id="dataBits"
-                    value={cfg.dataBits}
-                    onChange={(e) => setCfg((p) => ({ ...p, dataBits: Number(e.target.value) }))}
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1.5 font-mono text-xs text-slate-100"
-                  >
-                    <option value={8}>8</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="slaveId" className="mb-1 block text-xs text-slate-400">
-                    Slave ID
-                  </label>
-                  <input
-                    id="slaveId"
-                    type="number"
-                    min={1}
-                    max={247}
-                    value={cfg.slaveId}
-                    onChange={(e) =>
-                      setCfg((p) => ({ ...p, slaveId: Math.max(1, Math.min(247, Number(e.target.value) || 1)) }))
-                    }
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2 py-1.5 font-mono text-xs tabular-nums text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label htmlFor="timeoutMs" className="mb-1 block text-xs text-slate-400">
-                    Таймаут (мс)
-                  </label>
-                  <input
-                    id="timeoutMs"
-                    type="number"
-                    min={50}
-                    max={10000}
-                    step={50}
-                    value={cfg.timeoutMs}
-                    onChange={(e) =>
-                      setCfg((p) => ({ ...p, timeoutMs: Math.max(50, Number(e.target.value) || 500) }))
-                    }
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-100"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="maxFreqHz" className="mb-1 block text-xs text-slate-400">
-                    Макс. шкала (Гц)
-                  </label>
-                  <input
-                    id="maxFreqHz"
-                    type="number"
-                    min={5}
-                    max={400}
-                    step={5}
-                    value={cfg.maxFreqHz}
-                    onChange={(e) =>
-                      setCfg((p) => ({
-                        ...p,
-                        maxFreqHz: Math.max(5, Math.min(400, Number(e.target.value) || 50)),
-                      }))
-                    }
-                    className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-200 select-none">
-                <input
-                  type="checkbox"
-                  checked={cfg.stopOnClose}
-                  onChange={(e) => setCfg((p) => ({ ...p, stopOnClose: e.target.checked }))}
-                  className="h-4 w-4 rounded accent-cyan-400"
-                />
-                <span>Авто-СТОП при закрытии окна</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={handleToggleConnect}
-                className={`flex w-full items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  connected
-                    ? 'border-red-900 bg-red-950/60 text-red-200 hover:bg-red-950'
-                    : 'border-cyan-500 bg-cyan-600 text-slate-950 hover:bg-cyan-500'
-                }`}
-              >
-                {connected ? <Unplug className="h-4 w-4" /> : <Plug className="h-4 w-4" />}
-                {connected ? 'Отключиться' : 'Подключиться'}
-              </button>
-            </div>
-          </section>
-
           {/* Профиль и карта регистров */}
           <section className="rounded-lg border border-[#1e2c40] bg-[#101722] p-4">
             <div className="mb-3 flex items-center justify-between border-b border-[#1d2a3d] pb-2">

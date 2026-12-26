@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ModbusLab" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/navy_bg</item>
+        <item name="android:statusBarColor">@color/navy_status</item>
+        <item name="android:navigationBarColor">@color/navy_nav</item>
+        <item name="colorPrimary">@color/navy_accent</item>
+        <item name="colorPrimaryDark">@color/navy_status</item>
+        <item name="colorAccent">@color/navy_accent</item>
+    </style>
+
+    <color name="navy_bg">#050C1A</color>
+    <color name="navy_status">#061024</color>
+    <color name="navy_nav">#071329</color>
+    <color name="navy_accent">#38BDF8</color>
+</resources>

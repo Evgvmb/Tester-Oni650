@@ -1,0 +1,2949 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Modbus VFD &amp; Sensor Lab — Android</title>
+  <style>
+    :root {
+      --bg-canvas: #050c1c;
+      --bg-bar: #07132a;
+      --bg-panel: #0a1833;
+      --bg-panel-hi: #0f2247;
+      --bg-well: #061024;
+      --border: #1a3361;
+      --border-hi: #2b5091;
+      --text: #eef5ff;
+      --text-soft: #97b2dc;
+      --text-dim: #6482b3;
+      --accent: #38bdf8;
+      --accent-deep: #1d4ed8;
+      --emerald: #10b981;
+      --emerald-bg: #072923;
+      --amber: #f59e0b;
+      --amber-bg: #2a1f09;
+      --red: #ef4444;
+      --red-bg: #320e19;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --top-h: 46px;
+      --bot-h: 54px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, select, textarea {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: radial-gradient(circle at 50% -10%, #0d234a 0%, var(--bg-canvas) 58%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.3;
+      overflow: hidden;
+    }
+
+    .mono {
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ===== TOP BAR ===== */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--top-h);
+      background: linear-gradient(180deg, #0b1c3c 0%, var(--bg-bar) 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 6px;
+      z-index: 30;
+    }
+
+    .brand-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 4px 6px 4px 2px;
+      border-radius: 7px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .brand-btn:active {
+      background: var(--bg-panel-hi);
+      border-color: var(--border-hi);
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .brand-txt {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .brand-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 145px;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .conn-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: #0d2042;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .conn-btn.connected {
+      border-color: rgba(16, 185, 129, 0.7);
+      background: linear-gradient(180deg, #0b332f 0%, #072322 100%);
+      color: #a7f3d0;
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5a739c;
+      flex-shrink: 0;
+    }
+
+    .conn-btn.connected .conn-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 7px rgba(16, 185, 129, 0.9);
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      padding: 0;
+    }
+
+    .icon-btn:active {
+      background: var(--bg-panel-hi);
+      color: var(--text);
+    }
+
+    /* ===== MAIN VIEWPORT ===== */
+    .viewport {
+      position: fixed;
+      top: var(--top-h);
+      bottom: var(--bot-h);
+      left: 0;
+      right: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 8px 9px 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* ===== INDUSTRIAL NAVY PANELS ===== */
+    .panel {
+      background: linear-gradient(180deg, #0c1d3d 0%, var(--bg-panel) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 9px;
+      box-shadow: inset 0 1px 0 rgba(120, 175, 255, 0.08);
+    }
+
+    .panel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* ===== STATUS STRIP (VFD) ===== */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 9px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .state-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .state-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #4e6994;
+      flex-shrink: 0;
+    }
+
+    .state-run .state-led { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .state-run { color: #6ee7b7; }
+    .state-stop .state-led { background: #64748b; }
+    .state-stop { color: #cbd5e1; }
+    .state-fault .state-led { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .state-fault { color: #fca5a5; }
+
+    .fault-sub {
+      font-size: 10.5px;
+      color: var(--text-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== TELEMETRY 2x2 GRID ===== */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .metric-well {
+      background: linear-gradient(180deg, #040b19 0%, #07132a 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 58px;
+    }
+
+    .metric-well.primary {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: linear-gradient(180deg, #06142e 0%, #081b3b 100%);
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--text-soft);
+    }
+
+    .metric-val {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-top: 2px;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .metric-well.primary .metric-val {
+      color: #7dd3fc;
+      font-size: 23px;
+    }
+
+    .metric-unit {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+
+    /* ===== FREQUENCY CONTROL ===== */
+    .freq-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .freq-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-soft);
+    }
+
+    .freq-input-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .freq-num {
+      width: 72px;
+      height: 30px;
+      background: var(--bg-well);
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      color: #7dd3fc;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
+      padding: 0 7px;
+      outline: none;
+    }
+
+    .freq-num:focus {
+      border-color: var(--accent);
+    }
+
+    .slider-wrap {
+      padding: 4px 0 6px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: #061126;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+      border: 2px solid #dbeafe;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+      cursor: pointer;
+    }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .mini-btn {
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0e2042;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .mini-btn:active {
+      background: #1a376e;
+      border-color: var(--accent);
+      transform: scale(0.97);
+    }
+
+    .mini-btn.preset {
+      background: #081630;
+      color: #bae6fd;
+      border-color: #1f3c70;
+    }
+
+    .mini-btn.accent {
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border-color: #3b82f6;
+      color: #fff;
+      padding: 0 10px;
+    }
+
+    .mini-btn.active-toggle {
+      background: #0b332f;
+      border-color: var(--emerald);
+      color: #6ee7b7;
+    }
+
+    /* ===== COMMAND KEYPAD ===== */
+    .cmd-grid-main {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.15fr;
+      gap: 6px;
+    }
+
+    .cmd-grid-sub {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .cmd-btn {
+      height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease;
+    }
+
+    .cmd-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cmd-start {
+      background: linear-gradient(180deg, #0d9468 0%, #065f46 100%);
+      border-color: #34d399;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .cmd-rev {
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border-color: #60a5fa;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .cmd-stop {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+      border-color: #f87171;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
+    }
+
+    .cmd-sec {
+      height: 36px;
+      background: linear-gradient(180deg, #11264e 0%, #0b1b3a 100%);
+      border-color: var(--border-hi);
+      color: #dbeafe;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    /* ===== UTILITY / DIAG BAR ===== */
+    .util-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .util-bar .mini-btn {
+      flex: 1;
+      height: 32px;
+      gap: 4px;
+    }
+
+    .diag-line {
+      font-size: 11px;
+      color: var(--text-soft);
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .diag-line.ok { color: #86efac; border-color: rgba(16, 185, 129, 0.35); }
+    .diag-line.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+
+    /* ===== FORM CONTROLS ===== */
+    .ctrl-input, .ctrl-select {
+      height: 32px;
+      background: var(--bg-well);
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 0 7px;
+      outline: none;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .ctrl-input:focus, .ctrl-select:focus {
+      border-color: var(--accent);
+    }
+
+    .ctrl-label {
+      display: block;
+      font-size: 10.5px;
+      color: var(--text-soft);
+      margin-bottom: 3px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    /* ===== SENSORS 2x2 GRID ===== */
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .sensor-tile {
+      background: linear-gradient(180deg, #0b1b3a 0%, #071329 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+    }
+
+    .sensor-tile-head {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sensor-tile-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin: 4px 0 3px;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .sensor-bar {
+      width: 100%;
+      height: 5px;
+      background: #040a17;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #162c54;
+    }
+
+    .sensor-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .sensor-tile-meta {
+      margin-top: 4px;
+      font-size: 9.5px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* ===== TABLES (PARAMS / REGS / SCANNER) ===== */
+    .table-wrap {
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .data-table th {
+      text-align: left;
+      padding: 6px 6px;
+      background: #0c1d3e;
+      color: var(--text-soft);
+      font-weight: 600;
+      font-size: 10.5px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+    }
+
+    .data-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid rgba(26, 51, 97, 0.55);
+      vertical-align: middle;
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tbl-input {
+      width: 66px;
+      height: 26px;
+      background: #091732;
+      border: 1px solid var(--border-hi);
+      border-radius: 5px;
+      color: #e0f2fe;
+      font-size: 11.5px;
+      padding: 0 5px;
+      text-align: right;
+    }
+
+    .tbl-btn {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid #2b579a;
+      background: #112a57;
+      color: #e0f2fe;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tbl-btn:active {
+      background: #1d4ed8;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #050c1d;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+      transition: width 0.12s linear;
+    }
+
+    /* ===== BOTTOM NAV ===== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--bot-h);
+      background: linear-gradient(180deg, #081530 0%, #050d20 100%);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 30;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .nav-item {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      padding: 4px 2px;
+      position: relative;
+    }
+
+    .nav-item svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .nav-item span {
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+    }
+
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 20%;
+      right: 20%;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 0 0 3px 3px;
+    }
+
+    /* ===== BOTTOM SHEETS ===== */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 7, 18, 0.76);
+      backdrop-filter: blur(3px);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 86vh;
+      background: linear-gradient(180deg, #0d1f42 0%, #071228 100%);
+      border-top: 1px solid var(--border-hi);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-radius: 16px 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      background: #2b4c85;
+      border-radius: 3px;
+      margin: 7px auto 2px;
+      flex-shrink: 0;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px 9px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sheet-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sheet-body {
+      padding: 10px 12px 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .seg-ctrl {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .seg-btn {
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-soft);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #17356b;
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .usb-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 9px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .usb-item.selected {
+      border-color: var(--accent);
+      background: #0b1f44;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 9px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 12px;
+    }
+
+    .log-box {
+      background: #030814;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      height: 280px;
+      overflow-y: auto;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .log-TX { color: #7dd3fc; }
+    .log-RX { color: #6ee7b7; }
+    .log-ERR { color: #fca5a5; }
+    .log-INFO { color: #94a3b8; }
+
+    .trend-canvas {
+      width: 100%;
+      height: 200px;
+      background: #040a18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+
+    .empty-msg {
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+
+    /* ===== LANDSCAPE ADAPTATION ===== */
+    @media (orientation: landscape) and (min-width: 640px) {
+      .vfd-layout {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        gap: 8px;
+        align-items: start;
+      }
+      .telemetry-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .sensor-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <button type="button" class="brand-btn" onclick="openSheet('sheet-profile')" title="Профиль ЧРП и карта регистров">
+      <svg class="brand-icon" viewBox="0 0 36 36" fill="none">
+        <rect x="2" y="2" width="32" height="32" rx="7" fill="#0B1E42" stroke="#2D579B" stroke-width="1.6"/>
+        <rect x="6" y="7" width="24" height="12" rx="3" fill="#040C1C" stroke="#38BDF8" stroke-width="1.2"/>
+        <path d="M8.5 13H11.5L13.5 9.5L16.5 16.5L19.5 10.5L22 14.5L24.5 13H27.5" stroke="#38BDF8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="11" cy="25.5" r="2.6" fill="#10B981"/>
+        <circle cx="18" cy="25.5" r="2.6" fill="#EF4444"/>
+        <circle cx="25" cy="25.5" r="2.6" fill="#3B82F6"/>
+      </svg>
+      <div class="brand-txt">
+        <span class="brand-name" id="top-profile-name">ONI A650</span>
+        <span class="brand-sub mono" id="top-slave-meta">Slave ID 1 · Modbus</span>
+      </div>
+    </button>
+
+    <div class="top-actions">
+      <button type="button" class="conn-btn" id="top-conn-btn" onclick="openSheet('sheet-conn')">
+        <span class="conn-dot"></span>
+        <span class="mono" id="top-conn-label">USB / TCP</span>
+      </button>
+      <button type="button" class="icon-btn" onclick="openSheet('sheet-sniffer')" title="Сниффер Modbus TX/RX">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="viewport">
+
+    <!-- TAB 1: VFD HMI -->
+    <section id="view-vfd" class="view active">
+      <div class="status-strip">
+        <div class="state-label state-stop" id="vfd-state-box">
+          <span class="state-led"></span>
+          <span id="vfd-state-text">ОСТАНОВ (STOP)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <button type="button" class="mini-btn" id="vfd-poll-btn" onclick="toggleVfdPoll()" style="height:26px;padding:0 8px;font-size:11px;">Опрос: ВЫКЛ</button>
+          <button type="button" class="mini-btn" onclick="pollVfdOnce()" style="height:26px;padding:0 8px;font-size:11px;">Считать</button>
+        </div>
+      </div>
+
+      <div class="vfd-layout">
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <!-- TELEMETRY 2x2 -->
+          <div class="telemetry-grid">
+            <div class="metric-well primary">
+              <div class="metric-head">
+                <span>Частота факт</span>
+                <span class="mono" id="vfd-set-hint">Уст: 25.0</span>
+              </div>
+              <div class="metric-val mono">
+                <span id="m-freq">0.00</span>
+                <span class="metric-unit">Гц</span>
+              </div>
+            </div>
+            <div class="metric-well">
+              <div class="metric-head">
+                <span>Ток двигателя</span>
+                <span class="mono" id="m-fault-code">OK</span>
+              </div>
+              <div class="metric-val mono">
+                <span id="m-curr">0.0</span>
+                <span class="metric-unit">А</span>
+              </div>
+            </div>
+            <div class="metric-well">
+              <div class="metric-head"><span>Напряжение вых.</span></div>
+              <div class="metric-val mono">
+                <span id="m-volt">0</span>
+                <span class="metric-unit">В</span>
+              </div>
+            </div>
+            <div class="metric-well">
+              <div class="metric-head">
+                <span>Шина DC</span>
+                <span class="mono" id="m-rpm">0 об/м</span>
+              </div>
+              <div class="metric-val mono">
+                <span id="m-dcbus">0.0</span>
+                <span class="metric-unit">В</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- FREQUENCY CONTROL -->
+          <div class="panel">
+            <div class="freq-header">
+              <span class="freq-title">Задание частоты (0 – <span id="max-freq-lbl">50</span> Гц)</span>
+              <div class="freq-input-group">
+                <input type="number" step="0.1" min="0" max="400" id="freq-input" class="freq-num mono" value="25.0" onchange="onFreqInputChanged()" />
+                <button type="button" class="mini-btn accent" onclick="sendFreqSetpoint()">Задать</button>
+              </div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="freq-slider" min="0" max="50" step="0.1" value="25.0" oninput="onFreqSliderInput(this.value)" onchange="sendFreqSetpoint()" />
+            </div>
+            <div class="step-row">
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(-5)">-5</button>
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(-1)">-1</button>
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(-0.1)">-0.1</button>
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(0.1)">+0.1</button>
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(1)">+1</button>
+              <button type="button" class="mini-btn mono" onclick="nudgeFreq(5)">+5</button>
+            </div>
+            <div class="preset-row">
+              <button type="button" class="mini-btn preset mono" onclick="setFreqPreset(0)">0 Гц</button>
+              <button type="button" class="mini-btn preset mono" onclick="setFreqPreset(10)">10 Гц</button>
+              <button type="button" class="mini-btn preset mono" onclick="setFreqPreset(25)">25 Гц</button>
+              <button type="button" class="mini-btn preset mono" onclick="setFreqPreset(35)">35 Гц</button>
+              <button type="button" class="mini-btn preset mono" onclick="setFreqPreset(50)">50 Гц</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <!-- COMMAND KEYPAD -->
+          <div class="panel">
+            <div class="cmd-grid-main">
+              <button type="button" class="cmd-btn cmd-start" onclick="sendVfdCmd('start')">ПУСК</button>
+              <button type="button" class="cmd-btn cmd-rev" onclick="sendVfdCmd('rev')">РЕВЕРС</button>
+              <button type="button" class="cmd-btn cmd-stop" onclick="sendVfdCmd('stop')">СТОП</button>
+            </div>
+            <div class="cmd-grid-sub">
+              <button type="button" class="cmd-btn cmd-sec" onclick="sendVfdCmd('coast')">Выбег</button>
+              <button type="button" class="cmd-btn cmd-sec" onclick="sendVfdCmd('reset')">Сброс ав.</button>
+              <button type="button" class="cmd-btn cmd-sec" onclick="openSheet('sheet-profile')">Регистры</button>
+            </div>
+          </div>
+
+          <!-- QUICK TOOLS -->
+          <div class="util-bar">
+            <button type="button" class="mini-btn" onclick="openSheet('sheet-trend')">График тренда</button>
+            <button type="button" class="mini-btn" onclick="openSheet('sheet-sniffer')">Сниффер TX/RX</button>
+            <button type="button" class="mini-btn" onclick="openSheet('sheet-conn')">Связь</button>
+          </div>
+
+          <!-- DIAGNOSTIC LINE -->
+          <div class="diag-line" id="diag-line">Готов. Нажмите «USB / TCP» вверху для подключения к шине.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VFD PARAMS & BACKUP -->
+    <section id="view-params" class="view">
+      <div class="panel" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="grid-2">
+          <select id="param-group-select" class="ctrl-select" onchange="renderParamsTable()">
+            <option value="oni_base">ONI A650 — Основные (P00)</option>
+            <option value="oni_motor">ONI A650 — Двигатель (P02)</option>
+            <option value="oni_comm">ONI A650 — Связь RS-485 (P14)</option>
+            <option value="delta_base">Delta VFD — Основные</option>
+            <option value="vesper_base">Веспер E2 — Основные</option>
+          </select>
+          <input type="text" id="param-search" class="ctrl-input" placeholder="Поиск по коду/имени..." oninput="renderParamsTable()" />
+        </div>
+        <div class="grid-3">
+          <button type="button" class="mini-btn accent" onclick="readAllVfdParams()">Считать группу</button>
+          <button type="button" class="mini-btn" onclick="exportVfdParamsJson()">Бэкап JSON</button>
+          <button type="button" class="mini-btn" onclick="triggerImportParams()">Загрузить</button>
+        </div>
+        <input type="file" id="import-params-file" accept=".json" style="display:none" onchange="onImportParamsFile(event)" />
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:62px;">Код</th>
+              <th>Параметр</th>
+              <th style="width:74px;text-align:right;">Знач.</th>
+              <th style="width:52px;"></th>
+            </tr>
+          </thead>
+          <tbody id="params-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: MODBUS SENSORS -->
+    <section id="view-sensors" class="view">
+      <div class="panel" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="grid-2">
+          <select id="sensor-preset-sel" class="ctrl-select" onchange="onSensorPresetChange()">
+            <option value="pressure_lft2800">Давление LFT2800</option>
+            <option value="coriolis">Кориолис (расходомер)</option>
+            <option value="temp_hum_xy">Темп./Влажн. XY-MD02</option>
+            <option value="oven_mv110">ОВЕН МВ110 (Float CDAB)</option>
+            <option value="sdm_meter">Счётчик сети SDM</option>
+            <option value="custom">Свой датчик</option>
+          </select>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <span style="font-size:11px;color:var(--text-soft);white-space:nowrap;">ID:</span>
+            <input type="number" id="sensor-slave-id" class="ctrl-input mono" min="1" max="247" value="1" onchange="onSensorSlaveChanged()" />
+            <button type="button" class="mini-btn" onclick="openSheet('sheet-sensor-id')" style="padding:0 7px;">Сменить</button>
+          </div>
+        </div>
+        <div id="coriolis-model-row" style="display:none;">
+          <select id="coriolis-model-sel" class="ctrl-select" onchange="onCoriolisModelChange()">
+            <option value="sure_smf">Sure / SMF (FT-01 · 0x00A7)</option>
+            <option value="krohne_optimass">KROHNE OPTIMASS (0x7530)</option>
+            <option value="emerson_micromotion">Emerson Micro Motion (0x00F6)</option>
+            <option value="eh_promass">Endress+Hauser Promass (0x07D6)</option>
+            <option value="emis_mass260">ЭМИС-МАСС 260 (0x0000 CDAB)</option>
+          </select>
+        </div>
+        <div class="grid-3">
+          <button type="button" class="mini-btn" id="sensor-poll-btn" onclick="toggleSensorPoll()">Опрос: ВЫКЛ</button>
+          <button type="button" class="mini-btn accent" onclick="pollSensorOnce()">Считать</button>
+          <button type="button" class="mini-btn" onclick="openSheet('sheet-sensor-ch')">Каналы</button>
+        </div>
+      </div>
+
+      <div class="sensor-grid" id="sensor-cards-grid"></div>
+    </section>
+
+    <!-- TAB 4: SENSOR REGISTERS -->
+    <section id="view-sregs" class="view">
+      <div class="panel" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="grid-4">
+          <div>
+            <label class="ctrl-label">Slave ID</label>
+            <input type="number" id="sreg-slave" class="ctrl-input mono" min="0" max="255" value="1" />
+          </div>
+          <div>
+            <label class="ctrl-label">Функция</label>
+            <select id="sreg-fc" class="ctrl-select mono">
+              <option value="3">03 Hold</option>
+              <option value="4">04 Inp</option>
+            </select>
+          </div>
+          <div>
+            <label class="ctrl-label">Старт</label>
+            <input type="text" id="sreg-start" class="ctrl-input mono" value="0x0000" />
+          </div>
+          <div>
+            <label class="ctrl-label">Кол-во</label>
+            <input type="number" id="sreg-qty" class="ctrl-input mono" min="1" max="64" value="16" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="mini-btn accent" onclick="readSensorRegBlock()">Считать регистры</button>
+          <button type="button" class="mini-btn" onclick="exportSensorRegsJson()">Экспорт JSON</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Адрес</th>
+              <th>HEX</th>
+              <th>UINT16</th>
+              <th>INT16</th>
+              <th style="width:105px;">Запись (06)</th>
+            </tr>
+          </thead>
+          <tbody id="sregs-tbody">
+            <tr><td colspan="5" class="empty-msg">Нажмите «Считать регистры» для чтения таблицы.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: BUS SCANNER -->
+    <section id="view-scanner" class="view">
+      <div class="panel" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="grid-4">
+          <div>
+            <label class="ctrl-label">ID от</label>
+            <input type="number" id="scan-from" class="ctrl-input mono" min="1" max="247" value="1" />
+          </div>
+          <div>
+            <label class="ctrl-label">ID до</label>
+            <input type="number" id="scan-to" class="ctrl-input mono" min="1" max="247" value="32" />
+          </div>
+          <div>
+            <label class="ctrl-label">Рег. пробы</label>
+            <input type="text" id="scan-addr" class="ctrl-input mono" value="0x0000" />
+          </div>
+          <div>
+            <label class="ctrl-label">Таймаут мс</label>
+            <input type="number" id="scan-timeout" class="ctrl-input mono" min="80" max="1000" value="180" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="mini-btn accent" id="scan-start-btn" onclick="startBusScan()">Старт сканирования</button>
+          <button type="button" class="mini-btn" id="scan-stop-btn" onclick="stopBusScan()">Стоп</button>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-soft);">
+            <span id="scan-status-txt">Готов к поиску узлов Modbus</span>
+            <span class="mono" id="scan-pct">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="scan-bar"></div></div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:46px;">ID</th>
+              <th>Обнаруженный прибор</th>
+              <th style="width:118px;text-align:right;">Назначить</th>
+            </tr>
+          </thead>
+          <tbody id="scan-tbody">
+            <tr><td colspan="3" class="empty-msg">Найденные ЧРП и датчики появятся здесь.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-view="vfd" onclick="switchView('vfd')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+        <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+        <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line>
+        <line x1="17" y1="16" x2="23" y2="16"></line>
+      </svg>
+      <span>ЧРП</span>
+    </button>
+    <button type="button" class="nav-item" data-view="params" onclick="switchView('params')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="14" y2="17"></line>
+      </svg>
+      <span>Парам.</span>
+    </button>
+    <button type="button" class="nav-item" data-view="sensors" onclick="switchView('sensors')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 14l4-4"></path>
+        <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+      </svg>
+      <span>Датчики</span>
+    </button>
+    <button type="button" class="nav-item" data-view="sregs" onclick="switchView('sregs')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+        <line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line>
+        <line x1="9" y1="9" x2="9" y2="21"></line>
+      </svg>
+      <span>Рег.</span>
+    </button>
+    <button type="button" class="nav-item" data-view="scanner" onclick="switchView('scanner')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="12" cy="12" r="4"></circle>
+        <line x1="12" y1="12" x2="18" y2="6"></line>
+      </svg>
+      <span>Сканер</span>
+    </button>
+  </nav>
+
+  <!-- ===== SHEET: CONNECTION (USB-RS485 / TCP) ===== -->
+  <div class="sheet-backdrop" id="sheet-conn" onclick="backdropClose(event,'sheet-conn')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">Подключение Modbus (USB-RS485 / TCP)</span>
+        <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 10px;">Закрыть</button>
+      </div>
+      <div class="sheet-body">
+        <div class="seg-ctrl">
+          <button type="button" class="seg-btn active" id="seg-rtu" onclick="setConnTab('rtu')">USB-RS485 (OTG)</button>
+          <button type="button" class="seg-btn" id="seg-tcp" onclick="setConnTab('tcp')">Modbus TCP (Wi-Fi)</button>
+        </div>
+
+        <!-- RTU SECTION -->
+        <div id="conn-rtu-box" style="display:flex;flex-direction:column;gap:7px;">
+          <div class="panel-row">
+            <span style="font-size:11.5px;color:var(--text-soft);">USB-адаптеры (CH340 / FTDI / CP210x / PL2303)</span>
+            <button type="button" class="mini-btn" onclick="refreshUsbList()" style="padding:0 9px;">Найти USB</button>
+          </div>
+          <div id="usb-list-box" style="display:flex;flex-direction:column;gap:5px;"></div>
+
+          <div class="grid-4">
+            <div>
+              <label class="ctrl-label">Скорость</label>
+              <select id="cfg-baud" class="ctrl-select mono">
+                <option value="4800">4800</option>
+                <option value="9600" selected>9600</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="57600">57600</option>
+                <option value="115200">115200</option>
+              </select>
+            </div>
+            <div>
+              <label class="ctrl-label">Чётность</label>
+              <select id="cfg-parity" class="ctrl-select mono">
+                <option value="N">N (Нет)</option>
+                <option value="E">E (Чёт)</option>
+                <option value="O">O (Неч)</option>
+              </select>
+            </div>
+            <div>
+              <label class="ctrl-label">Стоп-бит</label>
+              <select id="cfg-stopbits" class="ctrl-select mono">
+                <option value="1">1</option>
+                <option value="2">2</option>
+              </select>
+            </div>
+            <div>
+              <label class="ctrl-label">Таймаут</label>
+              <input type="number" id="cfg-timeout" class="ctrl-input mono" value="500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TCP SECTION -->
+        <div id="conn-tcp-box" style="display:none;flex-direction:column;gap:7px;">
+          <div class="grid-2">
+            <div>
+              <label class="ctrl-label">IP-адрес / хост</label>
+              <input type="text" id="cfg-tcp-host" class="ctrl-input mono" value="192.168.1.10" placeholder="192.168.1.10" />
+            </div>
+            <div>
+              <label class="ctrl-label">Порт TCP</label>
+              <input type="number" id="cfg-tcp-port" class="ctrl-input mono" value="502" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="ctrl-label">Slave ID ЧРП (1..247)</label>
+            <input type="number" id="cfg-slave" class="ctrl-input mono" min="0" max="255" value="1" />
+          </div>
+          <div>
+            <label class="ctrl-label">Макс. частота (Гц)</label>
+            <input type="number" id="cfg-maxfreq" class="ctrl-input mono" min="5" max="400" value="50" />
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <span>Не выключать экран при связи</span>
+          <input type="checkbox" id="cfg-keepscreen" checked onchange="applyKeepScreen()" />
+        </label>
+        <label class="switch-row">
+          <span>Отправлять СТОП при закрытии</span>
+          <input type="checkbox" id="cfg-stoponclose" checked onchange="syncStopOnClose()" />
+        </label>
+
+        <div id="conn-msg" class="diag-line">Выберите USB-адаптер или укажите IP и нажмите «Подключить».</div>
+
+        <div class="grid-2">
+          <button type="button" class="cmd-btn cmd-start" style="height:40px;" onclick="doConnect()">Подключить</button>
+          <button type="button" class="cmd-btn cmd-stop" style="height:40px;" onclick="doDisconnect()">Отключить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHEET: VFD PROFILE & REGISTERS ===== -->
+  <div class="sheet-backdrop" id="sheet-profile" onclick="backdropClose(event,'sheet-profile')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">Профиль ЧРП и карта регистров</span>
+        <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 10px;">Закрыть</button>
+      </div>
+      <div class="sheet-body">
+        <div>
+          <label class="ctrl-label">Профиль частотного преобразователя</label>
+          <select id="prof-select" class="ctrl-select" onchange="onProfilePresetChanged()">
+            <option value="oni_a650">ONI A650 (по умолчанию)</option>
+            <option value="oni_a400">ONI A400</option>
+            <option value="delta_vfd">Delta VFD-M / E / MS300</option>
+            <option value="vesper_e2">Веспер E2-8300 / EI-7011</option>
+            <option value="custom">Пользовательский</option>
+          </select>
+        </div>
+        <div class="grid-3">
+          <div><label class="ctrl-label">Рег. команды</label><input id="r-cmdAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">ПУСК (HEX)</label><input id="r-cmdStartVal" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">РЕВЕРС</label><input id="r-cmdRevVal" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">СТОП</label><input id="r-cmdStopVal" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Выбег</label><input id="r-cmdCoastVal" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Сброс ав.</label><input id="r-cmdResetVal" class="ctrl-input mono" /></div>
+        </div>
+        <div class="grid-3">
+          <div><label class="ctrl-label">Уставка Гц</label><input id="r-freqSetAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Множ. уст.</label><input id="r-freqSetScale" type="number" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Факт Гц</label><input id="r-freqReadAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Дел. Гц</label><input id="r-freqReadScale" type="number" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Статус</label><input id="r-statusReadAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Код аварии</label><input id="r-faultReadAddr" class="ctrl-input mono" /></div>
+        </div>
+        <div class="grid-4">
+          <div><label class="ctrl-label">Ток</label><input id="r-currReadAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Напр.</label><input id="r-voltReadAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Шина DC</label><input id="r-dcBusReadAddr" class="ctrl-input mono" /></div>
+          <div><label class="ctrl-label">Об/мин</label><input id="r-rpmReadAddr" class="ctrl-input mono" /></div>
+        </div>
+        <button type="button" class="cmd-btn cmd-rev" style="height:38px;" onclick="saveProfileFromSheet()">Сохранить профиль</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHEET: SENSOR CHANNELS ===== -->
+  <div class="sheet-backdrop" id="sheet-sensor-ch" onclick="backdropClose(event,'sheet-sensor-ch')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">Настройка каналов датчика</span>
+        <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 10px;">Закрыть</button>
+      </div>
+      <div class="sheet-body">
+        <div id="sensor-ch-editor" style="display:flex;flex-direction:column;gap:7px;"></div>
+        <div class="grid-2">
+          <button type="button" class="mini-btn" onclick="addSensorChannel()">+ Добавить канал</button>
+          <button type="button" class="mini-btn accent" onclick="saveSensorChannels()">Сохранить каналы</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHEET: CHANGE SENSOR SLAVE ID ===== -->
+  <div class="sheet-backdrop" id="sheet-sensor-id" onclick="backdropClose(event,'sheet-sensor-id')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">Смена Slave ID датчика</span>
+        <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 10px;">Закрыть</button>
+      </div>
+      <div class="sheet-body">
+        <div class="grid-2">
+          <div>
+            <label class="ctrl-label">Регистр ID (HEX)</label>
+            <input type="text" id="sid-reg-addr" class="ctrl-input mono" value="0x0005" />
+          </div>
+          <div>
+            <label class="ctrl-label">Новый Slave ID (1..247)</label>
+            <input type="number" id="sid-new-val" class="ctrl-input mono" min="1" max="247" value="2" />
+          </div>
+        </div>
+        <div class="diag-line">Записывает новый адрес функцией FC06. Подключайте на шину только 1 датчик.</div>
+        <button type="button" class="cmd-btn cmd-rev" style="height:38px;" onclick="writeNewSensorId()">Записать новый ID</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHEET: TREND CHART ===== -->
+  <div class="sheet-backdrop" id="sheet-trend" onclick="backdropClose(event,'sheet-trend')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">График тренда (Частота / Ток)</span>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="mini-btn" onclick="clearTrend()" style="padding:0 8px;">Очистить</button>
+          <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 8px;">Закрыть</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <canvas id="trend-canvas" class="trend-canvas" width="560" height="220"></canvas>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-soft);">
+          <span style="color:#38bdf8;">— Частота (Гц)</span>
+          <span style="color:#10b981;">— Ток (А)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHEET: SNIFFER TX/RX ===== -->
+  <div class="sheet-backdrop" id="sheet-sniffer" onclick="backdropClose(event,'sheet-sniffer')">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">Сниффер Modbus (TX / RX)</span>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="mini-btn" onclick="exportLogs()" style="padding:0 8px;">Экспорт</button>
+          <button type="button" class="mini-btn" onclick="clearLogs()" style="padding:0 8px;">Очистить</button>
+          <button type="button" class="mini-btn" onclick="closeSheets()" style="padding:0 8px;">Закрыть</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div id="sniffer-box" class="log-box mono"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       PRESETS & CONSTANTS (Synced with Desktop Go/React Lab)
+       ========================================================================= */
+    const VFD_PROFILES = {
+      oni_a650: {
+        name: 'ONI A650', maxFreqHz: 50,
+        registers: {
+          cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0001', cmdRevVal: '0x0002',
+          cmdStopVal: '0x0005', cmdCoastVal: '0x0006', cmdResetVal: '0x0007',
+          freqSetAddr: '0x2001', freqSetScale: 100,
+          freqReadFunc: '03', freqReadAddr: '0x3000', freqReadScale: 100,
+          statusReadFunc: '03', statusReadAddr: '0x2100',
+          faultReadFunc: '03', faultReadAddr: '0x2101',
+          currReadAddr: '0x3004', currReadScale: 10,
+          voltReadAddr: '0x3003', voltReadScale: 1,
+          dcBusReadAddr: '0x3002', dcBusReadScale: 10,
+          rpmReadAddr: '0x3005', rpmReadScale: 1
+        }
+      },
+      oni_a400: {
+        name: 'ONI A400', maxFreqHz: 50,
+        registers: {
+          cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0001', cmdRevVal: '0x0002',
+          cmdStopVal: '0x0005', cmdCoastVal: '0x0006', cmdResetVal: '0x0007',
+          freqSetAddr: '0x2001', freqSetScale: 100,
+          freqReadFunc: '03', freqReadAddr: '0x3000', freqReadScale: 100,
+          statusReadFunc: '03', statusReadAddr: '0x2100',
+          faultReadFunc: '03', faultReadAddr: '0x2101',
+          currReadAddr: '0x3004', currReadScale: 10,
+          voltReadAddr: '0x3003', voltReadScale: 1,
+          dcBusReadAddr: '0x3002', dcBusReadScale: 10,
+          rpmReadAddr: '0x3005', rpmReadScale: 1
+        }
+      },
+      delta_vfd: {
+        name: 'Delta VFD', maxFreqHz: 50,
+        registers: {
+          cmdFunc: '06', cmdAddr: '0x2000', cmdStartVal: '0x0012', cmdRevVal: '0x0022',
+          cmdStopVal: '0x0001', cmdCoastVal: '0x0001', cmdResetVal: '0x0002',
+          freqSetAddr: '0x2001', freqSetScale: 100,
+          freqReadFunc: '03', freqReadAddr: '0x2103', freqReadScale: 100,
+          statusReadFunc: '03', statusReadAddr: '0x2101',
+          faultReadFunc: '03', faultReadAddr: '0x2100',
+          currReadAddr: '0x2104', currReadScale: 10,
+          voltReadAddr: '0x2106', voltReadScale: 10,
+          dcBusReadAddr: '0x2105', dcBusReadScale: 10,
+          rpmReadAddr: '0x2107', rpmReadScale: 1
+        }
+      },
+      vesper_e2: {
+        name: 'Веспер E2', maxFreqHz: 50,
+        registers: {
+          cmdFunc: '06', cmdAddr: '0x0001', cmdStartVal: '0x0001', cmdRevVal: '0x0003',
+          cmdStopVal: '0x0000', cmdCoastVal: '0x0004', cmdResetVal: '0x0008',
+          freqSetAddr: '0x0002', freqSetScale: 100,
+          freqReadFunc: '03', freqReadAddr: '0x0011', freqReadScale: 100,
+          statusReadFunc: '03', statusReadAddr: '0x0010',
+          faultReadFunc: '03', faultReadAddr: '0x0016',
+          currReadAddr: '0x0012', currReadScale: 10,
+          voltReadAddr: '0x0013', voltReadScale: 1,
+          dcBusReadAddr: '0x0014', dcBusReadScale: 1,
+          rpmReadAddr: '0x0015', rpmReadScale: 1
+        }
+      }
+    };
+
+    const CORIOLIS_MODELS = {
+      sure_smf: {
+        idRegAddr: '0x0001', gaugeMax: 60,
+        channels: [
+          { id: 'c1', name: 'Массовый расход', funcCode: '04', addr: '0x00A7', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 60, unit: 'кг/мин', enabled: true },
+          { id: 'c2', name: 'Плотность', funcCode: '04', addr: '0x00A9', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1000, unit: 'кг/м³', enabled: true },
+          { id: 'c3', name: 'Температура', funcCode: '04', addr: '0x00AB', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'c4', name: 'Объёмн. расход', funcCode: '04', addr: '0x00AD', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'м³/ч', enabled: true }
+        ]
+      },
+      krohne_optimass: {
+        idRegAddr: '0x0001', gaugeMax: 60,
+        channels: [
+          { id: 'c1', name: 'Массовый расход', funcCode: '04', addr: '0x7530', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 60, unit: 'кг/мин', enabled: true },
+          { id: 'c2', name: 'Плотность', funcCode: '04', addr: '0x7532', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кг/м³', enabled: true },
+          { id: 'c3', name: 'Температура', funcCode: '04', addr: '0x7534', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'c4', name: 'Объёмн. расход', funcCode: '04', addr: '0x7536', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'м³/ч', enabled: true }
+        ]
+      },
+      emerson_micromotion: {
+        idRegAddr: '0x0001', gaugeMax: 60,
+        channels: [
+          { id: 'c1', name: 'Массовый расход', funcCode: '03', addr: '0x00F6', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кг/мин', enabled: true },
+          { id: 'c2', name: 'Плотность', funcCode: '03', addr: '0x00F8', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1000, unit: 'кг/м³', enabled: true },
+          { id: 'c3', name: 'Температура', funcCode: '03', addr: '0x00FA', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'c4', name: 'Объёмн. расход', funcCode: '03', addr: '0x00FC', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'м³/ч', enabled: true }
+        ]
+      },
+      eh_promass: {
+        idRegAddr: '0x0001', gaugeMax: 60,
+        channels: [
+          { id: 'c1', name: 'Массовый расход', funcCode: '03', addr: '0x07D6', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кг/мин', enabled: true },
+          { id: 'c2', name: 'Плотность', funcCode: '03', addr: '0x07DE', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кг/м³', enabled: true },
+          { id: 'c3', name: 'Температура', funcCode: '03', addr: '0x07E4', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'c4', name: 'Объёмн. расход', funcCode: '03', addr: '0x07D8', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'м³/ч', enabled: true }
+        ]
+      },
+      emis_mass260: {
+        idRegAddr: '0x0001', gaugeMax: 60,
+        channels: [
+          { id: 'c1', name: 'Массовый расход', funcCode: '04', addr: '0x0000', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'кг/мин', enabled: true },
+          { id: 'c2', name: 'Плотность', funcCode: '04', addr: '0x0004', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'кг/м³', enabled: true },
+          { id: 'c3', name: 'Температура', funcCode: '04', addr: '0x0006', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'c4', name: 'Объёмн. расход', funcCode: '04', addr: '0x0002', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'м³/ч', enabled: true }
+        ]
+      }
+    };
+
+    const SENSOR_PRESETS = {
+      pressure_lft2800: {
+        slaveId: 1, gaugeMax: 100, idRegAddr: '0x0005',
+        channels: [
+          { id: 'ch1', name: 'Давление (INT16)', funcCode: '03', addr: '0x0000', dataType: 'INT16', scale: 100, multiplier: 1, unit: 'кПа', enabled: true },
+          { id: 'ch2', name: 'Температура (INT16)', funcCode: '03', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'ch3', name: 'Давление (Float32)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'кПа', enabled: true },
+          { id: 'ch4', name: 'Температура (Float32)', funcCode: '03', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: '°C', enabled: true }
+        ]
+      },
+      coriolis: {
+        slaveId: 1, gaugeMax: 60, idRegAddr: '0x0001',
+        channels: JSON.parse(JSON.stringify(CORIOLIS_MODELS.sure_smf.channels))
+      },
+      temp_hum_xy: {
+        slaveId: 11, gaugeMax: 100, idRegAddr: '0x0101',
+        channels: [
+          { id: 'ch1', name: 'Температура', funcCode: '04', addr: '0x0001', dataType: 'INT16', scale: 10, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'ch2', name: 'Влажность', funcCode: '04', addr: '0x0002', dataType: 'UINT16', scale: 10, multiplier: 1, unit: '%', enabled: true }
+        ]
+      },
+      oven_mv110: {
+        slaveId: 12, gaugeMax: 16, idRegAddr: '0x0010',
+        channels: [
+          { id: 'ch1', name: 'Вход 1 (Давл.)', funcCode: '03', addr: '0x0004', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'бар', enabled: true },
+          { id: 'ch2', name: 'Вход 2 (Темп.)', funcCode: '03', addr: '0x000A', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: '°C', enabled: true },
+          { id: 'ch3', name: 'Вход 3', funcCode: '03', addr: '0x0010', dataType: 'FLOAT32_CDAB', scale: 1, multiplier: 1, unit: 'ед.', enabled: true }
+        ]
+      },
+      sdm_meter: {
+        slaveId: 13, gaugeMax: 260, idRegAddr: '0x0014',
+        channels: [
+          { id: 'ch1', name: 'Напряжение L1', funcCode: '04', addr: '0x0000', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'В', enabled: true },
+          { id: 'ch2', name: 'Ток L1', funcCode: '04', addr: '0x0006', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'А', enabled: true },
+          { id: 'ch3', name: 'Мощность', funcCode: '04', addr: '0x000C', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Вт', enabled: true },
+          { id: 'ch4', name: 'Частота сети', funcCode: '04', addr: '0x0046', dataType: 'FLOAT32_ABCD', scale: 1, multiplier: 1, unit: 'Гц', enabled: true }
+        ]
+      }
+    };
+
+    const VFD_PARAM_GROUPS = {
+      oni_base: [
+        { code: 'P00.01', addr: '0x0001', name: 'Канал команд пуска (2 = Modbus)', val: null },
+        { code: 'P00.03', addr: '0x0003', name: 'Макс. выходная частота (×0.01 Гц)', val: null },
+        { code: 'P00.04', addr: '0x0004', name: 'Верхний предел частоты', val: null },
+        { code: 'P00.05', addr: '0x0005', name: 'Нижний предел частоты', val: null },
+        { code: 'P00.06', addr: '0x0006', name: 'Источник задания A (8 = Modbus)', val: null },
+        { code: 'P00.11', addr: '0x000B', name: 'Время разгона 1 (×0.1 с)', val: null },
+        { code: 'P00.12', addr: '0x000C', name: 'Время торможения 1 (×0.1 с)', val: null },
+        { code: 'P00.13', addr: '0x000D', name: 'Направление вращения', val: null }
+      ],
+      oni_motor: [
+        { code: 'P02.01', addr: '0x0201', name: 'Ном. мощность двигателя (×0.1 кВт)', val: null },
+        { code: 'P02.02', addr: '0x0202', name: 'Ном. частота двигателя (×0.01 Гц)', val: null },
+        { code: 'P02.03', addr: '0x0203', name: 'Ном. обороты (об/мин)', val: null },
+        { code: 'P02.04', addr: '0x0204', name: 'Ном. напряжение (В)', val: null },
+        { code: 'P02.05', addr: '0x0205', name: 'Ном. ток двигателя (×0.1 А)', val: null }
+      ],
+      oni_comm: [
+        { code: 'P14.00', addr: '0x0E00', name: 'Адрес Modbus Slave ID (1..247)', val: null },
+        { code: 'P14.01', addr: '0x0E01', name: 'Скорость RS-485 (3=9600, 4=19200)', val: null },
+        { code: 'P14.02', addr: '0x0E02', name: 'Формат данных (0=8N1, 1=8E1)', val: null },
+        { code: 'P14.03', addr: '0x0E03', name: 'Задержка ответа (мс)', val: null },
+        { code: 'P14.04', addr: '0x0E04', name: 'Таймаут обрыва связи (×0.1 с)', val: null }
+      ],
+      delta_base: [
+        { code: '00-02', addr: '0x0002', name: 'Сброс параметров', val: null },
+        { code: '01-00', addr: '0x0100', name: 'Макс. рабочая частота', val: null },
+        { code: '01-12', addr: '0x010C', name: 'Время разгона 1', val: null },
+        { code: '01-13', addr: '0x010D', name: 'Время торможения 1', val: null },
+        { code: '09-00', addr: '0x0900', name: 'Адрес связи Modbus', val: null },
+        { code: '09-01', addr: '0x0901', name: 'Скорость RS-485', val: null }
+      ],
+      vesper_base: [
+        { code: 'F001', addr: '0x0101', name: 'Макс. частота', val: null },
+        { code: 'F002', addr: '0x0102', name: 'Источник команд', val: null },
+        { code: 'F003', addr: '0x0103', name: 'Источник частоты', val: null },
+        { code: 'F007', addr: '0x0107', name: 'Время разгона', val: null },
+        { code: 'F008', addr: '0x0108', name: 'Время торможения', val: null }
+      ]
+    };
+
+    const FAULT_MAP = {
+      0: 'OK', 1: 'OUt1 IGBT U', 2: 'OUt2 IGBT V', 3: 'OUt3 IGBT W',
+      4: 'OC1 Ток разг.', 5: 'OC2 Ток торм.', 6: 'OC3 Ток пост.',
+      7: 'OV1 Перен. DC', 8: 'OV2 Перен. DC', 9: 'OV3 Перен. DC',
+      10: 'UV Пониж. DC', 11: 'OL1 Перегр. двиг.', 12: 'OL2 Перегр. ЧРП',
+      13: 'SPI Обрыв входа', 14: 'SPO Обрыв выхода', 15: 'OH1 Перегрев',
+      16: 'OH2 Перегр. IGBT', 17: 'EF Внеш. ав.', 18: 'CE Связь RS-485'
+    };
+
+    /* =========================================================================
+       APP STATE
+       ========================================================================= */
+    const state = {
+      connected: false,
+      connLabel: '',
+      selectedUsbId: 0,
+      usbDevices: [],
+      vfdPollTimer: null,
+      sensorPollTimer: null,
+      vfdBusy: false,
+      sensorBusy: false,
+      setpointHz: 25.0,
+      logs: [],
+      trend: [], // { f, c }
+      sregRows: [],
+      cfg: {
+        profile: 'oni_a650',
+        connectionMode: 'rtu',
+        baudRate: 9600,
+        dataBits: 8,
+        parity: 'N',
+        stopBits: 1,
+        tcpHost: '192.168.1.10',
+        tcpPort: 502,
+        slaveId: 1,
+        timeoutMs: 500,
+        maxFreqHz: 50,
+        keepScreenOn: true,
+        stopOnClose: true,
+        registers: JSON.parse(JSON.stringify(VFD_PROFILES.oni_a650.registers)),
+        sensor: {
+          preset: 'pressure_lft2800',
+          coriolisModel: 'sure_smf',
+          slaveId: 1,
+          gaugeMax: 100,
+          idRegAddr: '0x0005',
+          channels: JSON.parse(JSON.stringify(SENSOR_PRESETS.pressure_lft2800.channels))
+        }
+      },
+      // Демо-состояние на случай открытия index.html в обычном браузере ПК
+      demo: { running: false, rev: false, actualHz: 0, setpointHz: 25 }
+    };
+
+    /* =========================================================================
+       NATIVE ANDROID BRIDGE (with automatic browser fallback)
+       ========================================================================= */
+    const pendingCalls = new Map();
+    let reqSeq = 1;
+    const isAndroid = !!(window.AndroidBridge && typeof window.AndroidBridge.callAsync === 'function');
+
+    window.__onNativeResponse = function(reqId, payload) {
+      const entry = pendingCalls.get(reqId);
+      if (entry) {
+        pendingCalls.delete(reqId);
+        entry.resolve(payload);
+      }
+    };
+
+    window.__onNativeEvent = function(eventName, payload) {
+      if (eventName === 'usb_changed') {
+        state.usbDevices = payload.devices || [];
+        renderUsbList();
+        if (!payload.attached && state.connected && state.cfg.connectionMode === 'rtu') {
+          state.connected = false;
+          updateConnUi();
+          setDiag('USB-адаптер отключён.', 'err');
+        } else if (payload.attached) {
+          pushLog('INFO', 'Обнаружено подключение USB-устройства.');
+        }
+      } else if (eventName === 'usb_permission') {
+        state.usbDevices = payload.devices || [];
+        renderUsbList();
+        if (payload.granted) {
+          setConnMsg('Разрешение USB получено! Подключаю...', 'ok');
+          doConnect();
+        } else {
+          setConnMsg('Доступ к USB отклонён пользователем.', 'err');
+        }
+      } else if (eventName === 'scan_progress') {
+        const pct = Math.round((payload.done / Math.max(1, payload.total)) * 100);
+        document.getElementById('scan-pct').textContent = pct + '%';
+        document.getElementById('scan-bar').style.width = pct + '%';
+        document.getElementById('scan-status-txt').textContent = `Проверка ID ${payload.currentId} · найдено: ${payload.hitsCount}`;
+        renderScanHits(payload.hits || []);
+      }
+    };
+
+    window.__onAndroidBack = function() {
+      const openBackdrop = document.querySelector('.sheet-backdrop.open');
+      if (openBackdrop) {
+        closeSheets();
+        return true;
+      }
+      const activeView = document.querySelector('.view.active');
+      if (activeView && activeView.id !== 'view-vfd') {
+        switchView('vfd');
+        return true;
+      }
+      return false;
+    };
+
+    function callNative(action, payload = {}) {
+      if (!isAndroid) {
+        return handleBrowserFallback(action, payload);
+      }
+      return new Promise((resolve) => {
+        const id = 'r' + (reqSeq++);
+        pendingCalls.set(id, { resolve });
+        window.AndroidBridge.callAsync(id, action, JSON.stringify(payload));
+      });
+    }
+
+    function handleBrowserFallback(action, p) {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          if (action === 'list_usb') {
+            return resolve({
+              ok: true,
+              connected: state.connected,
+              devices: [{ deviceId: 101, chip: 'CH340 (Демо браузер)', vidPid: '1A86:7523', hasPermission: true }]
+            });
+          }
+          if (action === 'connect_rtu') return resolve({ ok: true, mode: 'rtu', label: 'USB: CH340 (Демо)' });
+          if (action === 'connect_tcp') return resolve({ ok: true, mode: 'tcp', label: `TCP: ${p.host}:${p.port}` });
+          if (action === 'disconnect') return resolve({ ok: true });
+          if (action === 'load_config') return resolve({ ok: true, config: localStorage.getItem('modbus_android_cfg') || '' });
+          if (action === 'save_config') { localStorage.setItem('modbus_android_cfg', p.config || '{}'); return resolve({ ok: true }); }
+          if (action === 'read_regs') {
+            const qty = p.qty || 1;
+            const regs = [];
+            for (let i = 0; i < qty; i++) {
+              const a = (p.addr || 0) + i;
+              if (a === parseHex(state.cfg.registers.freqReadAddr)) regs.push(Math.round(state.demo.actualHz * state.cfg.registers.freqReadScale));
+              else if (a === parseHex(state.cfg.registers.statusReadAddr)) regs.push(state.demo.running ? (state.demo.rev ? 2 : 1) : 3);
+              else if (a === parseHex(state.cfg.registers.faultReadAddr)) regs.push(0);
+              else if (a === parseHex(state.cfg.registers.currReadAddr)) regs.push(state.demo.running ? Math.round((2.4 + state.demo.actualHz * 0.14) * 10) : 0);
+              else if (a === parseHex(state.cfg.registers.voltReadAddr)) regs.push(state.demo.running ? Math.round(state.demo.actualHz * 7.6) : 0);
+              else if (a === parseHex(state.cfg.registers.dcBusReadAddr)) regs.push(5380);
+              else if (a === parseHex(state.cfg.registers.rpmReadAddr)) regs.push(Math.round(state.demo.actualHz * 29.4));
+              else regs.push(Math.round(450 + Math.sin(Date.now() / 1200 + i) * 120));
+            }
+            return resolve({ ok: true, registers: regs, txHex: '01 03 ...', rxHex: '01 03 ...' });
+          }
+          if (action === 'write_reg' || action === 'write_coil') {
+            if (p.addr === parseHex(state.cfg.registers.cmdAddr)) {
+              if (p.value === parseHex(state.cfg.registers.cmdStartVal)) { state.demo.running = true; state.demo.rev = false; state.demo.actualHz = state.demo.setpointHz; }
+              else if (p.value === parseHex(state.cfg.registers.cmdRevVal)) { state.demo.running = true; state.demo.rev = true; state.demo.actualHz = state.demo.setpointHz; }
+              else if (p.value === parseHex(state.cfg.registers.cmdStopVal) || p.value === parseHex(state.cfg.registers.cmdCoastVal)) { state.demo.running = false; state.demo.actualHz = 0; }
+            } else if (p.addr === parseHex(state.cfg.registers.freqSetAddr)) {
+              state.demo.setpointHz = p.value / (state.cfg.registers.freqSetScale || 100);
+              if (state.demo.running) state.demo.actualHz = state.demo.setpointHz;
+            }
+            return resolve({ ok: true, registers: [p.value || 0], txHex: '01 06 ...', rxHex: '01 06 ...' });
+          }
+          if (action === 'scan_bus') {
+            return resolve({ ok: true, hits: [{ slaveId: 1, kind: 'ЧРП ONI A650 (Демо)', info: '0x2100 = 0x0003' }] });
+          }
+          if (action === 'export_file') {
+            const blob = new Blob([p.content || ''], { type: p.mimeType || 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = p.fileName || 'export.json';
+            a.click();
+            return resolve({ ok: true });
+          }
+          resolve({ ok: true });
+        }, 45);
+      });
+    }
+
+    /* =========================================================================
+       HELPERS
+       ========================================================================= */
+    function parseHex(str) {
+      if (typeof str === 'number') return str & 0xFFFF;
+      const s = String(str || '').trim();
+      if (/^0x/i.test(s)) return parseInt(s, 16) & 0xFFFF;
+      const n = parseInt(s, 10);
+      return Number.isNaN(n) ? 0 : (n & 0xFFFF);
+    }
+
+    function toHex4(n) {
+      return '0x' + (n & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    }
+
+    function decodeSensorValue(regs, dataType, scale, multiplier) {
+      if (!regs || !regs.length) return NaN;
+      let raw = 0;
+      const r0 = regs[0] & 0xFFFF;
+      const r1 = (regs[1] || 0) & 0xFFFF;
+      if (dataType === 'UINT16') raw = r0;
+      else if (dataType === 'INT16') raw = r0 > 32767 ? r0 - 65536 : r0;
+      else {
+        const buf = new ArrayBuffer(4);
+        const dv = new DataView(buf);
+        const hi = dataType.endsWith('CDAB') ? r1 : r0;
+        const lo = dataType.endsWith('CDAB') ? r0 : r1;
+        dv.setUint16(0, hi, false);
+        dv.setUint16(2, lo, false);
+        if (dataType.startsWith('FLOAT32')) raw = dv.getFloat32(0, false);
+        else if (dataType.startsWith('INT32')) raw = dv.getInt32(0, false);
+        else raw = dv.getUint32(0, false);
+      }
+      const sc = Number(scale) > 0 ? Number(scale) : 1;
+      const mul = Number(multiplier) > 0 ? Number(multiplier) : 1;
+      return (raw / sc) * mul;
+    }
+
+    function setDiag(msg, tone = '') {
+      const el = document.getElementById('diag-line');
+      el.textContent = msg;
+      el.className = 'diag-line' + (tone ? ' ' + tone : '');
+    }
+
+    function setConnMsg(msg, tone = '') {
+      const el = document.getElementById('conn-msg');
+      el.textContent = msg;
+      el.className = 'diag-line' + (tone ? ' ' + tone : '');
+    }
+
+    function pushLog(kind, text) {
+      if (!text) return;
+      const d = new Date();
+      const ts = d.toTimeString().slice(0, 8);
+      state.logs.push({ ts, kind, text });
+      if (state.logs.length > 250) state.logs.shift();
+      const box = document.getElementById('sniffer-box');
+      if (box && document.getElementById('sheet-sniffer').classList.contains('open')) {
+        renderLogs();
+      }
+    }
+
+    function logModbusResult(res) {
+      if (res.txHex) pushLog('TX', res.txHex);
+      if (res.rxHex) pushLog('RX', res.rxHex);
+      if (!res.ok && res.error) pushLog('ERR', res.error);
+    }
+
+    function renderLogs() {
+      const box = document.getElementById('sniffer-box');
+      if (!state.logs.length) {
+        box.innerHTML = '<div class="empty-msg">Журнал обмена Modbus пуст.</div>';
+        return;
+      }
+      box.innerHTML = state.logs.map(l =>
+        `<div class="log-${l.kind}">[${l.ts}] <b>${l.kind}</b> ${escapeHtml(l.text)}</div>`
+      ).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    /* =========================================================================
+       NAVIGATION & SHEETS
+       ========================================================================= */
+    function switchView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      const target = document.getElementById('view-' + name);
+      if (target) target.classList.add('active');
+      const btn = document.querySelector(`.nav-item[data-view="${name}"]`);
+      if (btn) btn.classList.add('active');
+      if (name === 'sregs') {
+        document.getElementById('sreg-slave').value = state.cfg.sensor.slaveId;
+      }
+    }
+
+    function openSheet(id) {
+      closeSheets();
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('open');
+      if (id === 'sheet-conn') {
+        populateConnSheet();
+        refreshUsbList();
+      } else if (id === 'sheet-profile') {
+        populateProfileSheet();
+      } else if (id === 'sheet-sniffer') {
+        renderLogs();
+      } else if (id === 'sheet-trend') {
+        drawTrend();
+      } else if (id === 'sheet-sensor-ch') {
+        renderSensorChannelEditor();
+      } else if (id === 'sheet-sensor-id') {
+        document.getElementById('sid-reg-addr').value = state.cfg.sensor.idRegAddr || '0x0005';
+      }
+    }
+
+    function closeSheets() {
+      document.querySelectorAll('.sheet-backdrop.open').forEach(el => el.classList.remove('open'));
+    }
+
+    function backdropClose(ev, id) {
+      if (ev.target && ev.target.id === id) closeSheets();
+    }
+
+    /* =========================================================================
+       CONFIG PERSISTENCE
+       ========================================================================= */
+    async function saveConfig() {
+      await callNative('save_config', { config: JSON.stringify(state.cfg) });
+      updateHeaderMeta();
+      syncStopOnClose();
+    }
+
+    async function loadConfig() {
+      const res = await callNative('load_config', {});
+      if (res && res.ok && res.config) {
+        try {
+          const parsed = JSON.parse(res.config);
+          state.cfg = {
+            ...state.cfg,
+            ...parsed,
+            registers: { ...state.cfg.registers, ...(parsed.registers || {}) },
+            sensor: { ...state.cfg.sensor, ...(parsed.sensor || {}) }
+          };
+        } catch (_) {}
+      }
+      updateHeaderMeta();
+      applyMaxFreqUi();
+      applyKeepScreen();
+      syncStopOnClose();
+      syncSensorUiFromConfig();
+      renderParamsTable();
+      renderSensorCards();
+    }
+
+    function updateHeaderMeta() {
+      const prof = VFD_PROFILES[state.cfg.profile];
+      document.getElementById('top-profile-name').textContent = prof ? prof.name : 'Свой ЧРП';
+      document.getElementById('top-slave-meta').textContent = `Slave ID ${state.cfg.slaveId} · ${state.cfg.connectionMode.toUpperCase()}`;
+    }
+
+    function updateConnUi() {
+      const btn = document.getElementById('top-conn-btn');
+      const lbl = document.getElementById('top-conn-label');
+      if (state.connected) {
+        btn.classList.add('connected');
+        lbl.textContent = state.cfg.connectionMode === 'tcp'
+          ? `TCP:${state.cfg.tcpPort}`
+          : 'USB OK';
+      } else {
+        btn.classList.remove('connected');
+        lbl.textContent = 'USB / TCP';
+      }
+    }
+
+    function applyKeepScreen() {
+      const el = document.getElementById('cfg-keepscreen');
+      state.cfg.keepScreenOn = el ? el.checked : true;
+      callNative('keep_screen_on', { enabled: !!state.cfg.keepScreenOn });
+    }
+
+    function syncStopOnClose() {
+      const el = document.getElementById('cfg-stoponclose');
+      if (el) state.cfg.stopOnClose = el.checked;
+      callNative('set_stop_on_close', {
+        enabled: !!state.cfg.stopOnClose,
+        slaveId: state.cfg.slaveId,
+        cmdFunc: state.cfg.registers.cmdFunc,
+        cmdAddr: parseHex(state.cfg.registers.cmdAddr),
+        stopVal: parseHex(state.cfg.registers.cmdStopVal)
+      });
+    }
+
+    /* =========================================================================
+       CONNECTION (USB-RS485 OTG / MODBUS TCP)
+       ========================================================================= */
+    function setConnTab(mode) {
+      state.cfg.connectionMode = mode;
+      document.getElementById('seg-rtu').classList.toggle('active', mode === 'rtu');
+      document.getElementById('seg-tcp').classList.toggle('active', mode === 'tcp');
+      document.getElementById('conn-rtu-box').style.display = mode === 'rtu' ? 'flex' : 'none';
+      document.getElementById('conn-tcp-box').style.display = mode === 'tcp' ? 'flex' : 'none';
+    }
+
+    function populateConnSheet() {
+      setConnTab(state.cfg.connectionMode || 'rtu');
+      document.getElementById('cfg-baud').value = String(state.cfg.baudRate);
+      document.getElementById('cfg-parity').value = state.cfg.parity;
+      document.getElementById('cfg-stopbits').value = String(state.cfg.stopBits);
+      document.getElementById('cfg-timeout').value = String(state.cfg.timeoutMs);
+      document.getElementById('cfg-tcp-host').value = state.cfg.tcpHost;
+      document.getElementById('cfg-tcp-port').value = String(state.cfg.tcpPort);
+      document.getElementById('cfg-slave').value = String(state.cfg.slaveId);
+      document.getElementById('cfg-maxfreq').value = String(state.cfg.maxFreqHz);
+      document.getElementById('cfg-keepscreen').checked = !!state.cfg.keepScreenOn;
+      document.getElementById('cfg-stoponclose').checked = !!state.cfg.stopOnClose;
+    }
+
+    async function refreshUsbList() {
+      const res = await callNative('list_usb', {});
+      state.usbDevices = (res && res.devices) ? res.devices : [];
+      if (state.usbDevices.length && !state.selectedUsbId) {
+        state.selectedUsbId = state.usbDevices[0].deviceId;
+      }
+      renderUsbList();
+    }
+
+    function renderUsbList() {
+      const box = document.getElementById('usb-list-box');
+      if (!state.usbDevices.length) {
+        box.innerHTML = '<div class="empty-msg" style="padding:10px;">USB-RS485 адаптеры не найдены. Подключите OTG-кабель и нажмите «Найти USB».</div>';
+        return;
+      }
+      box.innerHTML = state.usbDevices.map(d => {
+        const sel = d.deviceId === state.selectedUsbId;
+        const permBtn = d.hasPermission
+          ? '<span style="font-size:10.5px;color:#6ee7b7;font-weight:600;">Доступ ОК</span>'
+          : `<button type="button" class="tbl-btn" onclick="event.stopPropagation();askUsbPerm(${d.deviceId})">Разрешить</button>`;
+        return `<div class="usb-item ${sel ? 'selected' : ''}" onclick="selectUsb(${d.deviceId})">
+          <div style="min-width:0;">
+            <div style="font-weight:700;font-size:12px;">${escapeHtml(d.chip)}</div>
+            <div class="mono" style="font-size:10px;color:var(--text-soft);">VID:PID ${escapeHtml(d.vidPid)}</div>
+          </div>
+          ${permBtn}
+        </div>`;
+      }).join('');
+    }
+
+    function selectUsb(id) {
+      state.selectedUsbId = id;
+      renderUsbList();
+    }
+
+    async function askUsbPerm(id) {
+      state.selectedUsbId = id;
+      setConnMsg('Запрос системного разрешения USB...', '');
+      await callNative('request_usb_permission', { deviceId: id });
+    }
+
+    async function doConnect() {
+      state.cfg.baudRate = parseInt(document.getElementById('cfg-baud').value, 10) || 9600;
+      state.cfg.parity = document.getElementById('cfg-parity').value || 'N';
+      state.cfg.stopBits = parseInt(document.getElementById('cfg-stopbits').value, 10) || 1;
+      state.cfg.timeoutMs = parseInt(document.getElementById('cfg-timeout').value, 10) || 500;
+      state.cfg.tcpHost = document.getElementById('cfg-tcp-host').value.trim();
+      state.cfg.tcpPort = parseInt(document.getElementById('cfg-tcp-port').value, 10) || 502;
+      state.cfg.slaveId = Math.max(0, Math.min(255, parseInt(document.getElementById('cfg-slave').value, 10) || 1));
+      state.cfg.maxFreqHz = Math.max(5, Math.min(400, parseFloat(document.getElementById('cfg-maxfreq').value) || 50));
+      applyMaxFreqUi();
+      await saveConfig();
+
+      setConnMsg('Подключение...', '');
+      let res;
+      if (state.cfg.connectionMode === 'tcp') {
+        res = await callNative('connect_tcp', {
+          host: state.cfg.tcpHost,
+          port: state.cfg.tcpPort,
+          timeoutMs: state.cfg.timeoutMs
+        });
+      } else {
+        res = await callNative('connect_rtu', {
+          deviceId: state.selectedUsbId,
+          baudRate: state.cfg.baudRate,
+          dataBits: 8,
+          parity: state.cfg.parity,
+          stopBits: state.cfg.stopBits,
+          timeoutMs: state.cfg.timeoutMs
+        });
+        if (res && res.needsPermission) {
+          setConnMsg(res.error || 'Нужно разрешение USB', '');
+          await callNative('request_usb_permission', { deviceId: res.deviceId || state.selectedUsbId });
+          return;
+        }
+      }
+
+      if (res && res.ok) {
+        state.connected = true;
+        state.connLabel = res.label || '';
+        updateConnUi();
+        setConnMsg('Подключено: ' + state.connLabel, 'ok');
+        setDiag('Подключено: ' + state.connLabel, 'ok');
+        pushLog('INFO', 'Подключено: ' + state.connLabel);
+        setTimeout(() => closeSheets(), 350);
+      } else {
+        state.connected = false;
+        updateConnUi();
+        const err = (res && res.error) ? res.error : 'Не удалось подключиться';
+        setConnMsg(err, 'err');
+        setDiag(err, 'err');
+      }
+    }
+
+    async function doDisconnect() {
+      stopAllPolls();
+      await callNative('disconnect', {});
+      state.connected = false;
+      state.connLabel = '';
+      updateConnUi();
+      setConnMsg('Соединение закрыто.', '');
+      setDiag('Соединение отключено.', '');
+      pushLog('INFO', 'Соединение закрыто.');
+    }
+
+    /* =========================================================================
+       VFD CONTROL & POLLING
+       ========================================================================= */
+    function applyMaxFreqUi() {
+      const m = state.cfg.maxFreqHz || 50;
+      document.getElementById('max-freq-lbl').textContent = m;
+      const sl = document.getElementById('freq-slider');
+      sl.max = m;
+      if (state.setpointHz > m) {
+        state.setpointHz = m;
+        sl.value = m;
+        document.getElementById('freq-input').value = m.toFixed(1);
+      }
+    }
+
+    function onFreqSliderInput(val) {
+      const v = Math.max(0, Math.min(state.cfg.maxFreqHz, parseFloat(val) || 0));
+      state.setpointHz = Number(v.toFixed(1));
+      document.getElementById('freq-input').value = state.setpointHz.toFixed(1);
+      document.getElementById('vfd-set-hint').textContent = 'Уст: ' + state.setpointHz.toFixed(1);
+    }
+
+    function onFreqInputChanged() {
+      const raw = parseFloat(document.getElementById('freq-input').value) || 0;
+      const v = Math.max(0, Math.min(state.cfg.maxFreqHz, raw));
+      state.setpointHz = Number(v.toFixed(1));
+      document.getElementById('freq-input').value = state.setpointHz.toFixed(1);
+      document.getElementById('freq-slider').value = state.setpointHz;
+      document.getElementById('vfd-set-hint').textContent = 'Уст: ' + state.setpointHz.toFixed(1);
+    }
+
+    function nudgeFreq(delta) {
+      const next = Math.max(0, Math.min(state.cfg.maxFreqHz, Number((state.setpointHz + delta).toFixed(1))));
+      state.setpointHz = next;
+      document.getElementById('freq-input').value = next.toFixed(1);
+      document.getElementById('freq-slider').value = next;
+      document.getElementById('vfd-set-hint').textContent = 'Уст: ' + next.toFixed(1);
+      sendFreqSetpoint();
+    }
+
+    function setFreqPreset(hz) {
+      const clamped = Math.min(state.cfg.maxFreqHz, hz);
+      state.setpointHz = clamped;
+      document.getElementById('freq-input').value = clamped.toFixed(1);
+      document.getElementById('freq-slider').value = clamped;
+      document.getElementById('vfd-set-hint').textContent = 'Уст: ' + clamped.toFixed(1);
+      sendFreqSetpoint();
+    }
+
+    async function sendFreqSetpoint() {
+      if (!state.connected) {
+        setDiag('Сначала подключитесь к USB-RS485 или TCP.', 'err');
+        return;
+      }
+      const r = state.cfg.registers;
+      const raw = Math.round(state.setpointHz * (r.freqSetScale || 100));
+      const res = await callNative('write_reg', {
+        slaveId: state.cfg.slaveId,
+        addr: parseHex(r.freqSetAddr),
+        value: raw
+      });
+      logModbusResult(res);
+      if (res.ok) {
+        setDiag(`Частота ${state.setpointHz.toFixed(1)} Гц записана (${r.freqSetAddr} = ${raw}).`, 'ok');
+        pollVfdOnce();
+      } else {
+        setDiag(res.error || 'Ошибка записи частоты', 'err');
+      }
+    }
+
+    async function sendVfdCmd(kind) {
+      if (!state.connected) {
+        setDiag('Нет подключения. Откройте «USB / TCP» вверху.', 'err');
+        return;
+      }
+      const r = state.cfg.registers;
+      const map = {
+        start: { val: r.cmdStartVal, label: 'ПУСК ВПЕРЁД' },
+        rev: { val: r.cmdRevVal, label: 'РЕВЕРС' },
+        stop: { val: r.cmdStopVal, label: 'СТОП' },
+        coast: { val: r.cmdCoastVal, label: 'ВЫБЕГ' },
+        reset: { val: r.cmdResetVal, label: 'СБРОС АВАРИИ' }
+      };
+      const item = map[kind];
+      if (!item) return;
+
+      const action = r.cmdFunc === '05' ? 'write_coil' : 'write_reg';
+      const payload = r.cmdFunc === '05'
+        ? { slaveId: state.cfg.slaveId, addr: parseHex(r.cmdAddr), on: kind === 'start' || kind === 'rev' }
+        : { slaveId: state.cfg.slaveId, addr: parseHex(r.cmdAddr), value: parseHex(item.val) };
+
+      const res = await callNative(action, payload);
+      logModbusResult(res);
+      if (res.ok) {
+        setDiag(`Команда ${item.label} отправлена (${r.cmdAddr} = ${item.val}).`, 'ok');
+        pollVfdOnce();
+      } else {
+        setDiag(res.error || 'Ошибка команды ЧРП', 'err');
+      }
+    }
+
+    async function pollVfdOnce() {
+      if (!state.connected || state.vfdBusy) return;
+      state.vfdBusy = true;
+      try {
+        const r = state.cfg.registers;
+        const sid = state.cfg.slaveId;
+        const fcFreq = parseInt(r.freqReadFunc || '3', 10);
+        const fcStat = parseInt(r.statusReadFunc || '3', 10);
+        const fcFault = parseInt(r.faultReadFunc || '3', 10);
+
+        const rFreq = await callNative('read_regs', { slaveId: sid, funcCode: fcFreq, addr: parseHex(r.freqReadAddr), qty: 1 });
+        logModbusResult(rFreq);
+        if (!rFreq.ok) {
+          setDiag(rFreq.error || 'Нет ответа от ЧРП', 'err');
+          return;
+        }
+        const hz = (rFreq.registers[0] || 0) / (r.freqReadScale || 100);
+        document.getElementById('m-freq').textContent = hz.toFixed(2);
+
+        const rStat = await callNative('read_regs', { slaveId: sid, funcCode: fcStat, addr: parseHex(r.statusReadAddr), qty: 1 });
+        if (rStat.ok) updateVfdStatusUi(rStat.registers[0] || 0);
+
+        const rFault = await callNative('read_regs', { slaveId: sid, funcCode: fcFault, addr: parseHex(r.faultReadAddr), qty: 1 });
+        if (rFault.ok) {
+          const fc = rFault.registers[0] || 0;
+          document.getElementById('m-fault-code').textContent = FAULT_MAP[fc] || ('Err ' + fc);
+        }
+
+        let currVal = 0;
+        const rCurr = await callNative('read_regs', { slaveId: sid, funcCode: 3, addr: parseHex(r.currReadAddr), qty: 1 });
+        if (rCurr.ok) {
+          currVal = (rCurr.registers[0] || 0) / (r.currReadScale || 10);
+          document.getElementById('m-curr').textContent = currVal.toFixed(1);
+        }
+
+        const rVolt = await callNative('read_regs', { slaveId: sid, funcCode: 3, addr: parseHex(r.voltReadAddr), qty: 1 });
+        if (rVolt.ok) {
+          const v = (rVolt.registers[0] || 0) / (r.voltReadScale || 1);
+          document.getElementById('m-volt').textContent = Math.round(v);
+        }
+
+        const rDc = await callNative('read_regs', { slaveId: sid, funcCode: 3, addr: parseHex(r.dcBusReadAddr), qty: 1 });
+        if (rDc.ok) {
+          const dc = (rDc.registers[0] || 0) / (r.dcBusReadScale || 10);
+          document.getElementById('m-dcbus').textContent = dc.toFixed(1);
+        }
+
+        const rRpm = await callNative('read_regs', { slaveId: sid, funcCode: 3, addr: parseHex(r.rpmReadAddr), qty: 1 });
+        if (rRpm.ok) {
+          const rpm = Math.round((rRpm.registers[0] || 0) / (r.rpmReadScale || 1));
+          document.getElementById('m-rpm').textContent = rpm + ' об/м';
+        }
+
+        state.trend.push({ f: hz, c: currVal });
+        if (state.trend.length > 80) state.trend.shift();
+        if (document.getElementById('sheet-trend').classList.contains('open')) drawTrend();
+      } finally {
+        state.vfdBusy = false;
+      }
+    }
+
+    function updateVfdStatusUi(code) {
+      const box = document.getElementById('vfd-state-box');
+      const txt = document.getElementById('vfd-state-text');
+      box.classList.remove('state-run', 'state-stop', 'state-fault');
+      if (code === 1) { box.classList.add('state-run'); txt.textContent = 'РАБОТА ВПЕРЁД (RUN)'; }
+      else if (code === 2) { box.classList.add('state-run'); txt.textContent = 'РАБОТА РЕВЕРС (REV)'; }
+      else if (code === 4 || code === 5) { box.classList.add('state-fault'); txt.textContent = 'АВАРИЯ (FAULT)'; }
+      else { box.classList.add('state-stop'); txt.textContent = 'ОСТАНОВ (STOP)'; }
+    }
+
+    function toggleVfdPoll() {
+      const btn = document.getElementById('vfd-poll-btn');
+      if (state.vfdPollTimer) {
+        clearInterval(state.vfdPollTimer);
+        state.vfdPollTimer = null;
+        btn.textContent = 'Опрос: ВЫКЛ';
+        btn.classList.remove('active-toggle');
+      } else {
+        if (!state.connected) { setDiag('Подключитесь перед запуском опроса.', 'err'); return; }
+        btn.textContent = 'Опрос: ВКЛ';
+        btn.classList.add('active-toggle');
+        pollVfdOnce();
+        state.vfdPollTimer = setInterval(pollVfdOnce, 600);
+      }
+    }
+
+    function stopAllPolls() {
+      if (state.vfdPollTimer) { clearInterval(state.vfdPollTimer); state.vfdPollTimer = null; }
+      if (state.sensorPollTimer) { clearInterval(state.sensorPollTimer); state.sensorPollTimer = null; }
+      const b1 = document.getElementById('vfd-poll-btn');
+      if (b1) { b1.textContent = 'Опрос: ВЫКЛ'; b1.classList.remove('active-toggle'); }
+      const b2 = document.getElementById('sensor-poll-btn');
+      if (b2) { b2.textContent = 'Опрос: ВЫКЛ'; b2.classList.remove('active-toggle'); }
+    }
+
+    /* =========================================================================
+       PROFILE & REGISTERS SHEET
+       ========================================================================= */
+    function populateProfileSheet() {
+      document.getElementById('prof-select').value = state.cfg.profile || 'oni_a650';
+      const r = state.cfg.registers;
+      ['cmdAddr','cmdStartVal','cmdRevVal','cmdStopVal','cmdCoastVal','cmdResetVal',
+       'freqSetAddr','freqSetScale','freqReadAddr','freqReadScale','statusReadAddr',
+       'faultReadAddr','currReadAddr','voltReadAddr','dcBusReadAddr','rpmReadAddr'].forEach(k => {
+        const el = document.getElementById('r-' + k);
+        if (el) el.value = r[k];
+      });
+    }
+
+    function onProfilePresetChanged() {
+      const id = document.getElementById('prof-select').value;
+      if (VFD_PROFILES[id]) {
+        state.cfg.profile = id;
+        state.cfg.registers = JSON.parse(JSON.stringify(VFD_PROFILES[id].registers));
+        populateProfileSheet();
+      }
+    }
+
+    async function saveProfileFromSheet() {
+      state.cfg.profile = document.getElementById('prof-select').value;
+      const r = state.cfg.registers;
+      ['cmdAddr','cmdStartVal','cmdRevVal','cmdStopVal','cmdCoastVal','cmdResetVal',
+       'freqSetAddr','freqReadAddr','statusReadAddr','faultReadAddr',
+       'currReadAddr','voltReadAddr','dcBusReadAddr','rpmReadAddr'].forEach(k => {
+        r[k] = document.getElementById('r-' + k).value.trim() || r[k];
+      });
+      r.freqSetScale = parseFloat(document.getElementById('r-freqSetScale').value) || 100;
+      r.freqReadScale = parseFloat(document.getElementById('r-freqReadScale').value) || 100;
+      await saveConfig();
+      setDiag('Профиль и карта регистров сохранены.', 'ok');
+      closeSheets();
+    }
+
+    /* =========================================================================
+       TAB 2: VFD PARAMETERS & BACKUP
+       ========================================================================= */
+    function renderParamsTable() {
+      const grpKey = document.getElementById('param-group-select').value;
+      const q = (document.getElementById('param-search').value || '').trim().toLowerCase();
+      const rows = (VFD_PARAM_GROUPS[grpKey] || []).filter(item =>
+        !q || item.code.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.addr.toLowerCase().includes(q)
+      );
+      const tbody = document.getElementById('params-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">Ничего не найдено</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((p, idx) => `
+        <tr>
+          <td class="mono" style="color:#7dd3fc;font-weight:600;">${escapeHtml(p.code)}<div style="font-size:9.5px;color:var(--text-dim);">${escapeHtml(p.addr)}</div></td>
+          <td>${escapeHtml(p.name)}</td>
+          <td style="text-align:right;"><input type="number" id="pval-${grpKey}-${idx}" class="tbl-input mono" value="${p.val === null ? '' : p.val}" placeholder="—" /></td>
+          <td><button type="button" class="tbl-btn" onclick="writeSingleParam('${grpKey}','${p.addr}','pval-${grpKey}-${idx}')">Зап.</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function readAllVfdParams() {
+      if (!state.connected) { setDiag('Нет подключения к ЧРП.', 'err'); return; }
+      const grpKey = document.getElementById('param-group-select').value;
+      const list = VFD_PARAM_GROUPS[grpKey] || [];
+      let okCount = 0;
+      for (const item of list) {
+        const res = await callNative('read_regs', { slaveId: state.cfg.slaveId, funcCode: 3, addr: parseHex(item.addr), qty: 1 });
+        logModbusResult(res);
+        if (res.ok && res.registers.length) {
+          item.val = res.registers[0];
+          okCount++;
+        }
+      }
+      renderParamsTable();
+      setDiag(`Считано параметров: ${okCount} из ${list.length}.`, okCount ? 'ok' : 'err');
+    }
+
+    async function writeSingleParam(grpKey, addrHex, inputId) {
+      if (!state.connected) { setDiag('Нет подключения к ЧРП.', 'err'); return; }
+      const raw = parseInt(document.getElementById(inputId).value, 10);
+      if (Number.isNaN(raw)) return;
+      const res = await callNative('write_reg', { slaveId: state.cfg.slaveId, addr: parseHex(addrHex), value: raw & 0xFFFF });
+      logModbusResult(res);
+      if (res.ok) setDiag(`Параметр ${addrHex} = ${raw} записан.`, 'ok');
+      else setDiag(res.error || 'Ошибка записи параметра', 'err');
+    }
+
+    function exportVfdParamsJson() {
+      const grpKey = document.getElementById('param-group-select').value;
+      const payload = {
+        app: 'Modbus VFD Lab Android',
+        profile: state.cfg.profile,
+        slaveId: state.cfg.slaveId,
+        group: grpKey,
+        timestamp: new Date().toISOString(),
+        params: VFD_PARAM_GROUPS[grpKey] || []
+      };
+      callNative('export_file', {
+        fileName: `vfd_backup_${grpKey}.json`,
+        content: JSON.stringify(payload, null, 2),
+        mimeType: 'application/json'
+      });
+    }
+
+    function triggerImportParams() {
+      document.getElementById('import-params-file').click();
+    }
+
+    function onImportParamsFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (data.group && Array.isArray(data.params) && VFD_PARAM_GROUPS[data.group]) {
+            VFD_PARAM_GROUPS[data.group] = data.params;
+            document.getElementById('param-group-select').value = data.group;
+            renderParamsTable();
+            setDiag('Бэкап параметров загружен в таблицу.', 'ok');
+          }
+        } catch (e) {
+          setDiag('Ошибка чтения JSON файла.', 'err');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* =========================================================================
+       TAB 3: MODBUS SENSORS
+       ========================================================================= */
+    function syncSensorUiFromConfig() {
+      document.getElementById('sensor-preset-sel').value = state.cfg.sensor.preset || 'pressure_lft2800';
+      document.getElementById('sensor-slave-id').value = state.cfg.sensor.slaveId || 1;
+      document.getElementById('coriolis-model-sel').value = state.cfg.sensor.coriolisModel || 'sure_smf';
+      document.getElementById('coriolis-model-row').style.display = state.cfg.sensor.preset === 'coriolis' ? 'block' : 'none';
+    }
+
+    async function onSensorPresetChange() {
+      const id = document.getElementById('sensor-preset-sel').value;
+      state.cfg.sensor.preset = id;
+      document.getElementById('coriolis-model-row').style.display = id === 'coriolis' ? 'block' : 'none';
+      if (id === 'coriolis') {
+        const cm = CORIOLIS_MODELS[state.cfg.sensor.coriolisModel || 'sure_smf'];
+        state.cfg.sensor.channels = JSON.parse(JSON.stringify(cm.channels));
+        state.cfg.sensor.gaugeMax = cm.gaugeMax;
+        state.cfg.sensor.idRegAddr = cm.idRegAddr;
+      } else if (SENSOR_PRESETS[id]) {
+        const p = SENSOR_PRESETS[id];
+        state.cfg.sensor.slaveId = p.slaveId;
+        state.cfg.sensor.gaugeMax = p.gaugeMax;
+        state.cfg.sensor.idRegAddr = p.idRegAddr;
+        state.cfg.sensor.channels = JSON.parse(JSON.stringify(p.channels));
+        document.getElementById('sensor-slave-id').value = p.slaveId;
+      }
+      await saveConfig();
+      renderSensorCards();
+    }
+
+    async function onCoriolisModelChange() {
+      const m = document.getElementById('coriolis-model-sel').value;
+      state.cfg.sensor.coriolisModel = m;
+      const cm = CORIOLIS_MODELS[m];
+      if (cm) {
+        state.cfg.sensor.channels = JSON.parse(JSON.stringify(cm.channels));
+        state.cfg.sensor.gaugeMax = cm.gaugeMax;
+        state.cfg.sensor.idRegAddr = cm.idRegAddr;
+      }
+      await saveConfig();
+      renderSensorCards();
+    }
+
+    function onSensorSlaveChanged() {
+      state.cfg.sensor.slaveId = Math.max(1, Math.min(247, parseInt(document.getElementById('sensor-slave-id').value, 10) || 1));
+      saveConfig();
+    }
+
+    function renderSensorCards(valuesMap = {}) {
+      const grid = document.getElementById('sensor-cards-grid');
+      const activeCh = (state.cfg.sensor.channels || []).filter(c => c.enabled !== false);
+      if (!activeCh.length) {
+        grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1;">Нет активных каналов. Нажмите «Каналы».</div>';
+        return;
+      }
+      const gMax = state.cfg.sensor.gaugeMax || 100;
+      grid.innerHTML = activeCh.map(c => {
+        const v = valuesMap[c.id];
+        const hasVal = typeof v === 'number' && !Number.isNaN(v);
+        const pct = hasVal ? Math.max(0, Math.min(100, (Math.abs(v) / gMax) * 100)) : 0;
+        const txt = hasVal ? (Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2)) : '—';
+        return `<div class="sensor-tile">
+          <div class="sensor-tile-head">${escapeHtml(c.name)}</div>
+          <div class="sensor-tile-val mono">
+            <span>${txt}</span>
+            <span class="metric-unit">${escapeHtml(c.unit || '')}</span>
+          </div>
+          <div class="sensor-bar"><div class="sensor-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="sensor-tile-meta mono">
+            <span>FC${escapeHtml(c.funcCode)} · ${escapeHtml(c.addr)}</span>
+            <span>${escapeHtml(c.dataType.replace('_',' '))}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function pollSensorOnce() {
+      if (!state.connected || state.sensorBusy) return;
+      state.sensorBusy = true;
+      try {
+        const vals = {};
+        const sid = state.cfg.sensor.slaveId || 1;
+        const activeCh = (state.cfg.sensor.channels || []).filter(c => c.enabled !== false);
+        for (const ch of activeCh) {
+          const qty = (ch.dataType === 'UINT16' || ch.dataType === 'INT16') ? 1 : 2;
+          const res = await callNative('read_regs', {
+            slaveId: sid,
+            funcCode: parseInt(ch.funcCode || '3', 10),
+            addr: parseHex(ch.addr),
+            qty
+          });
+          logModbusResult(res);
+          if (res.ok) {
+            vals[ch.id] = decodeSensorValue(res.registers, ch.dataType, ch.scale, ch.multiplier);
+          }
+        }
+        renderSensorCards(vals);
+      } finally {
+        state.sensorBusy = false;
+      }
+    }
+
+    function toggleSensorPoll() {
+      const btn = document.getElementById('sensor-poll-btn');
+      if (state.sensorPollTimer) {
+        clearInterval(state.sensorPollTimer);
+        state.sensorPollTimer = null;
+        btn.textContent = 'Опрос: ВЫКЛ';
+        btn.classList.remove('active-toggle');
+      } else {
+        if (!state.connected) { setDiag('Подключитесь к шине перед опросом датчика.', 'err'); return; }
+        btn.textContent = 'Опрос: ВКЛ';
+        btn.classList.add('active-toggle');
+        pollSensorOnce();
+        state.sensorPollTimer = setInterval(pollSensorOnce, 700);
+      }
+    }
+
+    function renderSensorChannelEditor() {
+      const box = document.getElementById('sensor-ch-editor');
+      box.innerHTML = (state.cfg.sensor.channels || []).map((c, idx) => `
+        <div class="panel" style="padding:7px;">
+          <div class="grid-2" style="margin-bottom:5px;">
+            <input id="sch-name-${idx}" class="ctrl-input" value="${escapeHtml(c.name)}" placeholder="Имя канала" />
+            <div style="display:flex;gap:4px;">
+              <input id="sch-unit-${idx}" class="ctrl-input" value="${escapeHtml(c.unit || '')}" placeholder="Ед." />
+              <button type="button" class="tbl-btn" onclick="removeSensorChannel(${idx})" style="border-color:#7f1d1d;background:#3a1019;">✕</button>
+            </div>
+          </div>
+          <div class="grid-4">
+            <select id="sch-fc-${idx}" class="ctrl-select mono">
+              <option value="03" ${c.funcCode==='03'?'selected':''}>FC03</option>
+              <option value="04" ${c.funcCode==='04'?'selected':''}>FC04</option>
+            </select>
+            <input id="sch-addr-${idx}" class="ctrl-input mono" value="${escapeHtml(c.addr)}" />
+            <select id="sch-dt-${idx}" class="ctrl-select mono">
+              ${['INT16','UINT16','FLOAT32_ABCD','FLOAT32_CDAB','INT32_ABCD','UINT32_ABCD'].map(dt =>
+                `<option value="${dt}" ${c.dataType===dt?'selected':''}>${dt.replace('FLOAT32_','F32 ')}</option>`
+              ).join('')}
+            </select>
+            <input id="sch-scale-${idx}" type="number" step="any" class="ctrl-input mono" value="${c.scale || 1}" title="Делитель" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addSensorChannel() {
+      state.cfg.sensor.channels.push({
+        id: 'ch_' + Date.now(), name: 'Новый канал', funcCode: '03', addr: '0x0000',
+        dataType: 'INT16', scale: 1, multiplier: 1, unit: '', enabled: true
+      });
+      renderSensorChannelEditor();
+    }
+
+    function removeSensorChannel(idx) {
+      state.cfg.sensor.channels.splice(idx, 1);
+      renderSensorChannelEditor();
+    }
+
+    async function saveSensorChannels() {
+      state.cfg.sensor.channels.forEach((c, idx) => {
+        c.name = document.getElementById(`sch-name-${idx}`).value.trim() || c.name;
+        c.unit = document.getElementById(`sch-unit-${idx}`).value.trim();
+        c.funcCode = document.getElementById(`sch-fc-${idx}`).value;
+        c.addr = document.getElementById(`sch-addr-${idx}`).value.trim() || '0x0000';
+        c.dataType = document.getElementById(`sch-dt-${idx}`).value;
+        c.scale = parseFloat(document.getElementById(`sch-scale-${idx}`).value) || 1;
+      });
+      await saveConfig();
+      renderSensorCards();
+      closeSheets();
+    }
+
+    async function writeNewSensorId() {
+      if (!state.connected) { setDiag('Нет подключения к шине.', 'err'); return; }
+      const regAddr = parseHex(document.getElementById('sid-reg-addr').value);
+      const newId = Math.max(1, Math.min(247, parseInt(document.getElementById('sid-new-val').value, 10) || 1));
+      const res = await callNative('write_reg', { slaveId: state.cfg.sensor.slaveId, addr: regAddr, value: newId });
+      logModbusResult(res);
+      if (res.ok) {
+        state.cfg.sensor.slaveId = newId;
+        state.cfg.sensor.idRegAddr = toHex4(regAddr);
+        document.getElementById('sensor-slave-id').value = newId;
+        await saveConfig();
+        setDiag(`Новый Slave ID датчика = ${newId} записан.`, 'ok');
+        closeSheets();
+      } else {
+        setDiag(res.error || 'Не удалось сменить ID', 'err');
+      }
+    }
+
+    /* =========================================================================
+       TAB 4: SENSOR REGISTERS TABLE
+       ========================================================================= */
+    async function readSensorRegBlock() {
+      if (!state.connected) { setDiag('Нет подключения к шине.', 'err'); return; }
+      const sid = parseInt(document.getElementById('sreg-slave').value, 10) || 1;
+      const fc = parseInt(document.getElementById('sreg-fc').value, 10) || 3;
+      const start = parseHex(document.getElementById('sreg-start').value);
+      const qty = Math.max(1, Math.min(64, parseInt(document.getElementById('sreg-qty').value, 10) || 16));
+
+      const res = await callNative('read_regs', { slaveId: sid, funcCode: fc, addr: start, qty });
+      logModbusResult(res);
+      const tbody = document.getElementById('sregs-tbody');
+      if (!res.ok) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-msg" style="color:#fca5a5;">${escapeHtml(res.error || 'Ошибка чтения')}</td></tr>`;
+        return;
+      }
+      state.sregRows = (res.registers || []).map((val, i) => ({ addr: start + i, val }));
+      tbody.innerHTML = state.sregRows.map((row, idx) => {
+        const s16 = row.val > 32767 ? row.val - 65536 : row.val;
+        return `<tr class="mono">
+          <td style="color:#7dd3fc;">${toHex4(row.addr)}</td>
+          <td>${toHex4(row.val)}</td>
+          <td>${row.val}</td>
+          <td style="color:var(--text-soft);">${s16}</td>
+          <td>
+            <div style="display:flex;gap:3px;">
+              <input id="srw-${idx}" type="number" class="tbl-input mono" style="width:52px;" value="${row.val}" />
+              <button type="button" class="tbl-btn" onclick="writeSensorReg(${sid},${row.addr},'srw-${idx}')">OK</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function writeSensorReg(sid, addr, inputId) {
+      const val = parseInt(document.getElementById(inputId).value, 10);
+      if (Number.isNaN(val)) return;
+      const res = await callNative('write_reg', { slaveId: sid, addr, value: val & 0xFFFF });
+      logModbusResult(res);
+      if (res.ok) {
+        setDiag(`Регистр ${toHex4(addr)} = ${val} записан.`, 'ok');
+        readSensorRegBlock();
+      } else {
+        setDiag(res.error || 'Ошибка записи', 'err');
+      }
+    }
+
+    function exportSensorRegsJson() {
+      callNative('export_file', {
+        fileName: 'sensor_registers_dump.json',
+        content: JSON.stringify({ timestamp: new Date().toISOString(), rows: state.sregRows }, null, 2),
+        mimeType: 'application/json'
+      });
+    }
+
+    /* =========================================================================
+       TAB 5: BUS SCANNER
+       ========================================================================= */
+    async function startBusScan() {
+      if (!state.connected) {
+        setDiag('Сначала подключитесь к USB-RS485 или TCP.', 'err');
+        openSheet('sheet-conn');
+        return;
+      }
+      stopAllPolls();
+      const fromId = parseInt(document.getElementById('scan-from').value, 10) || 1;
+      const toId = parseInt(document.getElementById('scan-to').value, 10) || 32;
+      const probeAddr = parseHex(document.getElementById('scan-addr').value);
+      const scanTimeoutMs = parseInt(document.getElementById('scan-timeout').value, 10) || 180;
+
+      document.getElementById('scan-status-txt').textContent = `Сканирование ID ${fromId}..${toId}...`;
+      document.getElementById('scan-bar').style.width = '0%';
+      document.getElementById('scan-pct').textContent = '0%';
+      document.getElementById('scan-tbody').innerHTML = '<tr><td colspan="3" class="empty-msg">Идёт опрос шины...</td></tr>';
+
+      const res = await callNative('scan_bus', { fromId, toId, probeAddr, probeFc: 3, scanTimeoutMs });
+      if (res && res.ok) {
+        renderScanHits(res.hits || []);
+        document.getElementById('scan-status-txt').textContent = res.cancelled
+          ? 'Сканирование остановлено пользователем'
+          : `Готово. Найдено устройств: ${(res.hits || []).length}`;
+        if (!res.cancelled) {
+          document.getElementById('scan-bar').style.width = '100%';
+          document.getElementById('scan-pct').textContent = '100%';
+        }
+      } else {
+        document.getElementById('scan-status-txt').textContent = (res && res.error) ? res.error : 'Ошибка сканера';
+      }
+    }
+
+    function stopBusScan() {
+      callNative('scan_stop', {});
+    }
+
+    function renderScanHits(hits) {
+      const tbody = document.getElementById('scan-tbody');
+      if (!hits.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="empty-msg">Активные узлы не найдены.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = hits.map(h => `
+        <tr>
+          <td class="mono" style="font-weight:700;color:#7dd3fc;">${h.slaveId}</td>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(h.kind || 'Modbus')}</div>
+            <div class="mono" style="font-size:10px;color:var(--text-dim);">${escapeHtml(h.info || '')}</div>
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="tbl-btn" onclick="assignScanToVfd(${h.slaveId})">→ ЧРП</button>
+            <button type="button" class="tbl-btn" onclick="assignScanToSensor(${h.slaveId})">→ Датч.</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function assignScanToVfd(id) {
+      state.cfg.slaveId = id;
+      await saveConfig();
+      setDiag(`Назначен Slave ID ЧРП = ${id}.`, 'ok');
+      switchView('vfd');
+    }
+
+    async function assignScanToSensor(id) {
+      state.cfg.sensor.slaveId = id;
+      document.getElementById('sensor-slave-id').value = id;
+      await saveConfig();
+      switchView('sensors');
+    }
+
+    /* =========================================================================
+       TREND CANVAS & LOG EXPORT
+       ========================================================================= */
+    function drawTrend() {
+      const cv = document.getElementById('trend-canvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(42, 77, 135, 0.35)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = (h / 5) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      if (state.trend.length < 2) {
+        ctx.fillStyle = '#6482b3';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('Включите опрос ЧРП для записи тренда...', 20, h / 2);
+        return;
+      }
+
+      const maxF = Math.max(state.cfg.maxFreqHz || 50, 10);
+      const maxC = Math.max(15, ...state.trend.map(p => p.c));
+
+      // Freq line
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      state.trend.forEach((pt, idx) => {
+        const x = (idx / (state.trend.length - 1)) * w;
+        const y = h - 14 - (Math.min(pt.f, maxF) / maxF) * (h - 28);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Current line
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      state.trend.forEach((pt, idx) => {
+        const x = (idx / (state.trend.length - 1)) * w;
+        const y = h - 14 - (Math.min(pt.c, maxC) / maxC) * (h - 28);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function clearTrend() {
+      state.trend = [];
+      drawTrend();
+    }
+
+    function clearLogs() {
+      state.logs = [];
+      renderLogs();
+    }
+
+    function exportLogs() {
+      const txt = state.logs.map(l => `[${l.ts}] ${l.kind} ${l.text}`).join('\n');
+      callNative('export_file', { fileName: 'modbus_sniffer.log', content: txt, mimeType: 'text/plain' });
+    }
+
+    /* =========================================================================
+       INIT
+       ========================================================================= */
+    loadConfig();
+  </script>
+</body>
+</html>

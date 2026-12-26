@@ -81,11 +81,14 @@ export interface SensorConfig {
 
 export interface AppConfig {
   profile: VfdProfileId;
+  connectionMode: 'rtu' | 'tcp';
   port: string;
   baudRate: number;
   dataBits: number;
   parity: 'N' | 'E' | 'O';
   stopBits: 1 | 2;
+  tcpHost: string;
+  tcpPort: number;
   slaveId: number;
   timeoutMs: number;
   stopOnClose: boolean;
@@ -663,11 +666,14 @@ export const DEFAULT_SENSOR_CONFIG: SensorConfig = {
 
 export const DEFAULT_CONFIG: AppConfig = {
   profile: 'oni_a650',
+  connectionMode: 'rtu',
   port: 'COM3',
   baudRate: 9600,
   dataBits: 8,
   parity: 'N',
   stopBits: 1,
+  tcpHost: '192.168.1.10',
+  tcpPort: 502,
   slaveId: 1,
   timeoutMs: 500,
   stopOnClose: true,

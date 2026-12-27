@@ -98,23 +98,67 @@ func defaultSensorConfig() SensorConfig {
 	}
 }
 
+// IoAiChannelConfig хранит настройки и калибровку одного аналогового входа AI (сохраняется в config.json).
+type IoAiChannelConfig struct {
+	Preset        string   `json:"preset"`
+	InMinMa       float64  `json:"inMinMa"`
+	InMaxMa       float64  `json:"inMaxMa"`
+	OutMin        float64  `json:"outMin"`
+	OutMax        float64  `json:"outMax"`
+	Unit          string   `json:"unit"`
+	Decimals      int      `json:"decimals"`
+	Offset        float64  `json:"offset"`
+	CheckBreak    bool     `json:"checkBreak"`
+	SupplyV       float64  `json:"supplyV"`
+	ShuntOhm      float64  `json:"shuntOhm"`
+	PtScaleMin    float64  `json:"ptScaleMin"`
+	PtScaleMax    float64  `json:"ptScaleMax"`
+	UseTwoPoint   bool     `json:"useTwoPoint"`
+	CalT1         *float64 `json:"calT1"`
+	CalI1         *float64 `json:"calI1"`
+	CalT2         *float64 `json:"calT2"`
+	CalI2         *float64 `json:"calI2"`
+	Locked        bool     `json:"locked"`
+	SmoothSamples int      `json:"smoothSamples"`
+}
+
+// IoModuleConfig хранит настройки панели модулей I/O, подписи и калибровки AI (сохраняется в config.json).
+type IoModuleConfig struct {
+	Preset       string                       `json:"preset"`
+	SlaveID      int                          `json:"slaveId"`
+	DoCount      int                          `json:"doCount"`
+	DiCount      int                          `json:"diCount"`
+	AiCount      int                          `json:"aiCount"`
+	DoStart      string                       `json:"doStart"`
+	DiStart      string                       `json:"diStart"`
+	AiStart      string                       `json:"aiStart"`
+	AiFunc       string                       `json:"aiFunc"`
+	AiFormat     string                       `json:"aiFormat"`
+	AiScale      string                       `json:"aiScale"`
+	AutoPoll     bool                         `json:"autoPoll"`
+	PollInterval int                          `json:"pollInterval"`
+	Labels       map[string]string            `json:"labels,omitempty"`
+	AiChannels   map[string]IoAiChannelConfig `json:"aiChannels,omitempty"`
+}
+
 // AppConfig сохраняется в config.json рядом с исполняемым .exe файлом.
 type AppConfig struct {
-	Profile        string       `json:"profile"`        // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
-	ConnectionMode string       `json:"connectionMode"` // "rtu" | "tcp"
-	Port           string       `json:"port"`
-	BaudRate       int          `json:"baudRate"`
-	DataBits       int          `json:"dataBits"`
-	Parity         string       `json:"parity"`   // "N", "E", "O"
-	StopBits       int          `json:"stopBits"` // 1, 2
-	TcpHost        string       `json:"tcpHost"`  // IP-адрес Modbus TCP (например "192.168.1.10")
-	TcpPort        int          `json:"tcpPort"`  // Порт Modbus TCP (по умолчанию 502)
-	SlaveID        byte         `json:"slaveId"`  // 1..247 (для TCP допускается 0..255)
-	TimeoutMs      int          `json:"timeoutMs"`
-	StopOnClose    bool         `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
-	MaxFreqHz      float64      `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
-	Registers      RegisterMap  `json:"registers"`
-	Sensor         SensorConfig `json:"sensor"`
+	Profile        string          `json:"profile"`        // "oni_a650", "oni_a400", "delta_vfd", "vesper_e2", "custom"
+	ConnectionMode string          `json:"connectionMode"` // "rtu" | "tcp"
+	Port           string          `json:"port"`
+	BaudRate       int             `json:"baudRate"`
+	DataBits       int             `json:"dataBits"`
+	Parity         string          `json:"parity"`   // "N", "E", "O"
+	StopBits       int             `json:"stopBits"` // 1, 2
+	TcpHost        string          `json:"tcpHost"`  // IP-адрес Modbus TCP (например "192.168.1.10")
+	TcpPort        int             `json:"tcpPort"`  // Порт Modbus TCP (по умолчанию 502)
+	SlaveID        byte            `json:"slaveId"`  // 1..247 (для TCP допускается 0..255)
+	TimeoutMs      int             `json:"timeoutMs"`
+	StopOnClose    bool            `json:"stopOnClose"` // Отправлять команду СТОП при закрытии окна
+	MaxFreqHz      float64         `json:"maxFreqHz"`   // Верхний предел колёсика/ползунка (по умолчанию 50 Гц)
+	Registers      RegisterMap     `json:"registers"`
+	Sensor         SensorConfig    `json:"sensor"`
+	IoModule       *IoModuleConfig `json:"ioModule,omitempty"`
 }
 
 func defaultConfig() AppConfig {
@@ -1102,6 +1146,9 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 
 		a.mu.Lock()
 		prevCfg := a.cfg
+		if incoming.IoModule == nil {
+			incoming.IoModule = prevCfg.IoModule
+		}
 		a.cfg = incoming
 		sanitizeConfig(&a.cfg)
 		if a.connected && a.cfg.ConnectionMode == "rtu" && a.handler != nil {
@@ -1128,6 +1175,45 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		a.logs.Publish("INFO", "Конфигурация и карта регистров сохранены в config.json.")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "config": cfgCopy})
+
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (a *App) handleIoConfig(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		a.mu.Lock()
+		ioCfg := a.cfg.IoModule
+		cfgPath := a.cfgPath
+		a.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":       true,
+			"ioModule": ioCfg,
+			"cfgPath":  cfgPath,
+		})
+
+	case http.MethodPost:
+		var incoming IoModuleConfig
+		if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Некорректный JSON настроек I/O: " + err.Error()})
+			return
+		}
+		a.mu.Lock()
+		a.cfg.IoModule = &incoming
+		err := a.saveConfigLocked()
+		cfgPath := a.cfgPath
+		a.mu.Unlock()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "Не удалось сохранить настройки I/O в config.json: " + err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":       true,
+			"ioModule": &incoming,
+			"cfgPath":  cfgPath,
+		})
 
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -6006,11 +6092,15 @@ func main() {
 	mux.HandleFunc("/api/sim/capture/status", app.handleSimCaptureStatus)
 	mux.HandleFunc("/api/sim/capture/stop", app.handleSimCaptureStop)
 	mux.HandleFunc("/api/sim/io/toggle-di", app.handleSimIoToggleDI)
+	mux.HandleFunc("/api/io/config", app.handleIoConfig)
 	mux.HandleFunc("/api/io/poll", app.handleIoPoll)
 	mux.HandleFunc("/api/io/write-coil", app.handleIoWriteCoil)
 	mux.HandleFunc("/api/io/write-all-coils", app.handleIoWriteAllCoils)
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:47891")
+	if err != nil {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+	}
 	if err != nil {
 		log.Fatalf("Не удалось запустить локальный HTTP-сервер: %v", err)
 	}

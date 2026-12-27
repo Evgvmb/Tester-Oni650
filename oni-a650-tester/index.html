@@ -2512,6 +2512,117 @@
     background: rgba(245, 158, 11, 0.08);
     color: #fcd34d;
   }
+  .io-ai-err-note {
+    font-size: 10px;
+    line-height: 1.35;
+    padding: 5px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    background: rgba(244, 63, 94, 0.12);
+    color: #fda4af;
+  }
+  .io-ai-ok-note {
+    font-size: 10px;
+    line-height: 1.35;
+    padding: 5px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.1);
+    color: #6ee7b7;
+  }
+  .io-ai-info-note {
+    font-size: 10px;
+    line-height: 1.35;
+    padding: 5px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    background: rgba(56, 189, 248, 0.08);
+    color: #bae6fd;
+  }
+  .io-ai-ohm-row {
+    font-size: 10px;
+    font-family: Consolas, monospace;
+    color: #94a3b8;
+    background: #0b1424;
+    border: 1px solid #1a2940;
+    border-radius: 5px;
+    padding: 4px 6px;
+    line-height: 1.4;
+  }
+  .io-ai-ohm-row strong {
+    color: #7dd3fc;
+  }
+  .io-ai-card.is-locked {
+    border-color: rgba(16, 185, 129, 0.55) !important;
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2);
+  }
+  .io-ai-ref-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.55);
+    color: #6ee7b7;
+  }
+  .io-ai-lock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 5px;
+    border-top: 1px solid #1a2940;
+  }
+  .io-ai-lock-btn {
+    flex: 1;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: rgba(30, 41, 59, 0.7);
+    color: #cbd5e1;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .io-ai-lock-btn:hover {
+    border-color: #10b981;
+    color: #a7f3d0;
+  }
+  .io-ai-lock-btn.is-locked {
+    border-color: rgba(16, 185, 129, 0.65);
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+  }
+  .io-ai-cal-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border-radius: 5px;
+    border: 1px solid #263954;
+    background: #0c1524;
+    color: #f8fafc;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    outline: none;
+  }
+  .io-ai-cal-panel input:disabled,
+  .io-ai-cal-panel select:disabled,
+  .io-ai-cal-panel button:disabled,
+  .io-ai-sensor-select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .io-ai-save-note {
+    font-size: 9.5px;
+    color: #6ee7b7;
+    text-align: right;
+  }
   .io-ai-fault-badge {
     display: inline-block;
     margin-left: 6px;
@@ -9574,7 +9685,7 @@
     inherit:       { mode: 'inherit', label: 'По входу модуля (мА / В)' },
     ma_0_20:       { mode: 'raw_ma',  inMinMa: 0, inMaxMa: 20, outMin: 0,   outMax: 20,  unit: 'мА',  decimals: 2, checkBreak: false, label: 'Ток 0…20 мА' },
     ma_4_20:       { mode: 'raw_ma',  inMinMa: 4, inMaxMa: 20, outMin: 4,   outMax: 20,  unit: 'мА',  decimals: 2, checkBreak: true,  label: 'Ток 4…20 мА' },
-    pt1000_direct: { mode: 'pt1000',  unit: '°C', decimals: 1, ptScaleMin: -20, ptScaleMax: 100, supplyV: 24.0, shuntOhm: 250.0, label: 'Pt1000 прямой (24 В → AI, °C)' },
+    pt1000_direct: { mode: 'pt1000',  unit: '°C', decimals: 1, ptScaleMin: -20, ptScaleMax: 100, supplyV: 24.0, shuntOhm: 100.0, label: 'Pt1000 прямой (24 В → AI, °C)' },
     temp_m50_50:   { mode: 'linear',  inMinMa: 4, inMaxMa: 20, outMin: -50, outMax: 50,  unit: '°C',  decimals: 1, checkBreak: true,  label: 'Pt100/Pt1000 (4–20 мА): -50…+50 °C' },
     temp_0_100:    { mode: 'linear',  inMinMa: 4, inMaxMa: 20, outMin: 0,   outMax: 100, unit: '°C',  decimals: 1, checkBreak: true,  label: 'Pt100/Pt1000 (4–20 мА): 0…+100 °C' },
     temp_m50_150:  { mode: 'linear',  inMinMa: 4, inMaxMa: 20, outMin: -50, outMax: 150, unit: '°C',  decimals: 1, checkBreak: true,  label: 'Pt100/Pt1000 (4–20 мА): -50…+150 °C' },
@@ -9597,6 +9708,14 @@
   let ioAiChannels = {};
   try { ioAiChannels = JSON.parse(localStorage.getItem(AI_CH_STORAGE_KEY) || '{}') || {}; } catch (_) { ioAiChannels = {}; }
   let ioAiOpenCal = {};
+  let ioAiMaHistory = {};
+  let ioConfigSaveTimer = null;
+  let ioLastSavedText = '';
+
+  function defaultShuntForModule() {
+    const p = $('ioPreset') ? $('ioPreset').value : 'ebyte_m31';
+    return p === 'ebyte_m31' ? 100.0 : 250.0;
+  }
 
   function defaultAiChannelCfg() {
     return {
@@ -9610,26 +9729,149 @@
       offset: 0,
       checkBreak: true,
       supplyV: 24.0,
-      shuntOhm: 250.0,
+      shuntOhm: defaultShuntForModule(),
       ptScaleMin: -20,
       ptScaleMax: 100,
       useTwoPoint: false,
-      calT1: 5,
-      calI1: 18.11,
-      calT2: 20,
-      calI2: 17.25,
+      calT1: null,
+      calI1: null,
+      calT2: null,
+      calI2: null,
+      locked: false,
+      smoothSamples: 5,
     };
   }
-  function getAiChCfg(idx) {
-    return Object.assign(defaultAiChannelCfg(), ioAiChannels[String(idx)] || {});
+  function isFiniteNum(v) {
+    return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   }
-  function saveAiChCfg(idx, patch) {
-    ioAiChannels[String(idx)] = Object.assign(getAiChCfg(idx), patch);
+  function normalizeAiChannelCfg(raw) {
+    const d = defaultAiChannelCfg();
+    const merged = Object.assign({}, d, raw || {});
+    merged.calT1 = isFiniteNum(merged.calT1) ? Number(merged.calT1) : null;
+    merged.calI1 = isFiniteNum(merged.calI1) ? Number(merged.calI1) : null;
+    merged.calT2 = isFiniteNum(merged.calT2) ? Number(merged.calT2) : null;
+    merged.calI2 = isFiniteNum(merged.calI2) ? Number(merged.calI2) : null;
+    merged.locked = Boolean(merged.locked);
+    const sm = parseInt(merged.smoothSamples, 10);
+    merged.smoothSamples = (sm === 1 || sm === 5 || sm === 10) ? sm : 5;
+    return merged;
+  }
+  function getAiChCfg(idx) {
+    return normalizeAiChannelCfg(ioAiChannels[String(idx)]);
+  }
+  function buildIoModulePayload() {
+    const cfg = getIoCfg();
+    const normalizedChannels = {};
+    Object.keys(ioAiChannels || {}).forEach((k) => {
+      normalizedChannels[k] = normalizeAiChannelCfg(ioAiChannels[k]);
+    });
+    return {
+      preset: cfg.preset,
+      slaveId: cfg.slaveId,
+      doCount: cfg.doCount,
+      diCount: cfg.diCount,
+      aiCount: cfg.aiCount,
+      doStart: cfg.doStart,
+      diStart: cfg.diStart,
+      aiStart: cfg.aiStart,
+      aiFunc: cfg.aiFunc,
+      aiFormat: cfg.aiFormat,
+      aiScale: cfg.aiScale,
+      autoPoll: Boolean($('ioAutoPoll') && $('ioAutoPoll').checked),
+      pollInterval: Math.max(200, parseInt($('ioPollInterval') ? $('ioPollInterval').value : '500', 10) || 500),
+      labels: ioLabels || {},
+      aiChannels: normalizedChannels,
+    };
+  }
+  function updateIoSaveNotes(msg) {
+    ioLastSavedText = msg;
+    document.querySelectorAll('#screenIo [data-ai-save-note]').forEach((el) => {
+      el.textContent = msg;
+    });
+  }
+  async function persistIoConfigNow(notifyDiag) {
+    try {
+      const res = await api('/api/io/config', {
+        method: 'POST',
+        body: JSON.stringify(buildIoModulePayload()),
+      });
+      if (res && res.ok) {
+        const tm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        updateIoSaveNotes(`Сохранено в config.json (${tm})`);
+        if (notifyDiag) {
+          setIoDiag(`Настройки и калибровки панели I/O сохранены в config.json (${tm}).`, 'ok');
+        }
+      } else if (notifyDiag) {
+        setIoDiag((res && res.error) || 'Не удалось сохранить настройки I/O в config.json.', 'err');
+      }
+    } catch (_) {
+      if (notifyDiag) setIoDiag('Ошибка сохранения настроек I/O в config.json.', 'err');
+    }
+  }
+  function schedulePersistIoConfig(immediate, notifyDiag) {
+    if (ioConfigSaveTimer) {
+      clearTimeout(ioConfigSaveTimer);
+      ioConfigSaveTimer = null;
+    }
+    if (immediate) {
+      persistIoConfigNow(Boolean(notifyDiag));
+    } else {
+      ioConfigSaveTimer = setTimeout(() => {
+        ioConfigSaveTimer = null;
+        persistIoConfigNow(false);
+      }, 280);
+    }
+  }
+  function applyIoModuleFromServerConfig(ioMod) {
+    if (!ioMod || typeof ioMod !== 'object') {
+      // Если в config.json ещё нет секции ioModule, но в localStorage есть сохранённые каналы/метки — перенесём их в config.json
+      if (Object.keys(ioAiChannels || {}).length > 0 || Object.keys(ioLabels || {}).length > 0) {
+        schedulePersistIoConfig(true, false);
+      }
+      return;
+    }
+    if (ioMod.preset && IO_PRESETS[ioMod.preset] && $('ioPreset')) $('ioPreset').value = ioMod.preset;
+    if (Number.isFinite(Number(ioMod.slaveId)) && ioMod.slaveId >= 1 && $('ioSlaveId')) $('ioSlaveId').value = String(ioMod.slaveId);
+    if (Number.isFinite(Number(ioMod.doCount)) && $('ioDoCount')) $('ioDoCount').value = String(ioMod.doCount);
+    if (Number.isFinite(Number(ioMod.diCount)) && $('ioDiCount')) $('ioDiCount').value = String(ioMod.diCount);
+    if (Number.isFinite(Number(ioMod.aiCount)) && $('ioAiCount')) $('ioAiCount').value = String(ioMod.aiCount);
+    if (ioMod.doStart && $('ioDoStart')) $('ioDoStart').value = ioMod.doStart;
+    if (ioMod.diStart && $('ioDiStart')) $('ioDiStart').value = ioMod.diStart;
+    if (ioMod.aiStart && $('ioAiStart')) $('ioAiStart').value = ioMod.aiStart;
+    if (ioMod.aiFunc && $('ioAiFunc')) $('ioAiFunc').value = ioMod.aiFunc;
+    if (ioMod.aiFormat && $('ioAiFormat')) $('ioAiFormat').value = ioMod.aiFormat;
+    if (ioMod.aiScale && $('ioAiScale')) $('ioAiScale').value = ioMod.aiScale;
+    if (typeof ioMod.autoPoll === 'boolean' && $('ioAutoPoll')) {
+      $('ioAutoPoll').checked = ioMod.autoPoll;
+      try { localStorage.setItem(IO_AUTOPOLL_KEY, ioMod.autoPoll ? '1' : '0'); } catch (_) {}
+    }
+    if (Number.isFinite(Number(ioMod.pollInterval)) && ioMod.pollInterval >= 200 && $('ioPollInterval')) {
+      $('ioPollInterval').value = String(ioMod.pollInterval);
+    }
+    if (ioMod.labels && typeof ioMod.labels === 'object') {
+      ioLabels = Object.assign({}, ioMod.labels);
+      try { localStorage.setItem('modbus_io_channel_labels_v1', JSON.stringify(ioLabels)); } catch (_) {}
+    }
+    if (ioMod.aiChannels && typeof ioMod.aiChannels === 'object') {
+      const nextCh = {};
+      Object.keys(ioMod.aiChannels).forEach((k) => {
+        nextCh[k] = normalizeAiChannelCfg(ioMod.aiChannels[k]);
+      });
+      ioAiChannels = nextCh;
+      try { localStorage.setItem(AI_CH_STORAGE_KEY, JSON.stringify(ioAiChannels)); } catch (_) {}
+    }
+    ioLastSavedText = 'Загружено из config.json';
+    renderIoCards(true);
+  }
+  function saveAiChCfg(idx, patch, immediateSave) {
+    ioAiChannels[String(idx)] = normalizeAiChannelCfg(Object.assign(getAiChCfg(idx), patch));
     try { localStorage.setItem(AI_CH_STORAGE_KEY, JSON.stringify(ioAiChannels)); } catch (_) {}
+    schedulePersistIoConfig(Boolean(immediateSave), false);
   }
   function applyAiChPreset(idx, presetKey) {
-    const p = AI_SENSOR_PRESETS[presetKey] || AI_SENSOR_PRESETS.inherit;
     const prev = getAiChCfg(idx);
+    if (prev.locked) return;
+    const p = AI_SENSOR_PRESETS[presetKey] || AI_SENSOR_PRESETS.inherit;
     const next = Object.assign({}, prev, { preset: presetKey });
     if (p.mode === 'linear' || p.mode === 'raw_ma') {
       next.inMinMa = p.inMinMa;
@@ -9644,12 +9886,13 @@
       next.unit = '°C';
       next.decimals = 1;
       if (!Number.isFinite(next.supplyV) || next.supplyV <= 0) next.supplyV = p.supplyV;
-      if (!Number.isFinite(next.shuntOhm) || next.shuntOhm < 0) next.shuntOhm = p.shuntOhm;
+      if (!Number.isFinite(next.shuntOhm) || next.shuntOhm < 0) next.shuntOhm = defaultShuntForModule();
       if (!Number.isFinite(next.ptScaleMin)) next.ptScaleMin = p.ptScaleMin;
       if (!Number.isFinite(next.ptScaleMax)) next.ptScaleMax = p.ptScaleMax;
     }
-    ioAiChannels[String(idx)] = next;
+    ioAiChannels[String(idx)] = normalizeAiChannelCfg(next);
     try { localStorage.setItem(AI_CH_STORAGE_KEY, JSON.stringify(ioAiChannels)); } catch (_) {}
+    schedulePersistIoConfig(true, false);
   }
 
   function getIoLabel(type, idx) {
@@ -9662,6 +9905,7 @@
   function setIoLabel(type, idx, val) {
     ioLabels[`${type}_${idx}`] = val.trim();
     try { localStorage.setItem('modbus_io_channel_labels_v1', JSON.stringify(ioLabels)); } catch (_) {}
+    schedulePersistIoConfig(true, false);
   }
 
   let ioState = {
@@ -9728,9 +9972,60 @@
     }
     return (rOhm - 1000.0) / 3.85055;
   }
-  function scaleAiValue(rawVal, rawWord, moduleAiScale, chCfg) {
+  function validatePtTwoPoint(chCfg) {
+    const hasT1 = isFiniteNum(chCfg.calT1);
+    const hasI1 = isFiniteNum(chCfg.calI1) && Number(chCfg.calI1) > 0.5;
+    const hasT2 = isFiniteNum(chCfg.calT2);
+    const hasI2 = isFiniteNum(chCfg.calI2) && Number(chCfg.calI2) > 0.5;
+    const has1 = hasT1 && hasI1;
+    const has2 = hasT2 && hasI2;
+    if (!has1 && !has2) {
+      return { has1, has2, valid: false, level: 'info', msg: 'Не откалибровано по 2 точкам (идёт расчёт по Uпит и Rшунт).' };
+    }
+    if (has1 && !has2) {
+      return { has1, has2, valid: false, level: 'warn', msg: 'Снята только точка Т1 — переставьте датчик во вторую воду, введите Т2 и нажмите «Снять Т2».' };
+    }
+    if (!has1 && has2) {
+      return { has1, has2, valid: false, level: 'warn', msg: 'Снята только точка Т2 — введите Т1 и нажмите «Снять Т1».' };
+    }
+    const t1 = Number(chCfg.calT1);
+    const i1 = Number(chCfg.calI1);
+    const t2 = Number(chCfg.calT2);
+    const i2 = Number(chCfg.calI2);
+    const dt = Math.abs(t2 - t1);
+    const di = Math.abs(i2 - i1);
+    if (dt < 0.5 || di <= 0.01) {
+      return { has1, has2, valid: false, level: 'err', msg: 'Ошибка точек: Т1 и Т2 слишком близки или токи совпадают.' };
+    }
+    if ((t2 - t1) * (i2 - i1) >= 0) {
+      return { has1, has2, valid: false, level: 'err', msg: 'Ошибка знака: при более высокой температуре ток через Pt1000 обязан быть МЕНЬШЕ!' };
+    }
+    if (dt < 15) {
+      return { has1, has2, valid: true, level: 'warn', msg: `Откалибровано, но разнос ΔT = ${dt.toFixed(1)} °C мал (< 15 °C) — для лучшей точности берите ΔT ≥ 20 °C.` };
+    }
+    return { has1, has2, valid: true, level: 'ok', msg: `Откалибровано по 2 точкам (разнос ΔT = ${dt.toFixed(1)} °C).` };
+  }
+  function getEffectiveAiMa(idx, rawVal, moduleAiScale, chCfg) {
+    const liveMa = rawValToMilliamps(rawVal, moduleAiScale);
+    const pDef = AI_SENSOR_PRESETS[(chCfg && chCfg.preset) || 'inherit'] || AI_SENSOR_PRESETS.inherit;
+    const n = (chCfg && chCfg.smoothSamples) || 1;
+    if (pDef.mode !== 'pt1000' || n <= 1 || liveMa <= 0.5) return liveMa;
+    const hist = ioAiMaHistory[idx];
+    if (!Array.isArray(hist) || hist.length === 0) return liveMa;
+    const slice = hist.slice(-n).filter((x) => x > 0.5);
+    if (slice.length === 0) return liveMa;
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  }
+  function computePtOhms(ma, chCfg) {
+    if (ma <= 0.5) return { rTotal: null, rPt: null };
+    const uV = Number(chCfg.supplyV) > 1 ? Number(chCfg.supplyV) : 24.0;
+    const rShunt = Number(chCfg.shuntOhm) >= 0 ? Number(chCfg.shuntOhm) : defaultShuntForModule();
+    const rTotal = uV / (ma / 1000.0);
+    return { rTotal, rPt: rTotal - rShunt };
+  }
+  function scaleAiValue(rawVal, rawWord, moduleAiScale, chCfg, idx) {
     const v = Number(rawVal) || 0;
-    const ma = rawValToMilliamps(v, moduleAiScale);
+    const ma = idx !== undefined ? getEffectiveAiMa(idx, v, moduleAiScale, chCfg) : rawValToMilliamps(v, moduleAiScale);
     const presetKey = (chCfg && chCfg.preset) || 'inherit';
     const pDef = AI_SENSOR_PRESETS[presetKey] || AI_SENSOR_PRESETS.inherit;
 
@@ -9774,7 +10069,8 @@
         return { text: '—', unit: '°C', pct: 0, fault: true, faultText: 'НЕТ ДАТЧ.', sub: `${ma.toFixed(2)} мА · ${fmtHex4(rawWord)}`, minLbl, midLbl, maxLbl, ma };
       }
       let tempC = 0;
-      const use2pt = Boolean(chCfg.useTwoPoint) && Number(chCfg.calI1) > 0.5 && Number(chCfg.calI2) > 0.5 && Math.abs(Number(chCfg.calI1) - Number(chCfg.calI2)) > 0.01;
+      const v2 = validatePtTwoPoint(chCfg);
+      const use2pt = Boolean(chCfg.useTwoPoint) && v2.valid;
       if (use2pt) {
         // 1/I = (R_pt(T) + R_shunt) / U линейно по T (закон Ома + Pt1000)
         const inv1 = 1 / Number(chCfg.calI1);
@@ -9782,11 +10078,8 @@
         const inv = 1 / ma;
         tempC = Number(chCfg.calT1) + ((inv - inv1) / (inv2 - inv1)) * (Number(chCfg.calT2) - Number(chCfg.calT1)) + offset;
       } else {
-        const uV = Number(chCfg.supplyV) > 1 ? Number(chCfg.supplyV) : 24.0;
-        const rShunt = Number(chCfg.shuntOhm) >= 0 ? Number(chCfg.shuntOhm) : 250.0;
-        const rTotal = uV / (ma / 1000.0);
-        const rPt = rTotal - rShunt;
-        tempC = pt1000OhmToCelsius(rPt) + offset;
+        const ohms = computePtOhms(ma, chCfg);
+        tempC = pt1000OhmToCelsius(ohms.rPt) + offset;
       }
       const pct = Math.max(0, Math.min(100, ((tempC - sMin) / (sMax - sMin)) * 100));
       return {
@@ -9879,37 +10172,68 @@
     `;
   }
 
+  function formatPtOhmsLine(ma, chCfg) {
+    if (ma <= 0.5) return `Ток: <strong>${ma.toFixed(2)} мА</strong> · Rобщ: <strong>—</strong> · R_Pt: <strong>—</strong>`;
+    const ohms = computePtOhms(ma, chCfg);
+    return `Ток: <strong>${ma.toFixed(3)} мА</strong> · Rобщ: <strong>${ohms.rTotal.toFixed(1)} Ом</strong> · R_Pt: <strong>${ohms.rPt.toFixed(1)} Ом</strong>`;
+  }
+
   function buildAiCalPanelHtml(idx, chCfg, liveMa) {
     const pDef = AI_SENSOR_PRESETS[chCfg.preset] || AI_SENSOR_PRESETS.inherit;
     const openCls = ioAiOpenCal[idx] ? '' : ' hidden';
+    const dis = chCfg.locked ? ' disabled' : '';
+    const lockRowHtml = `
+      <div class="io-ai-lock-row">
+        <button type="button" class="io-ai-lock-btn${chCfg.locked ? ' is-locked' : ''}" data-ai-lock="${idx}" title="Защитить калибровку канала от случайного изменения">
+          ${chCfg.locked ? '🔒 Эталон закреплён (нажмите для разблокировки)' : '🔓 Закрепить как Эталон'}
+        </button>
+      </div>
+      <div class="io-ai-save-note" data-ai-save-note>${escapeHtml(ioLastSavedText || 'Автосохранение в config.json')}</div>
+    `;
     if (pDef.mode === 'pt1000') {
+      const v2 = validatePtTwoPoint(chCfg);
+      const statusCls = v2.level === 'err' ? 'io-ai-err-note' : (v2.level === 'ok' ? 'io-ai-ok-note' : (v2.level === 'warn' ? 'io-ai-warn-note' : 'io-ai-info-note'));
+      const t1Val = chCfg.calT1 !== null ? chCfg.calT1 : '';
+      const i1Val = chCfg.calI1 !== null ? chCfg.calI1 : '';
+      const t2Val = chCfg.calT2 !== null ? chCfg.calT2 : '';
+      const i2Val = chCfg.calI2 !== null ? chCfg.calI2 : '';
       return `
         <div class="io-ai-cal-panel${openCls}" data-ai-cal-panel="${idx}">
-          <div class="io-ai-warn-note">Pt1000 напрямую от 24 В → AI. <strong>Pt100 напрямую подключать нельзя</strong> (ток &gt; 65 мА повредит вход AI — только через преобр. 4–20 мА).</div>
+          <div class="io-ai-warn-note">Pt1000 напрямую от 24 В → AI (<strong>Pt100 нельзя!</strong>). При ~18 мА идёт самонагрев (~0.36 Вт) — калибруйте и используйте в воде, от того же БП 24 В.</div>
+          <div class="io-ai-ohm-row" data-ai-cal-ohms="${idx}">${formatPtOhmsLine(liveMa, chCfg)}</div>
           <div class="io-ai-cal-grid">
-            <div class="io-ai-cal-field"><label>Uпит (В)</label><input type="number" step="0.1" data-ai-prop="supplyV" data-idx="${idx}" value="${chCfg.supplyV}" /></div>
-            <div class="io-ai-cal-field"><label>Rшунт входа (Ом)</label><input type="number" step="1" data-ai-prop="shuntOhm" data-idx="${idx}" value="${chCfg.shuntOhm}" /></div>
-            <div class="io-ai-cal-field"><label>Шкала мин (°C)</label><input type="number" step="5" data-ai-prop="ptScaleMin" data-idx="${idx}" value="${chCfg.ptScaleMin}" /></div>
-            <div class="io-ai-cal-field"><label>Шкала макс (°C)</label><input type="number" step="5" data-ai-prop="ptScaleMax" data-idx="${idx}" value="${chCfg.ptScaleMax}" /></div>
+            <div class="io-ai-cal-field"><label>Uпит (В)</label><input type="number" step="0.1" data-ai-prop="supplyV" data-idx="${idx}" value="${chCfg.supplyV}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Rшунт (Ом · M31=100)</label><input type="number" step="1" data-ai-prop="shuntOhm" data-idx="${idx}" value="${chCfg.shuntOhm}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Шкала мин (°C)</label><input type="number" step="5" data-ai-prop="ptScaleMin" data-idx="${idx}" value="${chCfg.ptScaleMin}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Шкала макс (°C)</label><input type="number" step="5" data-ai-prop="ptScaleMax" data-idx="${idx}" value="${chCfg.ptScaleMax}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Поправка сдвига (°C)</label><input type="number" step="0.1" data-ai-prop="offset" data-idx="${idx}" value="${chCfg.offset}"${dis} /></div>
+            <div class="io-ai-cal-field">
+              <label>Сглаживание (замеров)</label>
+              <select data-ai-prop="smoothSamples" data-idx="${idx}"${dis}>
+                <option value="1"${chCfg.smoothSamples === 1 ? ' selected' : ''}>Выкл (1)</option>
+                <option value="5"${chCfg.smoothSamples === 5 ? ' selected' : ''}>Среднее 5</option>
+                <option value="10"${chCfg.smoothSamples === 10 ? ' selected' : ''}>Среднее 10</option>
+              </select>
+            </div>
           </div>
-          <div class="io-ai-cal-field"><label>Поправка сдвига (°C)</label><input type="number" step="0.1" data-ai-prop="offset" data-idx="${idx}" value="${chCfg.offset}" /></div>
           <div class="io-ai-cal-2pt">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:#e2e8f0;font-weight:600;">
-              <input type="checkbox" data-ai-prop="useTwoPoint" data-idx="${idx}" ${chCfg.useTwoPoint ? 'checked' : ''} />
+              <input type="checkbox" data-ai-prop="useTwoPoint" data-idx="${idx}" ${chCfg.useTwoPoint ? 'checked' : ''}${dis} />
               <span>Калибровка по 2 точкам (точнее)</span>
             </label>
-            <div style="font-size:10px;color:#94a3b8;">Текущий ток входа: <strong style="color:#7dd3fc" data-ai-cal-livema="${idx}">${liveMa.toFixed(2)} мА</strong></div>
+            <div class="${statusCls}" data-ai-cal-status="${idx}">${escapeHtml(v2.msg)}</div>
             <div class="io-ai-cal-2pt-row">
-              <div class="io-ai-cal-field"><label>Т1 (°C)</label><input type="number" step="0.1" data-ai-prop="calT1" data-idx="${idx}" value="${chCfg.calT1}" /></div>
-              <div class="io-ai-cal-field"><label>I1 (мА)</label><input type="number" step="0.01" data-ai-prop="calI1" data-idx="${idx}" value="${chCfg.calI1}" /></div>
-              <button type="button" class="io-ai-cal-btn" data-ai-capture="1" data-idx="${idx}" title="Записать текущий ток как Точку 1">Снять Т1</button>
+              <div class="io-ai-cal-field"><label>Т1 (°C)</label><input type="number" step="0.1" placeholder="напр. 46" data-ai-prop="calT1" data-idx="${idx}" value="${t1Val}"${dis} /></div>
+              <div class="io-ai-cal-field"><label>I1 (мА)</label><input type="number" step="0.001" placeholder="—" data-ai-prop="calI1" data-idx="${idx}" value="${i1Val}"${dis} /></div>
+              <button type="button" class="io-ai-cal-btn" data-ai-capture="1" data-idx="${idx}" title="Записать текущий ток как Точку 1"${dis}>Снять Т1</button>
             </div>
             <div class="io-ai-cal-2pt-row">
-              <div class="io-ai-cal-field"><label>Т2 (°C)</label><input type="number" step="0.1" data-ai-prop="calT2" data-idx="${idx}" value="${chCfg.calT2}" /></div>
-              <div class="io-ai-cal-field"><label>I2 (мА)</label><input type="number" step="0.01" data-ai-prop="calI2" data-idx="${idx}" value="${chCfg.calI2}" /></div>
-              <button type="button" class="io-ai-cal-btn" data-ai-capture="2" data-idx="${idx}" title="Записать текущий ток как Точку 2">Снять Т2</button>
+              <div class="io-ai-cal-field"><label>Т2 (°C)</label><input type="number" step="0.1" placeholder="напр. 24" data-ai-prop="calT2" data-idx="${idx}" value="${t2Val}"${dis} /></div>
+              <div class="io-ai-cal-field"><label>I2 (мА)</label><input type="number" step="0.001" placeholder="—" data-ai-prop="calI2" data-idx="${idx}" value="${i2Val}"${dis} /></div>
+              <button type="button" class="io-ai-cal-btn" data-ai-capture="2" data-idx="${idx}" title="Записать текущий ток как Точку 2"${dis}>Снять Т2</button>
             </div>
           </div>
+          ${lockRowHtml}
         </div>
       `;
     }
@@ -9919,17 +10243,18 @@
         <div class="io-ai-cal-panel${openCls}" data-ai-cal-panel="${idx}">
           ${isTemp ? '<div class="io-ai-warn-note">Для Pt100 / Pt1000 в этом режиме обязателен нормирующий преобразователь 4–20 мА (напрямую Pt100 к 24 В не подключать!).</div>' : ''}
           <div class="io-ai-cal-grid">
-            <div class="io-ai-cal-field"><label>Ток мин (мА)</label><input type="number" step="0.1" data-ai-prop="inMinMa" data-idx="${idx}" value="${chCfg.inMinMa}" /></div>
-            <div class="io-ai-cal-field"><label>Ток макс (мА)</label><input type="number" step="0.1" data-ai-prop="inMaxMa" data-idx="${idx}" value="${chCfg.inMaxMa}" /></div>
-            <div class="io-ai-cal-field"><label>Значение мин</label><input type="number" step="0.1" data-ai-prop="outMin" data-idx="${idx}" value="${chCfg.outMin}" /></div>
-            <div class="io-ai-cal-field"><label>Значение макс</label><input type="number" step="0.1" data-ai-prop="outMax" data-idx="${idx}" value="${chCfg.outMax}" /></div>
-            <div class="io-ai-cal-field"><label>Единица изм.</label><input type="text" data-ai-prop="unit" data-idx="${idx}" value="${escapeHtml(chCfg.unit)}" /></div>
-            <div class="io-ai-cal-field"><label>Сдвиг (Offset)</label><input type="number" step="0.05" data-ai-prop="offset" data-idx="${idx}" value="${chCfg.offset}" /></div>
+            <div class="io-ai-cal-field"><label>Ток мин (мА)</label><input type="number" step="0.1" data-ai-prop="inMinMa" data-idx="${idx}" value="${chCfg.inMinMa}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Ток макс (мА)</label><input type="number" step="0.1" data-ai-prop="inMaxMa" data-idx="${idx}" value="${chCfg.inMaxMa}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Значение мин</label><input type="number" step="0.1" data-ai-prop="outMin" data-idx="${idx}" value="${chCfg.outMin}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Значение макс</label><input type="number" step="0.1" data-ai-prop="outMax" data-idx="${idx}" value="${chCfg.outMax}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Единица изм.</label><input type="text" data-ai-prop="unit" data-idx="${idx}" value="${escapeHtml(chCfg.unit)}"${dis} /></div>
+            <div class="io-ai-cal-field"><label>Сдвиг (Offset)</label><input type="number" step="0.01" data-ai-prop="offset" data-idx="${idx}" value="${chCfg.offset}"${dis} /></div>
           </div>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:#cbd5e1;">
-            <input type="checkbox" data-ai-prop="checkBreak" data-idx="${idx}" ${chCfg.checkBreak ? 'checked' : ''} />
+            <input type="checkbox" data-ai-prop="checkBreak" data-idx="${idx}" ${chCfg.checkBreak ? 'checked' : ''}${dis} />
             <span>Контроль обрыва датчика (&lt; 3.5 мА)</span>
           </label>
+          ${lockRowHtml}
         </div>
       `;
     }
@@ -10010,7 +10335,7 @@
       const raw = ioState.aiRaw[i] || 0;
       const val = ioState.aiValues[i] || 0;
       const chCfg = getAiChCfg(i);
-      const sc = scaleAiValue(val, raw, cfg.aiScale, chCfg);
+      const sc = scaleAiValue(val, raw, cfg.aiScale, chCfg, i);
       const isHigh = !sc.fault && sc.pct >= 82;
       const offset = arcLen * (1 - sc.pct / 100);
       const angleDeg = -90 + (sc.pct / 100) * 180;
@@ -10018,6 +10343,7 @@
 
       card.classList.toggle('is-high', isHigh);
       card.classList.toggle('is-fault', Boolean(sc.fault));
+      card.classList.toggle('is-locked', Boolean(chCfg.locked));
 
       const arc = card.querySelector('.io-ai-arc-fill');
       if (arc) {
@@ -10049,8 +10375,14 @@
       if (rawEl) rawEl.textContent = sc.sub;
       const barFill = card.querySelector('.io-ai-bar-fill');
       if (barFill) barFill.style.width = `${sc.pct.toFixed(1)}%`;
-      const liveMaEl = card.querySelector(`[data-ai-cal-livema="${i}"]`);
-      if (liveMaEl) liveMaEl.textContent = `${sc.ma.toFixed(2)} мА`;
+      const ohmsEl = card.querySelector(`[data-ai-cal-ohms="${i}"]`);
+      if (ohmsEl) ohmsEl.innerHTML = formatPtOhmsLine(sc.ma, chCfg);
+      const statusEl = card.querySelector(`[data-ai-cal-status="${i}"]`);
+      if (statusEl) {
+        const v2 = validatePtTwoPoint(chCfg);
+        statusEl.className = v2.level === 'err' ? 'io-ai-err-note' : (v2.level === 'ok' ? 'io-ai-ok-note' : (v2.level === 'warn' ? 'io-ai-warn-note' : 'io-ai-info-note'));
+        statusEl.textContent = v2.msg;
+      }
     }
   }
 
@@ -10160,7 +10492,7 @@
       const raw = ioState.aiRaw[i] || 0;
       const val = ioState.aiValues[i] || 0;
       const chCfg = getAiChCfg(i);
-      const sc = scaleAiValue(val, raw, cfg.aiScale, chCfg);
+      const sc = scaleAiValue(val, raw, cfg.aiScale, chCfg, i);
       const isHigh = !sc.fault && sc.pct >= 82;
       const offset = arcLen * (1 - sc.pct / 100);
       const angleDeg = -90 + (sc.pct / 100) * 180;
@@ -10168,16 +10500,16 @@
       const addr = aiStartNum + i * addrStep;
       const strokeColor = sc.fault ? '#f43f5e' : (isHigh ? '#f59e0b' : (sc.pct >= 45 ? '#34d399' : '#38bdf8'));
       const card = document.createElement('div');
-      card.className = 'io-ai-card' + (isHigh ? ' is-high' : '') + (sc.fault ? ' is-fault' : '');
+      card.className = 'io-ai-card' + (isHigh ? ' is-high' : '') + (sc.fault ? ' is-fault' : '') + (chCfg.locked ? ' is-locked' : '');
       card.setAttribute('data-ai-card', String(i));
       card.innerHTML = `
         <div class="io-card-top">
-          <span class="io-ch-code" style="color:#fbbf24">AI_${i + 1}</span>
+          <span class="io-ch-code" style="color:#fbbf24">AI_${i + 1}${chCfg.locked ? '<span class="io-ai-ref-badge">🔒 ЭТАЛОН</span>' : ''}</span>
           <span class="io-addr-tag">${fmtHex4(addr)} · FC${cfg.aiFunc}</span>
         </div>
         <input class="io-name-input" data-io-label="ai" data-idx="${i}" value="${escapeHtml(getIoLabel('ai', i))}" />
         <div class="io-ai-sensor-row">
-          <select class="io-ai-sensor-select" data-ai-preset="${i}" title="Тип датчика и пересчёт для канала AI_${i + 1}">
+          <select class="io-ai-sensor-select" data-ai-preset="${i}" title="Тип датчика и пересчёт для канала AI_${i + 1}"${chCfg.locked ? ' disabled' : ''}>
             ${buildAiPresetOptionsHtml(chCfg.preset)}
           </select>
           <button type="button" class="io-ai-gear-btn${ioAiOpenCal[i] ? ' is-open' : ''}" data-ai-gear="${i}" title="Калибровка и шкала канала AI_${i + 1}">⚙</button>
@@ -10241,38 +10573,79 @@
         e.currentTarget.classList.toggle('is-open', Boolean(ioAiOpenCal[idx]));
       });
     });
+    document.querySelectorAll('#screenIo [data-ai-lock]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const idx = parseInt(e.currentTarget.dataset.aiLock, 10);
+        const cur = getAiChCfg(idx);
+        const nextLocked = !cur.locked;
+        saveAiChCfg(idx, { locked: nextLocked }, true);
+        setIoDiag(
+          nextLocked
+            ? `AI_${idx + 1} закреплён как ЭТАЛОН и сохранён в config.json (поля калибровки защищены от случайного изменения).`
+            : `AI_${idx + 1} разблокирован для редактирования калибровки.`,
+          'ok'
+        );
+        renderIoCards(true);
+      });
+    });
     document.querySelectorAll('#screenIo [data-ai-prop]').forEach((el) => {
-      const ev = el.type === 'checkbox' ? 'change' : 'input';
+      const ev = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
       el.addEventListener(ev, (e) => {
         const idx = parseInt(e.target.dataset.idx, 10);
+        if (getAiChCfg(idx).locked) return;
         const prop = e.target.dataset.aiProp;
         let val;
+        let immediate = false;
         if (e.target.type === 'checkbox') {
           val = e.target.checked;
+          immediate = true;
+        } else if (prop === 'smoothSamples') {
+          val = parseInt(e.target.value, 10) || 1;
+          immediate = true;
         } else if (e.target.type === 'number') {
-          const parsed = parseFloat(e.target.value);
-          if (!Number.isFinite(parsed)) return;
-          val = parsed;
+          if (e.target.value.trim() === '' && (prop === 'calT1' || prop === 'calI1' || prop === 'calT2' || prop === 'calI2')) {
+            val = null;
+          } else {
+            const parsed = parseFloat(e.target.value);
+            if (!Number.isFinite(parsed)) return;
+            val = parsed;
+          }
         } else {
           val = e.target.value;
         }
-        saveAiChCfg(idx, { [prop]: val });
+        saveAiChCfg(idx, { [prop]: val }, immediate);
         updateIoCardsValues();
       });
     });
     document.querySelectorAll('#screenIo [data-ai-capture]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const idx = parseInt(e.currentTarget.dataset.idx, 10);
+        const chCfg = getAiChCfg(idx);
+        if (chCfg.locked) return;
         const pt = e.currentTarget.dataset.aiCapture;
         const curCfg = getIoCfg();
-        const liveMa = Number(rawValToMilliamps(ioState.aiValues[idx] || 0, curCfg.aiScale).toFixed(3));
-        if (liveMa <= 0.5) {
-          setIoDiag(`AI_${idx + 1}: ток ${liveMa.toFixed(2)} мА слишком мал для калибровки — проверьте датчик и живой опрос.`, 'err');
+        const effMa = Number(getEffectiveAiMa(idx, ioState.aiValues[idx] || 0, curCfg.aiScale, chCfg).toFixed(3));
+        if (effMa <= 0.5) {
+          setIoDiag(`AI_${idx + 1}: ток ${effMa.toFixed(2)} мА слишком мал для калибровки — проверьте датчик и живой опрос.`, 'err');
           return;
         }
-        const patch = pt === '1' ? { calI1: liveMa, useTwoPoint: true } : { calI2: liveMa, useTwoPoint: true };
-        saveAiChCfg(idx, patch);
-        setIoDiag(`AI_${idx + 1}: для точки Т${pt} записан ток ${liveMa.toFixed(2)} мА (калибровка по 2 точкам включена).`, 'ok');
+        const tField = pt === '1' ? 'calT1' : 'calT2';
+        if (!isFiniteNum(chCfg[tField])) {
+          setIoDiag(`AI_${idx + 1}: сначала введите температуру со спиртового термометра в поле Т${pt} (°C), затем нажмите «Снять Т${pt}».`, 'err');
+          return;
+        }
+        const patch = pt === '1' ? { calI1: effMa } : { calI2: effMa };
+        const candidate = Object.assign({}, chCfg, patch);
+        const v2 = validatePtTwoPoint(candidate);
+        if (v2.valid) {
+          patch.useTwoPoint = true;
+        }
+        saveAiChCfg(idx, patch, true);
+        if (v2.valid) {
+          setIoDiag(`AI_${idx + 1}: для Т${pt} (${candidate[tField]} °C) записан ток ${effMa.toFixed(3)} мА. Калибровка по 2 точкам включена и сохранена в config.json.`, 'ok');
+        } else {
+          setIoDiag(`AI_${idx + 1}: для Т${pt} (${candidate[tField]} °C) записан ток ${effMa.toFixed(3)} мА. ${v2.msg}`, v2.level === 'err' ? 'err' : 'ok');
+        }
         renderIoCards(true);
       });
     });
@@ -10313,6 +10686,16 @@
         if (res.aiOk && Array.isArray(res.aiValues)) {
           ioState.aiValues = res.aiValues.slice();
           ioState.aiRaw = Array.isArray(res.aiRaw) ? res.aiRaw.slice() : res.aiValues.map((x) => Math.round(x));
+          res.aiValues.forEach((val, idx) => {
+            const sampleMa = rawValToMilliamps(val, cfg.aiScale);
+            if (sampleMa <= 0.5) {
+              ioAiMaHistory[idx] = [];
+            } else {
+              if (!Array.isArray(ioAiMaHistory[idx])) ioAiMaHistory[idx] = [];
+              ioAiMaHistory[idx].push(sampleMa);
+              if (ioAiMaHistory[idx].length > 20) ioAiMaHistory[idx].shift();
+            }
+          });
         }
         $('ioLatencyBadge').textContent = `${res.latencyMs != null ? res.latencyMs : '—'} мс`;
         $('ioLastPollText').textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}`;
@@ -10451,17 +10834,30 @@
         $('ioAutoPoll').checked = savedPoll === '1';
       }
     } catch (_) {}
-    $('ioPreset').addEventListener('change', () => applyIoPreset($('ioPreset').value));
-    ['ioSlaveId', 'ioDoCount', 'ioDiCount', 'ioAiCount', 'ioDoStart', 'ioDiStart', 'ioAiStart', 'ioAiFunc', 'ioAiFormat'].forEach((id) => {
-      $(id).addEventListener('change', () => renderIoCards(true));
+    $('ioPreset').addEventListener('change', () => {
+      applyIoPreset($('ioPreset').value);
+      schedulePersistIoConfig(true, false);
     });
-    $('ioAiScale').addEventListener('change', () => updateIoCardsValues());
+    ['ioSlaveId', 'ioDoCount', 'ioDiCount', 'ioAiCount', 'ioDoStart', 'ioDiStart', 'ioAiStart', 'ioAiFunc', 'ioAiFormat'].forEach((id) => {
+      $(id).addEventListener('change', () => {
+        renderIoCards(true);
+        schedulePersistIoConfig(true, false);
+      });
+    });
+    $('ioAiScale').addEventListener('change', () => {
+      updateIoCardsValues();
+      schedulePersistIoConfig(true, false);
+    });
     $('btnIoPollNow').addEventListener('click', pollIoModule);
     $('ioAutoPoll').addEventListener('change', () => {
       try { localStorage.setItem(IO_AUTOPOLL_KEY, $('ioAutoPoll').checked ? '1' : '0'); } catch (_) {}
+      schedulePersistIoConfig(true, false);
       syncIoAutoPoll();
     });
-    $('ioPollInterval').addEventListener('change', syncIoAutoPoll);
+    $('ioPollInterval').addEventListener('change', () => {
+      schedulePersistIoConfig(true, false);
+      syncIoAutoPoll();
+    });
     $('btnIoAllOn').addEventListener('click', () => setAllIoCoils(true));
     $('btnIoAllOff').addEventListener('click', () => setAllIoCoils(false));
     $('btnIoChaseTest').addEventListener('click', startStopIoChase);
@@ -10489,6 +10885,7 @@
     await loadDeviceDb();
     const state = await api('/api/config');
     applyConfigToForm(state.config);
+    applyIoModuleFromServerConfig(state.config && state.config.ioModule);
     lastValidVfdProfile = (state.config && state.config.profile) || 'oni_a650';
     lastValidSensorPreset = (state.config && state.config.sensor && state.config.sensor.preset) || 'pressure_lft2800';
     updateVfdDbControls();

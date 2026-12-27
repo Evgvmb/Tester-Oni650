@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Play, Power, PowerOff, RefreshCw, RotateCcw, Settings2, Square, Zap } from 'lucide-react';
+import { Activity, Lock, Play, Power, PowerOff, RefreshCw, RotateCcw, Settings2, Square, Unlock, Zap } from 'lucide-react';
 import {
   FaultMode,
   SnifferEntry,
@@ -160,17 +160,19 @@ interface AiChannelCfg {
   ptScaleMin: number;
   ptScaleMax: number;
   useTwoPoint: boolean;
-  calT1: number;
-  calI1: number;
-  calT2: number;
-  calI2: number;
+  calT1: number | null;
+  calI1: number | null;
+  calT2: number | null;
+  calI2: number | null;
+  locked: boolean;
+  smoothSamples: 1 | 5 | 10;
 }
 
 const AI_SENSOR_PRESETS: Record<AiSensorPresetKey, AiSensorPresetDef> = {
   inherit: { mode: 'inherit', label: 'По входу модуля (мА / В)' },
   ma_0_20: { mode: 'raw_ma', inMinMa: 0, inMaxMa: 20, outMin: 0, outMax: 20, unit: 'мА', decimals: 2, checkBreak: false, label: 'Ток 0…20 мА' },
   ma_4_20: { mode: 'raw_ma', inMinMa: 4, inMaxMa: 20, outMin: 4, outMax: 20, unit: 'мА', decimals: 2, checkBreak: true, label: 'Ток 4…20 мА' },
-  pt1000_direct: { mode: 'pt1000', unit: '°C', decimals: 1, ptScaleMin: -20, ptScaleMax: 100, supplyV: 24.0, shuntOhm: 250.0, label: 'Pt1000 прямой (24 В → AI, °C)' },
+  pt1000_direct: { mode: 'pt1000', unit: '°C', decimals: 1, ptScaleMin: -20, ptScaleMax: 100, supplyV: 24.0, shuntOhm: 100.0, label: 'Pt1000 прямой (24 В → AI, °C)' },
   temp_m50_50: { mode: 'linear', inMinMa: 4, inMaxMa: 20, outMin: -50, outMax: 50, unit: '°C', decimals: 1, checkBreak: true, label: 'Pt100/Pt1000 (4–20 мА): -50…+50 °C' },
   temp_0_100: { mode: 'linear', inMinMa: 4, inMaxMa: 20, outMin: 0, outMax: 100, unit: '°C', decimals: 1, checkBreak: true, label: 'Pt100/Pt1000 (4–20 мА): 0…+100 °C' },
   temp_m50_150: { mode: 'linear', inMinMa: 4, inMaxMa: 20, outMin: -50, outMax: 150, unit: '°C', decimals: 1, checkBreak: true, label: 'Pt100/Pt1000 (4–20 мА): -50…+150 °C' },
@@ -185,7 +187,7 @@ const AI_SENSOR_PRESETS: Record<AiSensorPresetKey, AiSensorPresetDef> = {
   custom_0_20: { mode: 'linear', inMinMa: 0, inMaxMa: 20, outMin: 0, outMax: 100, unit: '%', decimals: 1, checkBreak: false, label: 'Свой датчик 0–20 мА (Мин / Макс)' },
 };
 
-function defaultAiChannelCfg(): AiChannelCfg {
+function defaultAiChannelCfg(modulePreset: IoPresetKey = 'ebyte_m31'): AiChannelCfg {
   return {
     preset: 'inherit',
     inMinMa: 4,
@@ -197,15 +199,65 @@ function defaultAiChannelCfg(): AiChannelCfg {
     offset: 0,
     checkBreak: true,
     supplyV: 24.0,
-    shuntOhm: 250.0,
+    shuntOhm: modulePreset === 'ebyte_m31' ? 100.0 : 250.0,
     ptScaleMin: -20,
     ptScaleMax: 100,
     useTwoPoint: false,
-    calT1: 5,
-    calI1: 18.11,
-    calT2: 20,
-    calI2: 17.25,
+    calT1: null,
+    calI1: null,
+    calT2: null,
+    calI2: null,
+    locked: false,
+    smoothSamples: 5,
   };
+}
+
+function isNum(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+interface PtTwoPointValidation {
+  valid: boolean;
+  level: 'info' | 'ok' | 'warn' | 'err';
+  msg: string;
+}
+
+function validatePtTwoPoint(chCfg: AiChannelCfg): PtTwoPointValidation {
+  const has1 = isNum(chCfg.calT1) && isNum(chCfg.calI1) && chCfg.calI1 > 0.5;
+  const has2 = isNum(chCfg.calT2) && isNum(chCfg.calI2) && chCfg.calI2 > 0.5;
+  if (!has1 && !has2) {
+    return { valid: false, level: 'info', msg: 'Не откалибровано по 2 точкам (идёт расчёт по Uпит и Rшунт).' };
+  }
+  if (has1 && !has2) {
+    return { valid: false, level: 'warn', msg: 'Снята только точка Т1 — переставьте датчик во вторую воду, введите Т2 и нажмите «Снять Т2».' };
+  }
+  if (!has1 && has2) {
+    return { valid: false, level: 'warn', msg: 'Снята только точка Т2 — введите Т1 и нажмите «Снять Т1».' };
+  }
+  const t1 = chCfg.calT1 as number;
+  const i1 = chCfg.calI1 as number;
+  const t2 = chCfg.calT2 as number;
+  const i2 = chCfg.calI2 as number;
+  const dt = Math.abs(t2 - t1);
+  const di = Math.abs(i2 - i1);
+  if (dt < 0.5 || di <= 0.01) {
+    return { valid: false, level: 'err', msg: 'Ошибка точек: Т1 и Т2 слишком близки или токи совпадают.' };
+  }
+  if ((t2 - t1) * (i2 - i1) >= 0) {
+    return { valid: false, level: 'err', msg: 'Ошибка знака: при более высокой температуре ток через Pt1000 обязан быть МЕНЬШЕ!' };
+  }
+  if (dt < 15) {
+    return { valid: true, level: 'warn', msg: `Откалибровано, но разнос ΔT = ${dt.toFixed(1)} °C мал (< 15 °C) — лучше брать ΔT ≥ 20 °C.` };
+  }
+  return { valid: true, level: 'ok', msg: `Откалибровано по 2 точкам (разнос ΔT = ${dt.toFixed(1)} °C).` };
+}
+
+function computePtOhms(ma: number, chCfg: AiChannelCfg): { rTotal: number | null; rPt: number | null } {
+  if (ma <= 0.5) return { rTotal: null, rPt: null };
+  const uV = chCfg.supplyV > 1 ? chCfg.supplyV : 24.0;
+  const rShunt = chCfg.shuntOhm >= 0 ? chCfg.shuntOhm : 100.0;
+  const rTotal = uV / (ma / 1000);
+  return { rTotal, rPt: rTotal - rShunt };
 }
 
 function loadAiChannels(): Record<string, Partial<AiChannelCfg>> {
@@ -261,9 +313,9 @@ interface ScaledAiResult {
   ma: number;
 }
 
-function scaleAi(rawVal: number, rawWord: number, mode: AiScaleKey, chCfg: AiChannelCfg): ScaledAiResult {
+function scaleAi(rawVal: number, rawWord: number, mode: AiScaleKey, chCfg: AiChannelCfg, maOverride?: number): ScaledAiResult {
   const v = Number(rawVal) || 0;
-  const ma = rawValToMilliamps(v, mode);
+  const ma = maOverride !== undefined ? maOverride : rawValToMilliamps(v, mode);
   const pDef = AI_SENSOR_PRESETS[chCfg.preset] ?? AI_SENSOR_PRESETS.inherit;
 
   if (chCfg.preset === 'inherit' || pDef.mode === 'inherit') {
@@ -306,18 +358,16 @@ function scaleAi(rawVal: number, rawWord: number, mode: AiScaleKey, chCfg: AiCha
       return { text: '—', unit: '°C', pct: 0, fault: true, faultText: 'НЕТ ДАТЧ.', sub: `${ma.toFixed(2)} мА · ${fmtHex4(rawWord)}`, minLbl, midLbl, maxLbl, ma };
     }
     let tempC = 0;
-    const use2pt = chCfg.useTwoPoint && chCfg.calI1 > 0.5 && chCfg.calI2 > 0.5 && Math.abs(chCfg.calI1 - chCfg.calI2) > 0.01;
-    if (use2pt) {
+    const v2 = validatePtTwoPoint(chCfg);
+    const use2pt = chCfg.useTwoPoint && v2.valid;
+    if (use2pt && isNum(chCfg.calI1) && isNum(chCfg.calI2) && isNum(chCfg.calT1) && isNum(chCfg.calT2)) {
       const inv1 = 1 / chCfg.calI1;
       const inv2 = 1 / chCfg.calI2;
       const inv = 1 / ma;
       tempC = chCfg.calT1 + ((inv - inv1) / (inv2 - inv1)) * (chCfg.calT2 - chCfg.calT1) + offset;
     } else {
-      const uV = chCfg.supplyV > 1 ? chCfg.supplyV : 24.0;
-      const rShunt = chCfg.shuntOhm >= 0 ? chCfg.shuntOhm : 250.0;
-      const rTotal = uV / (ma / 1000);
-      const rPt = rTotal - rShunt;
-      tempC = pt1000OhmToCelsius(rPt) + offset;
+      const ohms = computePtOhms(ma, chCfg);
+      tempC = pt1000OhmToCelsius(ohms.rPt ?? 1000) + offset;
     }
     const pct = Math.max(0, Math.min(100, ((tempC - sMin) / (sMax - sMin)) * 100));
     return { text: tempC.toFixed(1), unit: '°C', pct, fault: false, faultText: '', sub: `${ma.toFixed(2)} мА · ${fmtHex4(rawWord)}`, minLbl, midLbl, maxLbl, ma };
@@ -392,16 +442,38 @@ export function IoModuleWorkspace({
 
   const prevDiRef = useRef<boolean[]>(ioRef.current.diStates.slice());
   const chaseIdxRef = useRef(0);
+  const aiMaHistRef = useRef<Record<number, number[]>>({});
 
-  const getAiChannelCfg = (idx: number): AiChannelCfg => ({
-    ...defaultAiChannelCfg(),
-    ...(aiChannels[String(idx)] ?? {}),
-  });
+  const getAiChannelCfg = (idx: number): AiChannelCfg => {
+    const merged: AiChannelCfg = {
+      ...defaultAiChannelCfg(preset),
+      ...(aiChannels[String(idx)] ?? {}),
+    };
+    const sm = Number(merged.smoothSamples);
+    merged.smoothSamples = sm === 1 || sm === 10 ? sm : 5;
+    merged.calT1 = isNum(merged.calT1) ? merged.calT1 : null;
+    merged.calI1 = isNum(merged.calI1) ? merged.calI1 : null;
+    merged.calT2 = isNum(merged.calT2) ? merged.calT2 : null;
+    merged.calI2 = isNum(merged.calI2) ? merged.calI2 : null;
+    merged.locked = Boolean(merged.locked);
+    return merged;
+  };
+
+  const getEffectiveMa = (idx: number, rawVal: number, chCfg: AiChannelCfg): number => {
+    const liveMa = rawValToMilliamps(rawVal, aiScale);
+    const pDef = AI_SENSOR_PRESETS[chCfg.preset] ?? AI_SENSOR_PRESETS.inherit;
+    if (pDef.mode !== 'pt1000' || chCfg.smoothSamples <= 1 || liveMa <= 0.5) return liveMa;
+    const hist = aiMaHistRef.current[idx];
+    if (!hist || hist.length === 0) return liveMa;
+    const slice = hist.slice(-chCfg.smoothSamples).filter((x) => x > 0.5);
+    if (slice.length === 0) return liveMa;
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  };
 
   const updateAiChannelCfg = (idx: number, patch: Partial<AiChannelCfg>) => {
     setAiChannels((prev) => {
       const merged: AiChannelCfg = {
-        ...defaultAiChannelCfg(),
+        ...defaultAiChannelCfg(preset),
         ...(prev[String(idx)] ?? {}),
         ...patch,
       };
@@ -416,8 +488,9 @@ export function IoModuleWorkspace({
   };
 
   const applyAiChannelPreset = (idx: number, presetKey: AiSensorPresetKey) => {
-    const p = AI_SENSOR_PRESETS[presetKey] ?? AI_SENSOR_PRESETS.inherit;
     const prev = getAiChannelCfg(idx);
+    if (prev.locked) return;
+    const p = AI_SENSOR_PRESETS[presetKey] ?? AI_SENSOR_PRESETS.inherit;
     const patch: Partial<AiChannelCfg> = { preset: presetKey };
     if (p.mode === 'linear' || p.mode === 'raw_ma') {
       patch.inMinMa = p.inMinMa ?? 4;
@@ -432,7 +505,7 @@ export function IoModuleWorkspace({
       patch.unit = '°C';
       patch.decimals = 1;
       if (!Number.isFinite(prev.supplyV) || prev.supplyV <= 0) patch.supplyV = p.supplyV ?? 24;
-      if (!Number.isFinite(prev.shuntOhm) || prev.shuntOhm < 0) patch.shuntOhm = p.shuntOhm ?? 250;
+      if (!Number.isFinite(prev.shuntOhm) || prev.shuntOhm < 0) patch.shuntOhm = preset === 'ebyte_m31' ? 100 : 250;
       if (!Number.isFinite(prev.ptScaleMin)) patch.ptScaleMin = p.ptScaleMin ?? -20;
       if (!Number.isFinite(prev.ptScaleMax)) patch.ptScaleMax = p.ptScaleMax ?? 100;
     }
@@ -520,12 +593,23 @@ export function IoModuleWorkspace({
       });
       setAiRaw(res.aiRaw);
       setAiValues(res.aiValues);
+      res.aiValues.forEach((v, idx) => {
+        const sampleMa = rawValToMilliamps(v, aiScale);
+        if (sampleMa <= 0.5) {
+          aiMaHistRef.current[idx] = [];
+        } else {
+          const arr = aiMaHistRef.current[idx] ?? [];
+          arr.push(sampleMa);
+          if (arr.length > 20) arr.shift();
+          aiMaHistRef.current[idx] = arr;
+        }
+      });
       setLastUpdated(new Date().toLocaleTimeString('ru-RU'));
       if (logFrames) {
         setDiag({ text: `Опрос I/O выполнен успешно (${res.latencyMs} мс).`, tone: 'ok' });
       }
     },
-    [aiCount, aiFormat, aiFunc, aiStart, connected, diCount, diStart, doCount, doStart, faultMode, ioRef, onPushLogs, slaveId, timeoutMs]
+    [aiCount, aiFormat, aiFunc, aiScale, aiStart, connected, diCount, diStart, doCount, doStart, faultMode, ioRef, onPushLogs, slaveId, timeoutMs]
   );
 
   useEffect(() => {
@@ -1219,13 +1303,16 @@ export function IoModuleWorkspace({
                 const val = aiValues[i] ?? 0;
                 const chCfg = getAiChannelCfg(i);
                 const pDef = AI_SENSOR_PRESETS[chCfg.preset] ?? AI_SENSOR_PRESETS.inherit;
-                const sc = scaleAi(val, raw, aiScale, chCfg);
+                const effMa = getEffectiveMa(i, val, chCfg);
+                const sc = scaleAi(val, raw, aiScale, chCfg, effMa);
                 const isHigh = !sc.fault && sc.pct >= 82;
                 const offset = arcLen * (1 - sc.pct / 100);
                 const angleDeg = -90 + (sc.pct / 100) * 180;
                 const addr = aiStartNum + i * aiAddrStep;
                 const strokeColor = sc.fault ? '#f43f5e' : isHigh ? '#f59e0b' : sc.pct >= 45 ? '#34d399' : '#38bdf8';
                 const calOpen = Boolean(openAiCal[i]);
+                const v2 = validatePtTwoPoint(chCfg);
+                const ohms = computePtOhms(sc.ma, chCfg);
 
                 return (
                   <div
@@ -1233,13 +1320,23 @@ export function IoModuleWorkspace({
                     className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors ${
                       sc.fault
                         ? 'border-rose-500/70 bg-gradient-to-b from-[#1e1320] to-[#0b1220] shadow-[0_0_18px_rgba(244,63,94,0.14)]'
+                        : chCfg.locked
+                        ? 'border-emerald-500/60 bg-gradient-to-b from-[#0e1f24] to-[#0b1220] shadow-[0_0_18px_rgba(16,185,129,0.12)]'
                         : isHigh
                         ? 'border-amber-500/65 bg-gradient-to-b from-[#171d29] to-[#0b1220] shadow-[0_0_18px_rgba(245,158,11,0.12)]'
                         : 'border-[#1f2e44] bg-gradient-to-b from-[#111b2b] to-[#0b1220]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-amber-300">AI_{i + 1}</span>
+                      <span className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-300">
+                        AI_{i + 1}
+                        {chCfg.locked && (
+                          <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/60 bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-300">
+                            <Lock className="h-2.5 w-2.5" />
+                            ЭТАЛОН
+                          </span>
+                        )}
+                      </span>
                       <span className="font-mono text-[10.5px] text-slate-500">
                         {fmtHex4(addr)} · FC{aiFunc}
                       </span>
@@ -1255,9 +1352,10 @@ export function IoModuleWorkspace({
                     <div className="flex items-center gap-1.5">
                       <select
                         value={chCfg.preset}
+                        disabled={chCfg.locked}
                         onChange={(e) => applyAiChannelPreset(i, e.target.value as AiSensorPresetKey)}
                         title={`Тип датчика и пересчёт для канала AI_${i + 1}`}
-                        className="min-w-0 flex-1 cursor-pointer rounded-md border border-[#24354e] bg-[#08101c] px-2 py-1 text-[11px] text-slate-200 outline-none hover:border-amber-400/70 focus:border-amber-400"
+                        className="min-w-0 flex-1 cursor-pointer rounded-md border border-[#24354e] bg-[#08101c] px-2 py-1 text-[11px] text-slate-200 outline-none hover:border-amber-400/70 focus:border-amber-400 disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         <optgroup label="Базовый сигнал">
                           <option value="inherit">{AI_SENSOR_PRESETS.inherit.label}</option>
@@ -1305,7 +1403,12 @@ export function IoModuleWorkspace({
                         {pDef.mode === 'pt1000' ? (
                           <>
                             <div className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-1 text-[10px] leading-snug text-amber-200">
-                              Pt1000 напрямую от 24 В → AI. <strong>Pt100 напрямую подключать нельзя</strong> (ток &gt; 65 мА повредит вход AI — только через преобр. 4–20 мА).
+                              Pt1000 напрямую от 24 В → AI (<strong>Pt100 нельзя!</strong>). При ~18 мА идёт самонагрев (~0.36 Вт) — калибруйте и используйте в воде, от того же БП 24 В.
+                            </div>
+                            <div className="rounded border border-[#1a2940] bg-[#0b1424] px-1.5 py-1 font-mono text-[10px] text-slate-400">
+                              Ток: <strong className="text-sky-300">{sc.ma.toFixed(3)} мА</strong> · Rобщ:{' '}
+                              <strong className="text-sky-300">{ohms.rTotal !== null ? `${ohms.rTotal.toFixed(1)} Ом` : '—'}</strong> · R_Pt:{' '}
+                              <strong className="text-sky-300">{ohms.rPt !== null ? `${ohms.rPt.toFixed(1)} Ом` : '—'}</strong>
                             </div>
                             <div className="grid grid-cols-2 gap-1.5">
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1313,25 +1416,27 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="0.1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.supplyV}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { supplyV: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
-                                Rшунт входа (Ом)
+                                Rшунт (Ом · M31=100)
                                 <input
                                   type="number"
                                   step="1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.shuntOhm}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { shuntOhm: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1339,12 +1444,13 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="5"
+                                  disabled={chCfg.locked}
                                   value={chCfg.ptScaleMin}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { ptScaleMin: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1352,40 +1458,66 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="5"
+                                  disabled={chCfg.locked}
                                   value={chCfg.ptScaleMax}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { ptScaleMax: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
                                 />
                               </label>
+                              <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
+                                Поправка сдвига (°C)
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  disabled={chCfg.locked}
+                                  value={chCfg.offset}
+                                  onChange={(e) => {
+                                    const n = parseFloat(e.target.value);
+                                    if (Number.isFinite(n)) updateAiChannelCfg(i, { offset: n });
+                                  }}
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
+                                Сглаживание
+                                <select
+                                  disabled={chCfg.locked}
+                                  value={chCfg.smoothSamples}
+                                  onChange={(e) => updateAiChannelCfg(i, { smoothSamples: (Number(e.target.value) as 1 | 5 | 10) || 1 })}
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400 disabled:opacity-55"
+                                >
+                                  <option value={1}>Выкл (1)</option>
+                                  <option value={5}>Среднее 5</option>
+                                  <option value={10}>Среднее 10</option>
+                                </select>
+                              </label>
                             </div>
-                            <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
-                              Поправка сдвига (°C)
-                              <input
-                                type="number"
-                                step="0.1"
-                                value={chCfg.offset}
-                                onChange={(e) => {
-                                  const n = parseFloat(e.target.value);
-                                  if (Number.isFinite(n)) updateAiChannelCfg(i, { offset: n });
-                                }}
-                                className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400"
-                              />
-                            </label>
                             <div className="flex flex-col gap-1.5 border-t border-[#1a2940] pt-1.5">
                               <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-slate-200">
                                 <input
                                   type="checkbox"
+                                  disabled={chCfg.locked}
                                   checked={chCfg.useTwoPoint}
                                   onChange={(e) => updateAiChannelCfg(i, { useTwoPoint: e.target.checked })}
                                   className="accent-sky-400"
                                 />
                                 <span>Калибровка по 2 точкам (точнее)</span>
                               </label>
-                              <div className="text-[10px] text-slate-400">
-                                Текущий ток входа: <strong className="font-mono text-sky-300">{sc.ma.toFixed(2)} мА</strong>
+                              <div
+                                className={`rounded border px-1.5 py-1 text-[10px] leading-snug ${
+                                  v2.level === 'err'
+                                    ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
+                                    : v2.level === 'ok'
+                                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                                    : v2.level === 'warn'
+                                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                                    : 'border-sky-500/30 bg-sky-500/10 text-sky-200'
+                                }`}
+                              >
+                                {v2.msg}
                               </div>
                               <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-1">
                                 <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1393,38 +1525,58 @@ export function IoModuleWorkspace({
                                   <input
                                     type="number"
                                     step="0.1"
-                                    value={chCfg.calT1}
+                                    placeholder="напр. 46"
+                                    disabled={chCfg.locked}
+                                    value={chCfg.calT1 ?? ''}
                                     onChange={(e) => {
+                                      if (e.target.value.trim() === '') {
+                                        updateAiChannelCfg(i, { calT1: null });
+                                        return;
+                                      }
                                       const n = parseFloat(e.target.value);
                                       if (Number.isFinite(n)) updateAiChannelCfg(i, { calT1: n });
                                     }}
-                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100"
+                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                   />
                                 </label>
                                 <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
                                   I1 (мА)
                                   <input
                                     type="number"
-                                    step="0.01"
-                                    value={chCfg.calI1}
+                                    step="0.001"
+                                    placeholder="—"
+                                    disabled={chCfg.locked}
+                                    value={chCfg.calI1 ?? ''}
                                     onChange={(e) => {
+                                      if (e.target.value.trim() === '') {
+                                        updateAiChannelCfg(i, { calI1: null });
+                                        return;
+                                      }
                                       const n = parseFloat(e.target.value);
                                       if (Number.isFinite(n)) updateAiChannelCfg(i, { calI1: n });
                                     }}
-                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100"
+                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                   />
                                 </label>
                                 <button
                                   type="button"
+                                  disabled={chCfg.locked}
                                   onClick={() => {
                                     if (sc.ma <= 0.5) {
                                       setDiag({ text: `AI_${i + 1}: ток ${sc.ma.toFixed(2)} мА слишком мал для калибровки.`, tone: 'err' });
                                       return;
                                     }
-                                    updateAiChannelCfg(i, { calI1: Number(sc.ma.toFixed(3)), useTwoPoint: true });
-                                    setDiag({ text: `AI_${i + 1}: для точки Т1 записан ток ${sc.ma.toFixed(2)} мА.`, tone: 'ok' });
+                                    if (!isNum(chCfg.calT1)) {
+                                      setDiag({ text: `AI_${i + 1}: сначала введите температуру в поле Т1 (°C).`, tone: 'err' });
+                                      return;
+                                    }
+                                    const captured = Number(sc.ma.toFixed(3));
+                                    const cand: AiChannelCfg = { ...chCfg, calI1: captured };
+                                    const check = validatePtTwoPoint(cand);
+                                    updateAiChannelCfg(i, check.valid ? { calI1: captured, useTwoPoint: true } : { calI1: captured });
+                                    setDiag({ text: `AI_${i + 1}: для Т1 записан ток ${captured.toFixed(3)} мА. ${check.msg}`, tone: check.level === 'err' ? 'err' : 'ok' });
                                   }}
-                                  className="rounded border border-sky-500/70 bg-sky-500/20 px-1.5 py-1 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/35"
+                                  className="rounded border border-sky-500/70 bg-sky-500/20 px-1.5 py-1 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/35 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   Снять Т1
                                 </button>
@@ -1435,42 +1587,85 @@ export function IoModuleWorkspace({
                                   <input
                                     type="number"
                                     step="0.1"
-                                    value={chCfg.calT2}
+                                    placeholder="напр. 24"
+                                    disabled={chCfg.locked}
+                                    value={chCfg.calT2 ?? ''}
                                     onChange={(e) => {
+                                      if (e.target.value.trim() === '') {
+                                        updateAiChannelCfg(i, { calT2: null });
+                                        return;
+                                      }
                                       const n = parseFloat(e.target.value);
                                       if (Number.isFinite(n)) updateAiChannelCfg(i, { calT2: n });
                                     }}
-                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100"
+                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                   />
                                 </label>
                                 <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
                                   I2 (мА)
                                   <input
                                     type="number"
-                                    step="0.01"
-                                    value={chCfg.calI2}
+                                    step="0.001"
+                                    placeholder="—"
+                                    disabled={chCfg.locked}
+                                    value={chCfg.calI2 ?? ''}
                                     onChange={(e) => {
+                                      if (e.target.value.trim() === '') {
+                                        updateAiChannelCfg(i, { calI2: null });
+                                        return;
+                                      }
                                       const n = parseFloat(e.target.value);
                                       if (Number.isFinite(n)) updateAiChannelCfg(i, { calI2: n });
                                     }}
-                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100"
+                                    className="rounded border border-[#263954] bg-[#0c1524] px-1 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                   />
                                 </label>
                                 <button
                                   type="button"
+                                  disabled={chCfg.locked}
                                   onClick={() => {
                                     if (sc.ma <= 0.5) {
                                       setDiag({ text: `AI_${i + 1}: ток ${sc.ma.toFixed(2)} мА слишком мал для калибровки.`, tone: 'err' });
                                       return;
                                     }
-                                    updateAiChannelCfg(i, { calI2: Number(sc.ma.toFixed(3)), useTwoPoint: true });
-                                    setDiag({ text: `AI_${i + 1}: для точки Т2 записан ток ${sc.ma.toFixed(2)} мА.`, tone: 'ok' });
+                                    if (!isNum(chCfg.calT2)) {
+                                      setDiag({ text: `AI_${i + 1}: сначала введите температуру в поле Т2 (°C).`, tone: 'err' });
+                                      return;
+                                    }
+                                    const captured = Number(sc.ma.toFixed(3));
+                                    const cand: AiChannelCfg = { ...chCfg, calI2: captured };
+                                    const check = validatePtTwoPoint(cand);
+                                    updateAiChannelCfg(i, check.valid ? { calI2: captured, useTwoPoint: true } : { calI2: captured });
+                                    setDiag({ text: `AI_${i + 1}: для Т2 записан ток ${captured.toFixed(3)} мА. ${check.msg}`, tone: check.level === 'err' ? 'err' : 'ok' });
                                   }}
-                                  className="rounded border border-sky-500/70 bg-sky-500/20 px-1.5 py-1 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/35"
+                                  className="rounded border border-sky-500/70 bg-sky-500/20 px-1.5 py-1 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/35 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   Снять Т2
                                 </button>
                               </div>
+                            </div>
+                            <div className="border-t border-[#1a2940] pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextLocked = !chCfg.locked;
+                                  updateAiChannelCfg(i, { locked: nextLocked });
+                                  setDiag({
+                                    text: nextLocked
+                                      ? `AI_${i + 1} закреплён как ЭТАЛОН (поля калибровки защищены от случайного изменения).`
+                                      : `AI_${i + 1} разблокирован для редактирования калибровки.`,
+                                    tone: 'ok',
+                                  });
+                                }}
+                                className={`flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-semibold transition-colors ${
+                                  chCfg.locked
+                                    ? 'border-emerald-500/65 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                                    : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-emerald-500/60 hover:text-emerald-200'
+                                }`}
+                              >
+                                {chCfg.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                                {chCfg.locked ? 'Эталон закреплён (разблокировать)' : 'Закрепить как Эталон'}
+                              </button>
                             </div>
                           </>
                         ) : pDef.mode === 'linear' || pDef.mode === 'raw_ma' ? (
@@ -1486,12 +1681,13 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="0.1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.inMinMa}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { inMinMa: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1499,12 +1695,13 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="0.1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.inMaxMa}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { inMaxMa: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1512,12 +1709,13 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="0.1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.outMin}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { outMin: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
@@ -1525,46 +1723,73 @@ export function IoModuleWorkspace({
                                 <input
                                   type="number"
                                   step="0.1"
+                                  disabled={chCfg.locked}
                                   value={chCfg.outMax}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { outMax: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
                                 Единица изм.
                                 <input
                                   type="text"
+                                  disabled={chCfg.locked}
                                   value={chCfg.unit}
                                   onChange={(e) => updateAiChannelCfg(i, { unit: e.target.value })}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                               <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
                                 Сдвиг (Offset)
                                 <input
                                   type="number"
-                                  step="0.05"
+                                  step="0.01"
+                                  disabled={chCfg.locked}
                                   value={chCfg.offset}
                                   onChange={(e) => {
                                     const n = parseFloat(e.target.value);
                                     if (Number.isFinite(n)) updateAiChannelCfg(i, { offset: n });
                                   }}
-                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100"
+                                  className="rounded border border-[#263954] bg-[#0c1524] px-1.5 py-0.5 font-mono text-[11px] text-slate-100 disabled:opacity-55"
                                 />
                               </label>
                             </div>
                             <label className="flex cursor-pointer items-center gap-1.5 text-[10.5px] text-slate-300">
                               <input
                                 type="checkbox"
+                                disabled={chCfg.locked}
                                 checked={chCfg.checkBreak}
                                 onChange={(e) => updateAiChannelCfg(i, { checkBreak: e.target.checked })}
                                 className="accent-sky-400"
                               />
                               <span>Контроль обрыва датчика (&lt; 3.5 мА)</span>
                             </label>
+                            <div className="border-t border-[#1a2940] pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextLocked = !chCfg.locked;
+                                  updateAiChannelCfg(i, { locked: nextLocked });
+                                  setDiag({
+                                    text: nextLocked
+                                      ? `AI_${i + 1} закреплён как ЭТАЛОН (поля калибровки защищены от случайного изменения).`
+                                      : `AI_${i + 1} разблокирован для редактирования калибровки.`,
+                                    tone: 'ok',
+                                  });
+                                }}
+                                className={`flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-semibold transition-colors ${
+                                  chCfg.locked
+                                    ? 'border-emerald-500/65 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                                    : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-emerald-500/60 hover:text-emerald-200'
+                                }`}
+                              >
+                                {chCfg.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                                {chCfg.locked ? 'Эталон закреплён (разблокировать)' : 'Закрепить как Эталон'}
+                              </button>
+                            </div>
                           </>
                         ) : (
                           <div className="text-[10.5px] leading-snug text-slate-400">

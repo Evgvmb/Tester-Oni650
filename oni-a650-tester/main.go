@@ -1859,6 +1859,44 @@ func (a *App) handleRawRequest(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	switch req.FuncCode {
+	case 1, 2:
+		qtyVal, qErr := parseUint16(req.Value)
+		if qErr != nil || qtyVal < 1 || qtyVal > 2000 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Количество бит должно быть от 1 до 2000"})
+			return
+		}
+		var raw []byte
+		if req.FuncCode == 1 {
+			raw, err = a.client.ReadCoils(addr, qtyVal)
+		} else {
+			raw, err = a.client.ReadDiscreteInputs(addr, qtyVal)
+		}
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			msg := formatModbusError(err)
+			a.logs.Publish("ERR", fmt.Sprintf("Ручной запрос FC %02d: %s", req.FuncCode, msg))
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+			return
+		}
+		bits := make([]bool, qtyVal)
+		values := make([]uint16, qtyVal)
+		summaryParts := make([]string, 0, qtyVal)
+		for i := uint16(0); i < qtyVal; i++ {
+			bIdx := int(i / 8)
+			on := bIdx < len(raw) && ((raw[bIdx] >> (i % 8)) & 1) != 0
+			bits[i] = on
+			if on {
+				values[i] = 1
+				summaryParts = append(summaryParts, fmt.Sprintf("[0x%04X]=1(ON)", addr+i))
+			} else {
+				values[i] = 0
+				summaryParts = append(summaryParts, fmt.Sprintf("[0x%04X]=0(OFF)", addr+i))
+			}
+		}
+		summary := strings.Join(summaryParts, ", ")
+		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC %02d ОК (%d мс): %s", req.FuncCode, ms, summary))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "bits": bits, "values": values, "summary": summary, "latencyMs": ms})
+
 	case 3, 4:
 		qtyVal, qErr := parseUint16(req.Value)
 		if qErr != nil || qtyVal < 1 || qtyVal > 125 {
@@ -1888,6 +1926,30 @@ func (a *App) handleRawRequest(w http.ResponseWriter, r *http.Request) {
 		summary := strings.Join(summaryParts, ", ")
 		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC %02d ОК (%d мс): %s", req.FuncCode, ms, summary))
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "values": values, "summary": summary, "latencyMs": ms})
+
+	case 5:
+		v, vErr := parseUint16(req.Value)
+		if vErr != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Значение катушки (0 или 1 / 0xFF00): " + vErr.Error()})
+			return
+		}
+		coilVal := uint16(0x0000)
+		stateLabel := "ВЫКЛ (0x0000)"
+		if v != 0 {
+			coilVal = 0xFF00
+			stateLabel = "ВКЛ (0xFF00)"
+		}
+		_, err = a.client.WriteSingleCoil(addr, coilVal)
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			msg := formatModbusError(err)
+			a.logs.Publish("ERR", "Ручной запрос FC 05: "+msg)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+			return
+		}
+		summary := fmt.Sprintf("Катушка [0x%04X] = %s", addr, stateLabel)
+		a.logs.Publish("INFO", fmt.Sprintf("Ручной запрос FC 05 ОК (%d мс): %s", ms, summary))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": summary, "latencyMs": ms})
 
 	case 6:
 		v, vErr := parseUint16(req.Value)
@@ -1937,8 +1999,300 @@ func (a *App) handleRawRequest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": summary, "latencyMs": ms})
 
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Поддерживаются функции FC 03, 04, 06 и 16"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Поддерживаются функции FC 01, 02, 03, 04, 05, 06 и 16"})
 	}
+}
+
+func (a *App) handleIoPoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID  byte   `json:"slaveId"`
+		DiStart  string `json:"diStart"`
+		DiCount  int    `json:"diCount"`
+		DoStart  string `json:"doStart"`
+		DoCount  int    `json:"doCount"`
+		AiFunc   string `json:"aiFunc"`   // "04" | "03"
+		AiStart  string `json:"aiStart"`
+		AiCount  int    `json:"aiCount"`
+		AiFormat string `json:"aiFormat"` // "UINT16" | "INT16" | "FLOAT32_ABCD" | "FLOAT32_CDAB"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	if req.DiCount < 0 {
+		req.DiCount = 0
+	}
+	if req.DiCount > 32 {
+		req.DiCount = 32
+	}
+	if req.DoCount < 0 {
+		req.DoCount = 0
+	}
+	if req.DoCount > 32 {
+		req.DoCount = 32
+	}
+	if req.AiCount < 0 {
+		req.AiCount = 0
+	}
+	if req.AiCount > 16 {
+		req.AiCount = 16
+	}
+	diStart, err := parseUint16(req.DiStart)
+	if err != nil {
+		diStart = 0
+	}
+	doStart, err := parseUint16(req.DoStart)
+	if err != nil {
+		doStart = 0
+	}
+	aiStart, err := parseUint16(req.AiStart)
+	if err != nil {
+		aiStart = 0
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.connected || a.client == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения (COM / TCP / Симулятор)"})
+		return
+	}
+
+	origID := a.getSlaveIDLocked()
+	if req.SlaveID >= 1 && req.SlaveID <= 247 {
+		a.setSlaveIDLocked(req.SlaveID)
+	}
+	defer a.setSlaveIDLocked(origID)
+
+	start := time.Now()
+	diBits := make([]bool, req.DiCount)
+	doBits := make([]bool, req.DoCount)
+	aiRaw := make([]uint16, 0, req.AiCount)
+	aiValues := make([]float64, 0, req.AiCount)
+	errs := make([]string, 0)
+	diOk, doOk, aiOk := false, false, false
+
+	if req.DiCount > 0 {
+		raw, rErr := a.client.ReadDiscreteInputs(diStart, uint16(req.DiCount))
+		if rErr != nil {
+			errs = append(errs, "DI (FC02): "+formatModbusError(rErr))
+		} else {
+			diOk = true
+			for i := 0; i < req.DiCount; i++ {
+				bIdx := i / 8
+				diBits[i] = bIdx < len(raw) && ((raw[bIdx]>>(uint(i)%8))&1) != 0
+			}
+		}
+	}
+
+	if req.DoCount > 0 {
+		raw, rErr := a.client.ReadCoils(doStart, uint16(req.DoCount))
+		if rErr != nil {
+			errs = append(errs, "DO (FC01): "+formatModbusError(rErr))
+		} else {
+			doOk = true
+			for i := 0; i < req.DoCount; i++ {
+				bIdx := i / 8
+				doBits[i] = bIdx < len(raw) && ((raw[bIdx]>>(uint(i)%8))&1) != 0
+			}
+		}
+	}
+
+	if req.AiCount > 0 {
+		isFloat := req.AiFormat == "FLOAT32_ABCD" || req.AiFormat == "FLOAT32_CDAB"
+		regQty := uint16(req.AiCount)
+		if isFloat {
+			regQty = uint16(req.AiCount * 2)
+		}
+		var raw []byte
+		var rErr error
+		if req.AiFunc == "03" {
+			raw, rErr = a.client.ReadHoldingRegisters(aiStart, regQty)
+		} else {
+			raw, rErr = a.client.ReadInputRegisters(aiStart, regQty)
+		}
+		if rErr != nil {
+			errs = append(errs, "AI (FC"+req.AiFunc+"): "+formatModbusError(rErr))
+		} else {
+			aiOk = true
+			words := make([]uint16, len(raw)/2)
+			for i := 0; i+1 < len(raw); i += 2 {
+				words[i/2] = binary.BigEndian.Uint16(raw[i : i+2])
+			}
+			for ch := 0; ch < req.AiCount; ch++ {
+				if isFloat {
+					if ch*2+1 < len(words) {
+						r0, r1 := words[ch*2], words[ch*2+1]
+						var u32 uint32
+						if req.AiFormat == "FLOAT32_CDAB" {
+							u32 = (uint32(r1) << 16) | uint32(r0)
+						} else {
+							u32 = (uint32(r0) << 16) | uint32(r1)
+						}
+						f := float64(math.Float32frombits(u32))
+						if math.IsNaN(f) || math.IsInf(f, 0) {
+							f = 0
+						}
+						aiRaw = append(aiRaw, r0)
+						aiValues = append(aiValues, f)
+					} else {
+						aiRaw = append(aiRaw, 0)
+						aiValues = append(aiValues, 0)
+					}
+				} else {
+					if ch < len(words) {
+						wVal := words[ch]
+						aiRaw = append(aiRaw, wVal)
+						if req.AiFormat == "INT16" {
+							aiValues = append(aiValues, float64(int16(wVal)))
+						} else {
+							aiValues = append(aiValues, float64(wVal))
+						}
+					} else {
+						aiRaw = append(aiRaw, 0)
+						aiValues = append(aiValues, 0)
+					}
+				}
+			}
+		}
+	}
+
+	ms := time.Since(start).Milliseconds()
+	anyOk := diOk || doOk || aiOk
+	errText := strings.Join(errs, " · ")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        anyOk,
+		"di":        diBits,
+		"do":        doBits,
+		"aiRaw":     aiRaw,
+		"aiValues":  aiValues,
+		"diOk":      diOk,
+		"doOk":      doOk,
+		"aiOk":      aiOk,
+		"simMode":   a.simMode,
+		"latencyMs": ms,
+		"error":     errText,
+	})
+}
+
+func (a *App) handleIoWriteCoil(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID byte   `json:"slaveId"`
+		Addr    uint16 `json:"addr"`
+		State   bool   `json:"state"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.connected || a.client == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения"})
+		return
+	}
+	origID := a.getSlaveIDLocked()
+	if req.SlaveID >= 1 && req.SlaveID <= 247 {
+		a.setSlaveIDLocked(req.SlaveID)
+	}
+	defer a.setSlaveIDLocked(origID)
+
+	coilVal := uint16(0x0000)
+	label := "ВЫКЛ"
+	if req.State {
+		coilVal = 0xFF00
+		label = "ВКЛ"
+	}
+	start := time.Now()
+	_, err := a.client.WriteSingleCoil(req.Addr, coilVal)
+	ms := time.Since(start).Milliseconds()
+	if err != nil {
+		msg := formatModbusError(err)
+		a.logs.Publish("ERR", fmt.Sprintf("I/O DO [ID %d, 0x%04X] %s: %s", req.SlaveID, req.Addr, label, msg))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+		return
+	}
+	a.logs.Publish("INFO", fmt.Sprintf("I/O DO [ID %d, 0x%04X] → %s (0x%04X, %d мс)", req.SlaveID, req.Addr, label, coilVal, ms))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "addr": req.Addr, "state": req.State, "latencyMs": ms})
+}
+
+func (a *App) handleIoWriteAllCoils(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID   byte   `json:"slaveId"`
+		StartAddr uint16 `json:"startAddr"`
+		States    []bool `json:"states"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	if len(req.States) == 0 || len(req.States) > 64 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Укажите от 1 до 64 выходов DO"})
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.connected || a.client == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет подключения"})
+		return
+	}
+	origID := a.getSlaveIDLocked()
+	if req.SlaveID >= 1 && req.SlaveID <= 247 {
+		a.setSlaveIDLocked(req.SlaveID)
+	}
+	defer a.setSlaveIDLocked(origID)
+
+	start := time.Now()
+	byteCnt := (len(req.States) + 7) / 8
+	packed := make([]byte, byteCnt)
+	for i, on := range req.States {
+		if on {
+			packed[i/8] |= 1 << (uint(i) % 8)
+		}
+	}
+	_, err := a.client.WriteMultipleCoils(req.StartAddr, uint16(len(req.States)), packed)
+	usedFallback := false
+	if err != nil {
+		// Если модуль не поддерживает FC 15, записываем по одному каналу через FC 05
+		usedFallback = true
+		var firstErr error
+		for i, on := range req.States {
+			val := uint16(0x0000)
+			if on {
+				val = 0xFF00
+			}
+			if _, e := a.client.WriteSingleCoil(req.StartAddr+uint16(i), val); e != nil && firstErr == nil {
+				firstErr = e
+			}
+		}
+		err = firstErr
+	}
+	ms := time.Since(start).Milliseconds()
+	if err != nil {
+		msg := formatModbusError(err)
+		a.logs.Publish("ERR", fmt.Sprintf("I/O групповая запись DO [ID %d]: %s", req.SlaveID, msg))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "latencyMs": ms})
+		return
+	}
+	fcLabel := "FC 15"
+	if usedFallback {
+		fcLabel = "FC 05×N"
+	}
+	a.logs.Publish("INFO", fmt.Sprintf("I/O групповая запись %d DO [ID %d, с 0x%04X] ОК (%s, %d мс)", len(req.States), req.SlaveID, req.StartAddr, fcLabel, ms))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "states": req.States, "latencyMs": ms})
 }
 
 func (a *App) handleLogsStream(w http.ResponseWriter, r *http.Request) {
@@ -4490,6 +4844,24 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 				}
 			}
 		}
+
+		// Модули ввода-вывода (Ebyte M31 / Waveshare / ОВЕН МК110 / релейные контроллеры):
+		// проверяем поддержку FC 01 (Coils DO) и FC 02 (Discrete Inputs DI)
+		_, errCoils := a.client.ReadCoils(0x0000, 4)
+		_, errDisc := a.client.ReadDiscreteInputs(0x0000, 4)
+		if errCoils == nil && errDisc == nil {
+			ioScore := 88
+			ioName := "Модуль I/O (DI + DO · Ebyte / Реле)"
+			if eAi := probeRegs("04", 0x0000, 4); eAi.ok {
+				ioScore = 93
+				ioName = "Модуль I/O (Ebyte M31 · DI/DO/AI)"
+			}
+			updateBest("sensor", "io_ebyte_m31", ioName, ioScore)
+		} else if errCoils == nil {
+			updateBest("sensor", "io_relay_do", "Релейный модуль DO (FC01/05)", 80)
+		} else if errDisc == nil {
+			updateBest("sensor", "io_di_module", "Модуль дискретных входов DI (FC02)", 79)
+		}
 	}
 
 	// 4. Встроенные сигнатуры ЧРП (одиночное чтение Single WORD qty=1, как требует ONI A650)
@@ -5002,6 +5374,10 @@ func main() {
 	mux.HandleFunc("/api/sim/capture/start", app.handleSimCaptureStart)
 	mux.HandleFunc("/api/sim/capture/status", app.handleSimCaptureStatus)
 	mux.HandleFunc("/api/sim/capture/stop", app.handleSimCaptureStop)
+	mux.HandleFunc("/api/sim/io/toggle-di", app.handleSimIoToggleDI)
+	mux.HandleFunc("/api/io/poll", app.handleIoPoll)
+	mux.HandleFunc("/api/io/write-coil", app.handleIoWriteCoil)
+	mux.HandleFunc("/api/io/write-all-coils", app.handleIoWriteAllCoils)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

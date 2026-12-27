@@ -17,7 +17,7 @@ export interface DeviceSnapshot {
   slaveId: number;
   baudRate: number;
   parity: 'N' | 'E' | 'O';
-  kind: 'vfd' | 'sensor';
+  kind: 'vfd' | 'sensor' | 'io';
   profile: string;
   livePhysics: boolean;
   singleWordOnly: boolean;
@@ -29,6 +29,7 @@ export interface DeviceSnapshot {
   holding: Record<string, number>;
   input?: Record<string, number>;
   coils?: Record<string, boolean>;
+  discrete?: Record<string, boolean>;
   exceptions?: Record<string, number>;
 }
 
@@ -137,7 +138,36 @@ export function buildLft2800Snapshot(slaveId = 10): DeviceSnapshot {
   };
 }
 
+export function buildEbyteM31Snapshot(slaveId = 1): DeviceSnapshot {
+  const sid = Math.max(1, Math.min(247, Math.round(slaveId) || 1));
+  return {
+    format: 'modbus-vfd-lab-snapshot',
+    version: 1,
+    id: `ebyte_m31_id${sid}`,
+    name: `Ebyte M31-AAAX4440G (4DI/4DO/4AI, ID ${sid})`,
+    note: 'DO=FC01/05/15 (0x0000..0x0003), DI=FC02 (0x0000..0x0003), AI=FC04 (0x0000..0x0003)',
+    capturedAt: new Date().toISOString(),
+    slaveId: sid,
+    baudRate: 9600,
+    parity: 'N',
+    kind: 'io',
+    profile: 'ebyte_m31',
+    livePhysics: true,
+    singleWordOnly: false,
+    maxFreqHz: 50,
+    deviceVendor: 'Ebyte',
+    deviceProduct: 'M31-AAAX4440G-L',
+    deviceRevision: '1.4',
+    registers: { ...VFD_PROFILES.oni_a650.registers },
+    holding: { '0x0000': 0, '0x0001': 0, '0x0002': 0, '0x0003': 0 },
+    input: { '0x0000': 12450, '0x0001': 8320, '0x0002': 16180, '0x0003': 4560 },
+    coils: { '0x0000': true, '0x0001': false, '0x0002': false, '0x0003': false },
+    discrete: { '0x0000': true, '0x0001': false, '0x0002': true, '0x0003': false },
+  };
+}
+
 export function buildWarehouseDemoSnapshots(): DeviceSnapshot[] {
+  const s1 = buildEbyteM31Snapshot(1);
   const s2 = buildOniA650Snapshot(2);
   s2.name = 'ONI A650 — Склад №2 (LS Electric)';
   const s3 = buildOniA650Snapshot(3);
@@ -146,7 +176,7 @@ export function buildWarehouseDemoSnapshots(): DeviceSnapshot[] {
   s4.name = 'ONI A650 — Склад №4 (LS Electric)';
   const s10 = buildLft2800Snapshot(10);
   s10.name = 'Датчик давления LFT2800 (Склад)';
-  return [s2, s3, s4, s10];
+  return [s1, s2, s3, s4, s10];
 }
 
 export function loadSavedSnapshots(): DeviceSnapshot[] {
@@ -177,7 +207,7 @@ export function saveSnapshotsToStorage(list: DeviceSnapshot[]): void {
 export function normalizeImportedSnapshot(raw: Partial<DeviceSnapshot>): DeviceSnapshot | null {
   if (!raw || typeof raw !== 'object') return null;
   const sid = Math.max(1, Math.min(247, Number(raw.slaveId) || 1));
-  const kind: 'vfd' | 'sensor' = raw.kind === 'sensor' ? 'sensor' : 'vfd';
+  const kind: 'vfd' | 'sensor' | 'io' = raw.kind === 'sensor' ? 'sensor' : raw.kind === 'io' ? 'io' : 'vfd';
   const holding: Record<string, number> = {};
   if (raw.holding && typeof raw.holding === 'object') {
     for (const [k, v] of Object.entries(raw.holding)) {
@@ -192,7 +222,7 @@ export function normalizeImportedSnapshot(raw: Partial<DeviceSnapshot>): DeviceS
       if (p.ok) input[hexAddr4(p.value)] = Math.max(0, Math.min(65535, Number(v) || 0));
     }
   }
-  if (Object.keys(holding).length === 0 && Object.keys(input).length === 0) return null;
+  if (Object.keys(holding).length === 0 && Object.keys(input).length === 0 && !raw.coils && !raw.discrete) return null;
   const parity = raw.parity === 'E' || raw.parity === 'O' ? raw.parity : 'N';
   return {
     format: 'modbus-vfd-lab-snapshot',
@@ -205,8 +235,8 @@ export function normalizeImportedSnapshot(raw: Partial<DeviceSnapshot>): DeviceS
     baudRate: Number(raw.baudRate) || 9600,
     parity,
     kind,
-    profile: raw.profile || (kind === 'sensor' ? 'pressure_lft2800' : 'oni_a650'),
-    livePhysics: raw.livePhysics !== undefined ? Boolean(raw.livePhysics) : kind === 'vfd',
+    profile: raw.profile || (kind === 'sensor' ? 'pressure_lft2800' : kind === 'io' ? 'ebyte_m31' : 'oni_a650'),
+    livePhysics: raw.livePhysics !== undefined ? Boolean(raw.livePhysics) : kind !== 'sensor',
     singleWordOnly: Boolean(raw.singleWordOnly),
     maxFreqHz: raw.maxFreqHz && raw.maxFreqHz >= 5 && raw.maxFreqHz <= 400 ? raw.maxFreqHz : 50,
     deviceVendor: raw.deviceVendor,
@@ -216,6 +246,7 @@ export function normalizeImportedSnapshot(raw: Partial<DeviceSnapshot>): DeviceS
     holding,
     input: Object.keys(input).length > 0 ? input : undefined,
     coils: raw.coils,
+    discrete: raw.discrete,
     exceptions: raw.exceptions,
   };
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Code2, Cpu, Download, FileSliders, Gauge, ImageIcon, MoreHorizontal, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties, X } from 'lucide-react';
+import { Code2, Cpu, Download, FileSliders, Gauge, ImageIcon, MoreHorizontal, Network, Plug, Radar, SlidersHorizontal, Smartphone, TableProperties, ToggleRight, X } from 'lucide-react';
 import { GO_PROJECT_FILES } from './go-project/files';
 import { ANDROID_PROJECT_FILES } from './android-project/files';
 import { buildZipBlob } from './lib/zipBuilder';
@@ -12,6 +12,7 @@ import {
   VFD_PROFILES,
   BuiltInVfdProfileId,
   createInitialVfdState,
+  createInitialVirtualIoModule,
   createInitialVirtualSensors,
   formatTimestamp,
   parseUint16,
@@ -20,6 +21,7 @@ import {
   DeviceSnapshot,
   applySensorSnapshotsToRuntime,
   applyVfdSnapshotToState,
+  buildEbyteM31Snapshot,
   buildLft2800Snapshot,
   buildOniA650Snapshot,
   buildWarehouseDemoSnapshots,
@@ -33,6 +35,7 @@ import { DeviceDatabase, loadDeviceDb } from './lib/deviceDb';
 import { BrandVfdIcon } from './components/BrandVfdIcon';
 import { DeveloperEmblemButton, DeveloperSupportModal } from './components/DeveloperEmblemModal';
 import { HmiWorkspace } from './components/HmiWorkspace';
+import { IoModuleWorkspace } from './components/IoModuleWorkspace';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ParamsBackupWorkspace } from './components/ParamsBackupWorkspace';
 import { Rs485ConnectionModal } from './components/Rs485ConnectionModal';
@@ -42,7 +45,7 @@ import { SensorParamsWorkspace } from './components/SensorParamsWorkspace';
 import { SensorsWorkspace } from './components/SensorsWorkspace';
 import { SourceCodeViewer } from './components/SourceCodeViewer';
 
-type ActiveView = 'hmi' | 'params' | 'sensors' | 'sensor_params' | 'scanner' | 'source';
+type ActiveView = 'hmi' | 'params' | 'sensors' | 'sensor_params' | 'io' | 'scanner' | 'source';
 
 const SIM_PORTS = ['COM1', 'COM3', 'COM4', 'COM12'];
 
@@ -158,6 +161,7 @@ export default function App() {
   const nextLogId = useRef(2);
   const vfdRef = useRef(createInitialVfdState());
   const sensorsRef = useRef(createInitialVirtualSensors());
+  const ioRef = useRef(createInitialVirtualIoModule(1));
 
   const pushLogs = useCallback((items: Array<Omit<SnifferEntry, 'id' | 'timestamp'>>) => {
     const ts = formatTimestamp();
@@ -391,12 +395,17 @@ export default function App() {
   }, []);
 
   const handleLoadSimTemplate = useCallback(
-    (tpl: 'oni_a650' | 'sensor_lft2800' | 'warehouse_demo') => {
+    (tpl: 'oni_a650' | 'sensor_lft2800' | 'ebyte_m31' | 'warehouse_demo') => {
       if (tpl === 'warehouse_demo') {
         const list = buildWarehouseDemoSnapshots();
         upsertSnapshots(list, true);
-        setRs485Status({ text: 'Загружен стенд склада: ONI A650 (ID 2, 3, 4) + LFT2800 (ID 10).', tone: 'ok' });
-        pushLogs([{ kind: 'INFO', text: '[SIM] Загружен стенд склада (4 устройства).' }]);
+        setRs485Status({ text: 'Загружен стенд склада: Ebyte M31 (ID 1) + ONI A650 (ID 2, 3, 4) + LFT2800 (ID 10).', tone: 'ok' });
+        pushLogs([{ kind: 'INFO', text: '[SIM] Загружен стенд склада (5 устройств).' }]);
+        return;
+      }
+      if (tpl === 'ebyte_m31') {
+        upsertSnapshots([buildEbyteM31Snapshot(1)], false);
+        setRs485Status({ text: 'На виртуальную шину добавлен модуль I/O Ebyte M31 (ID 1, 4DI/4DO/4AI).', tone: 'ok' });
         return;
       }
       if (tpl === 'sensor_lft2800') {
@@ -480,6 +489,12 @@ export default function App() {
 
   const handleSelectSnapshotDevice = useCallback(
     (snap: DeviceSnapshot) => {
+      if (snap.kind === 'io') {
+        ioRef.current.slaveId = snap.slaveId;
+        setView('io');
+        setRs485Status({ text: `Открыта панель I/O для модуля ID ${snap.slaveId} (${snap.name}).`, tone: 'ok' });
+        return;
+      }
       if (snap.kind === 'sensor') {
         setCfg((prev) => ({ ...prev, sensor: { ...prev.sensor, slaveId: snap.slaveId } }));
         setRs485Status({ text: `Выбран Slave ID датчика = ${snap.slaveId} (${snap.name}).`, tone: 'ok' });
@@ -661,6 +676,18 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setView('io')}
+              className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
+                view === 'io'
+                  ? 'border-sky-400 text-slate-50'
+                  : 'border-transparent text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <ToggleRight className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              Модули I/O
+            </button>
+            <button
+              type="button"
               onClick={() => setView('scanner')}
               className={`inline-flex items-center gap-1.5 border-b-2 pb-1 pt-0.5 transition-colors whitespace-nowrap shrink-0 ${
                 view === 'scanner'
@@ -839,6 +866,16 @@ export default function App() {
             onSaveConfig={saveConfig}
           />
         )}
+        {view === 'io' && (
+          <IoModuleWorkspace
+            connected={connected}
+            faultMode={faultMode}
+            timeoutMs={cfg.timeoutMs}
+            ioRef={ioRef}
+            logs={logs}
+            onPushLogs={pushLogs}
+          />
+        )}
         {view === 'source' && <SourceCodeViewer onDownloadZip={handleDownloadZip} />}
       </main>
 
@@ -903,7 +940,7 @@ export default function App() {
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             className={`flex min-h-[54px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold transition-colors ${
-              mobileMenuOpen || view === 'sensor_params' || view === 'source'
+              mobileMenuOpen || view === 'sensor_params' || view === 'io' || view === 'source'
                 ? 'text-orange-400'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -936,6 +973,21 @@ export default function App() {
               </button>
             </div>
             <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setView('io');
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex min-h-[46px] items-center gap-3 rounded-xl border px-3.5 text-left text-sm font-semibold ${
+                  view === 'io'
+                    ? 'border-sky-500/70 bg-sky-950/50 text-sky-200'
+                    : 'border-[#1f3049] bg-[#121c2e] text-slate-200'
+                }`}
+              >
+                <ToggleRight className="h-4 w-4 shrink-0 text-sky-400" />
+                Модули I/O (DO / DI / AI)
+              </button>
               <button
                 type="button"
                 onClick={() => {

@@ -31,9 +31,9 @@ type DeviceSnapshot struct {
 	SlaveID        byte              `json:"slaveId"`
 	BaudRate       int               `json:"baudRate"`
 	Parity         string            `json:"parity"`
-	Kind           string            `json:"kind"`           // "vfd" | "sensor"
-	Profile        string            `json:"profile"`        // "oni_a650", "delta_vfd", "vesper_e2", ...
-	LivePhysics    bool              `json:"livePhysics"`    // true = Вариант Б (живой ЧРП), false = Вариант А (статический снимок)
+	Kind           string            `json:"kind"`           // "vfd" | "sensor" | "io"
+	Profile        string            `json:"profile"`        // "oni_a650", "delta_vfd", "ebyte_m31", ...
+	LivePhysics    bool              `json:"livePhysics"`    // true = Вариант Б (живой прибор), false = Вариант А (статический снимок)
 	SingleWordOnly bool              `json:"singleWordOnly"` // true = запрет qty>1 (как у реального ONI A650)
 	MaxFreqHz      float64           `json:"maxFreqHz"`
 	DeviceVendor   string            `json:"deviceVendor,omitempty"`
@@ -43,6 +43,7 @@ type DeviceSnapshot struct {
 	Holding        map[string]uint16 `json:"holding"`
 	Input          map[string]uint16 `json:"input,omitempty"`
 	Coils          map[string]bool   `json:"coils,omitempty"`
+	Discrete       map[string]bool   `json:"discrete,omitempty"`
 	Exceptions     map[string]byte   `json:"exceptions,omitempty"`
 }
 
@@ -83,7 +84,10 @@ type simDeviceRuntime struct {
 	holding    map[uint16]uint16
 	input      map[uint16]uint16
 	coils      map[uint16]bool
+	discrete   map[uint16]bool
 	exceptions map[string]byte
+	aiBase     map[uint16]uint16
+	simPhase   float64
 
 	// Живая физика ЧРП (Вариант Б)
 	running    bool
@@ -141,7 +145,7 @@ func newSimDeviceRuntime(s DeviceSnapshot) *simDeviceRuntime {
 	if s.Parity == "" {
 		s.Parity = "N"
 	}
-	if s.Kind != "sensor" {
+	if s.Kind != "sensor" && s.Kind != "io" {
 		s.Kind = "vfd"
 	}
 	if s.MaxFreqHz < 5 || s.MaxFreqHz > 400 {
@@ -174,7 +178,9 @@ func newSimDeviceRuntime(s DeviceSnapshot) *simDeviceRuntime {
 		holding:    make(map[uint16]uint16),
 		input:      make(map[uint16]uint16),
 		coils:      make(map[uint16]bool),
+		discrete:   make(map[uint16]bool),
 		exceptions: make(map[string]byte),
+		aiBase:     make(map[uint16]uint16),
 		setpointHz: 25.0,
 		lastTick:   time.Now(),
 	}
@@ -187,11 +193,17 @@ func newSimDeviceRuntime(s DeviceSnapshot) *simDeviceRuntime {
 	for k, v := range s.Input {
 		if addr, err := parseUint16(k); err == nil {
 			rt.input[addr] = v
+			rt.aiBase[addr] = v
 		}
 	}
 	for k, v := range s.Coils {
 		if addr, err := parseUint16(k); err == nil {
 			rt.coils[addr] = v
+		}
+	}
+	for k, v := range s.Discrete {
+		if addr, err := parseUint16(k); err == nil {
+			rt.discrete[addr] = v
 		}
 	}
 	for k, v := range s.Exceptions {
@@ -281,7 +293,7 @@ func (rt *simDeviceRuntime) parseRegisterMap() {
 }
 
 func (rt *simDeviceRuntime) tickPhysics(now time.Time) {
-	if rt.snap.Kind != "vfd" || !rt.snap.LivePhysics {
+	if !rt.snap.LivePhysics {
 		rt.lastTick = now
 		return
 	}
@@ -289,6 +301,29 @@ func (rt *simDeviceRuntime) tickPhysics(now time.Time) {
 	rt.lastTick = now
 	if dt <= 0 || dt > 2.0 {
 		dt = 0.15
+	}
+	if rt.snap.Kind == "io" {
+		rt.simPhase += dt * 0.9
+		for addr, base := range rt.aiBase {
+			// Плавные промышленные колебания аналоговых входов AI вокруг базового уровня
+			wave := math.Sin(rt.simPhase+float64(addr)*1.35) * 420.0
+			if rt.coils[addr] {
+				// Если соответствующее реле DO включено — плавно поднимаем ток/уровень (имитация расхода/давления)
+				wave += 1400.0
+			}
+			v := float64(base) + wave
+			if v < 0 {
+				v = 0
+			}
+			if v > 20000 {
+				v = 20000
+			}
+			rt.input[addr] = uint16(math.Round(v))
+		}
+		return
+	}
+	if rt.snap.Kind != "vfd" {
+		return
 	}
 	target := 0.0
 	if rt.running && rt.faultCode == 0 {
@@ -415,6 +450,14 @@ func (rt *simDeviceRuntime) exportSnapshot() DeviceSnapshot {
 	} else {
 		out.Coils = nil
 	}
+	if len(rt.discrete) > 0 {
+		out.Discrete = make(map[string]bool, len(rt.discrete))
+		for a, v := range rt.discrete {
+			out.Discrete[fmt.Sprintf("0x%04X", a)] = v
+		}
+	} else {
+		out.Discrete = nil
+	}
 	if len(rt.exceptions) > 0 {
 		out.Exceptions = make(map[string]byte, len(rt.exceptions))
 		for k, v := range rt.exceptions {
@@ -525,6 +568,56 @@ func buildDefaultSensorSnapshot(slaveID byte) DeviceSnapshot {
 			"0x0005": uint16(slaveID),
 			"0x000A": hi,
 			"0x000B": lo,
+		},
+	}
+}
+
+// buildDefaultIoModuleSnapshot создаёт готовый снимок модуля ввода-вывода Ebyte M31-AAAX4440G (4 DI / 4 DO / 4 AI).
+func buildDefaultIoModuleSnapshot(slaveID byte) DeviceSnapshot {
+	if slaveID == 0 {
+		slaveID = 1
+	}
+	return DeviceSnapshot{
+		Format:         "modbus-vfd-lab-snapshot",
+		Version:        1,
+		ID:             fmt.Sprintf("tpl_ebyte_m31_%d", slaveID),
+		Name:           fmt.Sprintf("Ebyte M31-AAAX4440G (4DI/4DO/4AI, ID %d)", slaveID),
+		Note:           "Модуль ввода-вывода: DO=FC01/05/15 (0x0000..0x0003), DI=FC02 (0x0000..0x0003), AI=FC04 (0x0000..0x0003)",
+		CapturedAt:     time.Now().Format(time.RFC3339),
+		SlaveID:        slaveID,
+		BaudRate:       9600,
+		Parity:         "N",
+		Kind:           "io",
+		Profile:        "ebyte_m31",
+		LivePhysics:    true,
+		SingleWordOnly: false,
+		MaxFreqHz:      50,
+		DeviceVendor:   "Ebyte",
+		DeviceProduct:  "M31-AAAX4440G-L",
+		DeviceRevision: "1.4",
+		Holding: map[string]uint16{
+			"0x0000": 0,
+			"0x0001": 0,
+			"0x0002": 0,
+			"0x0003": 0,
+		},
+		Input: map[string]uint16{
+			"0x0000": 12450, // AI1 ~12.45 мА
+			"0x0001": 8320,  // AI2 ~8.32 мА
+			"0x0002": 16180, // AI3 ~16.18 мА
+			"0x0003": 4560,  // AI4 ~4.56 мА
+		},
+		Coils: map[string]bool{
+			"0x0000": true,
+			"0x0001": false,
+			"0x0002": false,
+			"0x0003": false,
+		},
+		Discrete: map[string]bool{
+			"0x0000": true,
+			"0x0001": false,
+			"0x0002": true,
+			"0x0003": false,
 		},
 	}
 }
@@ -669,9 +762,12 @@ func (vb *VirtualBus) execPDULocked(unitID byte, pdu []byte, allowBroadcastFallb
 	dev.tickPhysics(time.Now())
 
 	switch fc {
-	case 0x01: // Read Coils
+	case 0x01: // Read Coils (DO)
 		if len(pdu) < 5 {
 			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x03}
+		}
+		if dev.snap.Kind != "io" && len(dev.coils) == 0 && dev.snap.Registers.CmdFunc != "05" {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x01}
 		}
 		addr := binary.BigEndian.Uint16(pdu[1:3])
 		qty := binary.BigEndian.Uint16(pdu[3:5])
@@ -684,6 +780,29 @@ func (vb *VirtualBus) execPDULocked(unitID byte, pdu []byte, allowBroadcastFallb
 		resp[1] = byte(byteCnt)
 		for i := uint16(0); i < qty; i++ {
 			if dev.coils[addr+i] {
+				resp[2+i/8] |= 1 << (i % 8)
+			}
+		}
+		return resp, nil
+
+	case 0x02: // Read Discrete Inputs (DI)
+		if len(pdu) < 5 {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x03}
+		}
+		if dev.snap.Kind != "io" && len(dev.discrete) == 0 {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x01}
+		}
+		addr := binary.BigEndian.Uint16(pdu[1:3])
+		qty := binary.BigEndian.Uint16(pdu[3:5])
+		if qty == 0 || qty > 2000 {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x03}
+		}
+		byteCnt := (int(qty) + 7) / 8
+		resp := make([]byte, 2+byteCnt)
+		resp[0] = fc
+		resp[1] = byte(byteCnt)
+		for i := uint16(0); i < qty; i++ {
+			if dev.discrete[addr+i] {
 				resp[2+i/8] |= 1 << (i % 8)
 			}
 		}
@@ -760,6 +879,27 @@ func (vb *VirtualBus) execPDULocked(unitID byte, pdu []byte, allowBroadcastFallb
 			dev.applyVfdWrite(addr, val)
 		}
 		return append([]byte(nil), pdu[:5]...), nil
+
+	case 0x0F: // Write Multiple Coils (FC 15)
+		if len(pdu) < 6 {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x03}
+		}
+		addr := binary.BigEndian.Uint16(pdu[1:3])
+		qty := binary.BigEndian.Uint16(pdu[3:5])
+		bc := int(pdu[5])
+		expectedBc := (int(qty) + 7) / 8
+		if qty == 0 || qty > 1968 || bc != expectedBc || len(pdu) < 6+bc {
+			return nil, &modbus.ModbusError{FunctionCode: fc | 0x80, ExceptionCode: 0x03}
+		}
+		for i := uint16(0); i < qty; i++ {
+			on := (pdu[6+int(i)/8] & (1 << (i % 8))) != 0
+			dev.coils[addr+i] = on
+		}
+		resp := make([]byte, 5)
+		resp[0] = fc
+		binary.BigEndian.PutUint16(resp[1:3], addr)
+		binary.BigEndian.PutUint16(resp[3:5], qty)
+		return resp, nil
 
 	case 0x10: // Write Multiple Holding Registers (FC 16)
 		if len(pdu) < 6 {
@@ -945,7 +1085,18 @@ func (c *simModbusClient) ReadCoils(address, quantity uint16) ([]byte, error) {
 }
 
 func (c *simModbusClient) ReadDiscreteInputs(address, quantity uint16) ([]byte, error) {
-	return nil, &modbus.ModbusError{FunctionCode: 0x82, ExceptionCode: 0x01}
+	pdu := make([]byte, 5)
+	pdu[0] = 0x02
+	binary.BigEndian.PutUint16(pdu[1:3], address)
+	binary.BigEndian.PutUint16(pdu[3:5], quantity)
+	resp, err := c.roundTrip(pdu)
+	if err != nil {
+		return nil, err
+	}
+	if len(resp) < 2 {
+		return nil, errors.New("sim: short response")
+	}
+	return resp[2:], nil
 }
 
 func (c *simModbusClient) WriteSingleCoil(address, value uint16) ([]byte, error) {
@@ -964,7 +1115,20 @@ func (c *simModbusClient) WriteSingleCoil(address, value uint16) ([]byte, error)
 }
 
 func (c *simModbusClient) WriteMultipleCoils(address, quantity uint16, value []byte) ([]byte, error) {
-	return nil, &modbus.ModbusError{FunctionCode: 0x8F, ExceptionCode: 0x01}
+	pdu := make([]byte, 6+len(value))
+	pdu[0] = 0x0F
+	binary.BigEndian.PutUint16(pdu[1:3], address)
+	binary.BigEndian.PutUint16(pdu[3:5], quantity)
+	pdu[5] = byte(len(value))
+	copy(pdu[6:], value)
+	resp, err := c.roundTrip(pdu)
+	if err != nil {
+		return nil, err
+	}
+	if len(resp) < 5 {
+		return nil, errors.New("sim: short response")
+	}
+	return resp[3:5], nil
 }
 
 func (c *simModbusClient) ReadInputRegisters(address, quantity uint16) ([]byte, error) {
@@ -1255,8 +1419,15 @@ func (a *App) handleSimDevicesLoad(w http.ResponseWriter, r *http.Request) {
 			sid = 10
 		}
 		toLoad = append(toLoad, buildDefaultSensorSnapshot(sid))
+	case "ebyte_m31":
+		sid := req.SlaveID
+		if sid == 0 {
+			sid = 1
+		}
+		toLoad = append(toLoad, buildDefaultIoModuleSnapshot(sid))
 	case "warehouse_demo":
 		toLoad = append(toLoad,
+			buildDefaultIoModuleSnapshot(1),
 			buildDefaultOniSnapshot(2),
 			buildDefaultOniSnapshot(3),
 			buildDefaultOniSnapshot(4),
@@ -1686,3 +1857,34 @@ func (a *App) handleSimCaptureStop(w http.ResponseWriter, r *http.Request) {
 	a.stopSimCapture()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
+
+func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SlaveID byte   `json:"slaveId"`
+		Addr    uint16 `json:"addr"`
+		State   *bool  `json:"state"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	a.simBus.mu.Lock()
+	dev := a.simBus.findDeviceLocked(req.SlaveID, false)
+	if dev == nil {
+		a.simBus.mu.Unlock()
+		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Виртуальное устройство не найдено"})
+		return
+	}
+	next := !dev.discrete[req.Addr]
+	if req.State != nil {
+		next = *req.State
+	}
+	dev.discrete[req.Addr] = next
+	a.simBus.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "addr": req.Addr, "state": next})
+}
+

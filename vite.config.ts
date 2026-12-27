@@ -23,6 +23,29 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       {
+        name: 'serve-standalone-pwa-dev',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const pathname = (req.url || '').split('?')[0];
+            if (pathname === '/app.css' || pathname === '/app.js' || pathname === '/sw.js' || pathname === '/manifest.json') {
+              const filePath = path.resolve(import.meta.dirname, pathname.slice(1));
+              if (fs.existsSync(filePath)) {
+                const mime = pathname.endsWith('.css')
+                  ? 'text/css; charset=utf-8'
+                  : pathname.endsWith('.json')
+                  ? 'application/manifest+json; charset=utf-8'
+                  : 'application/javascript; charset=utf-8';
+                res.setHeader('Content-Type', mime);
+                res.setHeader('Cache-Control', 'no-cache');
+                res.end(fs.readFileSync(filePath));
+                return;
+              }
+            }
+            next();
+          });
+        },
+      },
+      {
         name: 'copy-standalone-pwa-assets',
         apply: 'build',
         closeBundle(error?: Error): void {

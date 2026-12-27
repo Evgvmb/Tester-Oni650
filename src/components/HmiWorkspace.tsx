@@ -112,7 +112,7 @@ export function HmiWorkspace({
   const [pollIntervalMs, setPollIntervalMs] = useState<250 | 500 | 1000>(1000);
   const [trendPoints, setTrendPoints] = useState<TrendSample[]>([]);
 
-  const [rawFunc, setRawFunc] = useState<3 | 4 | 6 | 16>(3);
+  const [rawFunc, setRawFunc] = useState<1 | 2 | 3 | 4 | 5 | 6 | 16>(3);
   const [rawAddr, setRawAddr] = useState('0x3000');
   const [rawValue, setRawValue] = useState('1');
   const [rawResult, setRawResult] = useState<{ text: string; isErr: boolean } | null>(null);
@@ -821,11 +821,21 @@ export function HmiWorkspace({
     setDiag({ text: `Выбран ЧРП Slave ID=${h.slaveId} (${nextCfg.baudRate} бод, текущий профиль сохранён).`, tone: 'ok' });
   };
 
-  const handleRawFuncChange = (fc: 3 | 4 | 6 | 16) => {
+  const handleRawFuncChange = (fc: 1 | 2 | 3 | 4 | 5 | 6 | 16) => {
     setRawFunc(fc);
-    if (fc === 3 || fc === 4) setRawValue('1');
-    else if (fc === 6) setRawValue('0x0001');
-    else setRawValue('0x0001, 2500');
+    if (fc === 1 || fc === 2) {
+      setRawAddr('0x0000');
+      setRawValue('4');
+    } else if (fc === 3 || fc === 4) {
+      setRawValue('1');
+    } else if (fc === 5) {
+      setRawAddr('0x0000');
+      setRawValue('1');
+    } else if (fc === 6) {
+      setRawValue('0x0001');
+    } else {
+      setRawValue('0x0001, 2500');
+    }
   };
 
   const handleSendRaw = () => {
@@ -843,14 +853,21 @@ export function HmiWorkspace({
     let singleValue: number | undefined;
     let multiValues: number[] | undefined;
 
-    if (rawFunc === 3 || rawFunc === 4) {
+    if (rawFunc === 1 || rawFunc === 2) {
+      const q = parseUint16(rawValue);
+      if (!q.ok || q.value < 1 || q.value > 2000) {
+        setRawResult({ text: 'Количество бит должно быть от 1 до 2000.', isErr: true });
+        return;
+      }
+      quantity = q.value;
+    } else if (rawFunc === 3 || rawFunc === 4) {
       const q = parseUint16(rawValue);
       if (!q.ok || q.value < 1 || q.value > 125) {
         setRawResult({ text: 'Количество регистров должно быть от 1 до 125.', isErr: true });
         return;
       }
       quantity = q.value;
-    } else if (rawFunc === 6) {
+    } else if (rawFunc === 5 || rawFunc === 6) {
       const v = parseUint16(rawValue);
       if (!v.ok) {
         setRawResult({ text: `Значение: ${v.error}`, isErr: true });
@@ -901,7 +918,14 @@ export function HmiWorkspace({
     }
 
     let summary = '';
-    if (rawFunc === 3 || rawFunc === 4) {
+    if (rawFunc === 1 || rawFunc === 2) {
+      summary = (res.values ?? [])
+        .map(
+          (val, idx) =>
+            `[0x${(addrParsed.value + idx).toString(16).toUpperCase().padStart(4, '0')}]=${val ? '1(ON)' : '0(OFF)'}`
+        )
+        .join(', ');
+    } else if (rawFunc === 3 || rawFunc === 4) {
       summary = (res.values ?? [])
         .map(
           (val, idx) =>
@@ -911,6 +935,9 @@ export function HmiWorkspace({
               .padStart(4, '0')})`
         )
         .join(', ');
+    } else if (rawFunc === 5) {
+      const on = (singleValue ?? 0) !== 0;
+      summary = `Катушка [0x${addrParsed.value.toString(16).toUpperCase().padStart(4, '0')}] = ${on ? 'ВКЛ (0xFF00)' : 'ВЫКЛ (0x0000)'}`;
     } else if (rawFunc === 6) {
       const v = singleValue ?? 0;
       summary = `Записано [0x${addrParsed.value.toString(16).toUpperCase().padStart(4, '0')}] = ${v} (0x${v
@@ -2010,12 +2037,15 @@ export function HmiWorkspace({
                 <select
                   id="rawFunc"
                   value={rawFunc}
-                  onChange={(e) => handleRawFuncChange(Number(e.target.value) as 3 | 4 | 6 | 16)}
+                  onChange={(e) => handleRawFuncChange(Number(e.target.value) as 1 | 2 | 3 | 4 | 5 | 6 | 16)}
                   className="w-full rounded border border-[#2b3d58] bg-[#090e17] px-2.5 py-1.5 font-mono text-xs text-slate-100"
                 >
+                  <option value={1}>FC 01 — Read Coils (DO)</option>
+                  <option value={2}>FC 02 — Read Discrete (DI)</option>
                   <option value={3}>FC 03 — Read Holding</option>
-                  <option value={4}>FC 04 — Read Input</option>
-                  <option value={6}>FC 06 — Write Single</option>
+                  <option value={4}>FC 04 — Read Input (AI)</option>
+                  <option value={5}>FC 05 — Write Single Coil (DO)</option>
+                  <option value={6}>FC 06 — Write Single Reg</option>
                   <option value={16}>FC 16 — Write Multiple</option>
                 </select>
               </div>
@@ -2032,8 +2062,12 @@ export function HmiWorkspace({
               </div>
               <div>
                 <label htmlFor="rawValue" className="mb-1 block text-xs text-slate-400">
-                  {rawFunc === 3 || rawFunc === 4
+                  {rawFunc === 1 || rawFunc === 2
+                    ? 'Количество бит (каналов)'
+                    : rawFunc === 3 || rawFunc === 4
                     ? 'Количество регистров'
+                    : rawFunc === 5
+                    ? 'Состояние (1/0xFF00 = ВКЛ, 0 = ВЫКЛ)'
                     : rawFunc === 6
                     ? 'Значение (HEX/DEC)'
                     : 'Значения через запятую'}

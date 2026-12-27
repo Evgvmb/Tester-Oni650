@@ -28,7 +28,7 @@ interface Rs485ConnectionModalProps {
   onDisconnect: () => void;
   statusMsg: { text: string; tone: 'idle' | 'ok' | 'err' };
   simSnapshots: DeviceSnapshot[];
-  onLoadSimTemplate: (tpl: 'oni_a650' | 'sensor_lft2800' | 'warehouse_demo') => void;
+  onLoadSimTemplate: (tpl: 'oni_a650' | 'sensor_lft2800' | 'ebyte_m31' | 'warehouse_demo') => void;
   onImportSnapshots: (files: FileList) => void;
   onExportSnapshot: (slaveId: number | 'all') => void;
   onToggleSnapshotFlag: (slaveId: number, field: 'livePhysics' | 'singleWordOnly', val: boolean) => void;
@@ -437,10 +437,17 @@ export function Rs485ConnectionModal({
                   </button>
                   <button
                     type="button"
+                    onClick={() => onLoadSimTemplate('ebyte_m31')}
+                    className="rounded border border-[#2b3d58] bg-[#111c2d] px-2 py-1 text-[11px] font-medium text-slate-200 hover:border-sky-400/60"
+                  >
+                    + Модуль I/O Ebyte M31 (ID 1)
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onLoadSimTemplate('warehouse_demo')}
                     className="rounded border border-cyan-500/50 bg-cyan-950/40 px-2 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900/50"
                   >
-                    + Стенд склада (ID 2,3,4 + 10)
+                    + Стенд склада (ID 1,2,3,4,10)
                   </button>
                 </div>
 

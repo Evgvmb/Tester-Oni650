@@ -44,3 +44,70 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334663;
 }
+
+/* Industrial I/O Panel Animations (DO fluid/current stream, DI contact ripple, Relay coil glow) */
+@keyframes ioFlowDash {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ioDiRipple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes ioCoilPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.io-flow-stream {
+  stroke-dasharray: 12 10;
+  animation: ioFlowDash 0.85s linear infinite;
+}
+
+.io-flow-spark {
+  stroke-dasharray: 4 18;
+  animation: ioFlowDash 0.55s linear infinite;
+}
+
+.io-di-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ioDiRipple 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.io-di-stream {
+  stroke-dasharray: 8 8;
+  animation: ioFlowDash 0.75s linear infinite;
+}
+
+.io-coil-pulse {
+  animation: ioCoilPulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .io-flow-stream,
+  .io-flow-spark,
+  .io-di-ripple,
+  .io-di-stream,
+  .io-coil-pulse {
+    animation: none !important;
+  }
+}
+

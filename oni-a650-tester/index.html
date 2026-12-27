@@ -1895,6 +1895,413 @@
     color: #fecaca;
     font-size: 11.5px;
   }
+
+  /* === Панель модулей I/O (DO / DI / AI с промышленной анимацией) === */
+  .top-tabs .tab-link.io-tab.active {
+    color: #38bdf8;
+    border-bottom-color: #38bdf8;
+  }
+  .io-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .io-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #1e2d42;
+    background: #0d1523;
+  }
+  .io-summary-metrics {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-family: Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .io-summary-metrics strong { color: #f8fafc; }
+  .io-summary-metrics .m-do { color: #38bdf8; }
+  .io-summary-metrics .m-di { color: #34d399; }
+  .io-summary-metrics .m-ai { color: #fbbf24; }
+  .io-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .io-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+    letter-spacing: 0.02em;
+  }
+  .io-group-meta {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .io-grid-do {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .io-grid-di {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 10px;
+  }
+  .io-grid-ai {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 10px;
+  }
+
+  /* DO Relay Card with flowing water/current conduit */
+  .io-do-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #1f2e44;
+    background: linear-gradient(180deg, #111b2b 0%, #0b1220 100%);
+    transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease;
+    overflow: hidden;
+  }
+  .io-do-card.is-on {
+    border-color: rgba(56, 189, 248, 0.72);
+    background: linear-gradient(180deg, #0f2538 0%, #091625 100%);
+    box-shadow: 0 0 22px rgba(14, 165, 233, 0.18), inset 0 1px 0 rgba(125, 211, 252, 0.22);
+  }
+  .io-do-card.is-busy { opacity: 0.75; }
+  .io-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .io-ch-code {
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #94a3b8;
+    letter-spacing: 0.04em;
+  }
+  .io-do-card.is-on .io-ch-code { color: #7dd3fc; }
+  .io-addr-tag {
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    color: #64748b;
+  }
+  .io-name-input {
+    width: 100%;
+    padding: 3px 6px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.45);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.18s ease, background 0.18s ease;
+  }
+  .io-name-input:hover { border-color: #273a56; }
+  .io-name-input:focus { border-color: #38bdf8; background: #0a1220; }
+
+  .io-do-visual {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(30, 45, 66, 0.9);
+    background: #070d18;
+  }
+  .io-do-card.is-on .io-do-visual {
+    border-color: rgba(56, 189, 248, 0.35);
+    background: #05111f;
+  }
+  .io-relay-svg {
+    width: 54px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .io-relay-arm {
+    transform-origin: 14px 24px;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.25s ease;
+    transform: rotate(-22deg);
+  }
+  .io-do-card.is-on .io-relay-arm {
+    transform: rotate(0deg);
+  }
+  .io-relay-coil-glow {
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .io-do-card.is-on .io-relay-coil-glow {
+    opacity: 1;
+    animation: ioCoilPulse 1.8s ease-in-out infinite;
+  }
+  .io-pipe-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .io-pipe-svg {
+    width: 100%;
+    height: 18px;
+    display: block;
+  }
+  .io-flow-stream {
+    stroke-dasharray: 12 10;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .io-do-card.is-on .io-flow-stream {
+    opacity: 1;
+    animation: ioFlowDash 0.85s linear infinite;
+  }
+  .io-flow-spark {
+    stroke-dasharray: 4 18;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .io-do-card.is-on .io-flow-spark {
+    opacity: 0.95;
+    animation: ioFlowDash 0.55s linear infinite;
+  }
+  .io-state-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .io-state-text {
+    font-weight: 700;
+    color: #64748b;
+  }
+  .io-do-card.is-on .io-state-text { color: #38bdf8; }
+  .io-toggle-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid #2a3d5a;
+    background: #132034;
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  }
+  .io-toggle-btn:hover { background: #1a2d47; border-color: #38bdf8; }
+  .io-toggle-btn:active { transform: scale(0.98); }
+  .io-do-card.is-on .io-toggle-btn {
+    background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 100%);
+    border-color: #7dd3fc;
+    color: #031525;
+  }
+  .io-do-card.is-on .io-toggle-btn:hover {
+    background: linear-gradient(90deg, #0369a1 0%, #0284c7 100%);
+    color: #f0f9ff;
+  }
+
+  /* DI Discrete Input Card with glowing circuit contact & signal ripple */
+  .io-di-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid #1f2e44;
+    background: linear-gradient(180deg, #101927 0%, #0b111e 100%);
+    transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, background 0.25s ease;
+  }
+  .io-di-card.is-on {
+    border-color: rgba(52, 211, 153, 0.72);
+    background: linear-gradient(180deg, #0b2621 0%, #081718 100%);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(110, 231, 183, 0.2);
+  }
+  .io-di-card.is-sim { cursor: pointer; }
+  .io-di-card.is-sim:hover { border-color: #34d399; }
+  .io-di-visual {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(30, 45, 66, 0.9);
+    background: #070d18;
+  }
+  .io-di-card.is-on .io-di-visual {
+    border-color: rgba(52, 211, 153, 0.38);
+    background: #051615;
+  }
+  .io-di-svg {
+    width: 56px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .io-di-bridge {
+    transform-origin: 14px 22px;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.25s ease;
+    transform: rotate(-28deg);
+  }
+  .io-di-card.is-on .io-di-bridge {
+    transform: rotate(0deg);
+  }
+  .io-di-ripple {
+    transform-origin: 28px 22px;
+    opacity: 0;
+  }
+  .io-di-card.is-on .io-di-ripple {
+    animation: ioDiRipple 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+  .io-di-stream {
+    stroke-dasharray: 8 8;
+    opacity: 0;
+  }
+  .io-di-card.is-on .io-di-stream {
+    opacity: 1;
+    animation: ioFlowDash 0.75s linear infinite;
+  }
+  .io-di-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .io-di-status {
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+  }
+  .io-di-card.is-on .io-di-status { color: #34d399; }
+  .io-di-count {
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* AI Analog Input Gauge Card */
+  .io-ai-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #1f2e44;
+    background: linear-gradient(180deg, #111b2b 0%, #0b1220 100%);
+    transition: border-color 0.25s ease;
+  }
+  .io-ai-card.is-high {
+    border-color: rgba(245, 158, 11, 0.65);
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.12);
+  }
+  .io-ai-gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 0 0;
+  }
+  .io-ai-svg {
+    width: 176px;
+    height: 102px;
+    overflow: visible;
+  }
+  .io-ai-arc-fill {
+    transition: stroke-dashoffset 0.38s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.25s ease;
+  }
+  .io-ai-needle {
+    transform-origin: 90px 86px;
+    transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .io-ai-val-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: -6px;
+  }
+  .io-ai-val {
+    font-family: Consolas, monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+  .io-ai-unit {
+    font-size: 12px;
+    color: #38bdf8;
+    font-weight: 600;
+    margin-left: 4px;
+  }
+  .io-ai-raw {
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+  .io-ai-bar-track {
+    position: relative;
+    height: 7px;
+    border-radius: 4px;
+    background: #070d18;
+    border: 1px solid #1e2d42;
+    overflow: hidden;
+  }
+  .io-ai-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #0284c7 0%, #38bdf8 55%, #34d399 100%);
+    transition: width 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .io-ai-card.is-high .io-ai-bar-fill {
+    background: linear-gradient(90deg, #0ea5e9 0%, #f59e0b 75%, #ef4444 100%);
+  }
+
+  @keyframes ioFlowDash {
+    from { stroke-dashoffset: 44; }
+    to   { stroke-dashoffset: 0; }
+  }
+  @keyframes ioDiRipple {
+    0%   { opacity: 0.85; transform: scale(0.55); }
+    100% { opacity: 0; transform: scale(1.75); }
+  }
+  @keyframes ioCoilPulse {
+    0%, 100% { opacity: 0.45; }
+    50%      { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .io-flow-stream, .io-flow-spark, .io-di-ripple, .io-di-stream, .io-relay-coil-glow {
+      animation: none !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -1937,6 +2344,10 @@
       <button type="button" class="tab-link sensor-tab" id="tabSensorParams">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
         <span>Регистры датчика</span>
+      </button>
+      <button type="button" class="tab-link io-tab" id="tabIo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="10" r="1.5"/><circle cx="16" cy="10" r="1.5"/><path d="M7 15h10"/><path d="M12 4v16"/></svg>
+        <span>Модули I/O</span>
       </button>
       <button type="button" class="tab-link" id="tabScanner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
@@ -2357,10 +2768,13 @@
           <div class="field">
             <label for="rawFunc">Функция</label>
             <select id="rawFunc">
-              <option value="3">FC 03 — Read Holding</option>
-              <option value="4">FC 04 — Read Input</option>
-              <option value="6">FC 06 — Write Single</option>
-              <option value="16">FC 16 — Write Multiple</option>
+              <option value="1">FC 01 — Read Coils (DO)</option>
+              <option value="2">FC 02 — Read Discrete Inputs (DI)</option>
+              <option value="3" selected>FC 03 — Read Holding</option>
+              <option value="4">FC 04 — Read Input (AI)</option>
+              <option value="5">FC 05 — Write Single Coil (DO)</option>
+              <option value="6">FC 06 — Write Single Register</option>
+              <option value="16">FC 16 — Write Multiple Registers</option>
             </select>
           </div>
           <div class="field">
@@ -2719,6 +3133,174 @@
         </tbody>
       </table>
     </div>
+  </div>
+
+  <!-- Экран I/O: Интерактивная панель модулей ввода-вывода (DO / DI / AI) -->
+  <div class="workspace hidden" id="screenIo">
+    <aside class="sidebar">
+      <section class="section">
+        <div class="section-head">
+          <div class="section-title">Модуль ввода-вывода (I/O)</div>
+          <button type="button" class="btn-small" id="btnIoPollNow">Опросить</button>
+        </div>
+
+        <div class="field">
+          <label for="ioPreset">Пресет модуля</label>
+          <select id="ioPreset">
+            <option value="ebyte_m31">Ebyte M31-AAAX4440G (4 DI / 4 DO / 4 AI)</option>
+            <option value="oven_mk110">ОВЕН МК110-224.8Д.4Р (8 DI / 4 DO)</option>
+            <option value="oven_mu110">ОВЕН МУ110-8Р (8 DO реле)</option>
+            <option value="oven_mv110_8a">ОВЕН МВ110-8А (8 AI, Float32 CDAB)</option>
+            <option value="universal_8io">Универсальный I/O (8 DI / 8 DO / 4 AI)</option>
+          </select>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="ioSlaveId">Slave / Unit ID</label>
+            <input type="number" id="ioSlaveId" min="1" max="247" value="1" />
+          </div>
+          <div class="field">
+            <label for="ioPollInterval">Автоопрос</label>
+            <select id="ioPollInterval">
+              <option value="250">250 мс</option>
+              <option value="500" selected>500 мс</option>
+              <option value="1000">1 сек</option>
+              <option value="2000">2 сек</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:7px 9px;border-radius:7px;border:1px solid #1e2d42;background:#0a1220;">
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:#e2e8f0;cursor:pointer;margin:0;">
+            <input type="checkbox" id="ioAutoPoll" />
+            <span>Живой опрос DI / DO / AI</span>
+          </label>
+          <span class="io-addr-tag" id="ioLatencyBadge">— мс</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="ioDoCount">DO кол-во</label>
+            <input type="number" id="ioDoCount" min="0" max="16" value="4" />
+          </div>
+          <div class="field">
+            <label for="ioDiCount">DI кол-во</label>
+            <input type="number" id="ioDiCount" min="0" max="16" value="4" />
+          </div>
+          <div class="field">
+            <label for="ioAiCount">AI кол-во</label>
+            <input type="number" id="ioAiCount" min="0" max="8" value="4" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="ioDoStart">DO старт</label>
+            <input id="ioDoStart" value="0x0000" />
+          </div>
+          <div class="field">
+            <label for="ioDiStart">DI старт</label>
+            <input id="ioDiStart" value="0x0000" />
+          </div>
+          <div class="field">
+            <label for="ioAiStart">AI старт</label>
+            <input id="ioAiStart" value="0x0000" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="ioAiFunc">AI функция</label>
+            <select id="ioAiFunc">
+              <option value="04" selected>FC 04 (Input)</option>
+              <option value="03">FC 03 (Holding)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ioAiFormat">AI формат</label>
+            <select id="ioAiFormat">
+              <option value="UINT16" selected>UINT16</option>
+              <option value="INT16">INT16</option>
+              <option value="FLOAT32_ABCD">Float32 ABCD</option>
+              <option value="FLOAT32_CDAB">Float32 CDAB</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ioAiScale">Шкала аналоговых входов (AI)</label>
+          <select id="ioAiScale">
+            <option value="ma_0_20" selected>0 .. 20 мА (0..20000 raw)</option>
+            <option value="ma_4_20">4 .. 20 мА (4000..20000 raw)</option>
+            <option value="v_0_10">0 .. 10 В (0..10000 raw)</option>
+            <option value="pct_0_100">0 .. 100 % (0..1000 raw)</option>
+            <option value="float_direct">Прямое значение (Float / ОВЕН)</option>
+            <option value="raw_u16">Сырое число (raw 0..65535)</option>
+          </select>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+          <div class="grid-2" style="gap:6px;">
+            <button type="button" class="btn-primary" id="btnIoAllOn">Включить все DO</button>
+            <button type="button" class="btn-danger" id="btnIoAllOff">Отключить все DO</button>
+          </div>
+          <button type="button" class="btn-small" id="btnIoChaseTest" style="width:100%;padding:8px;">Бегущий тест реле (1 → N)</button>
+          <button type="button" class="btn-small" id="btnIoResetCounters" style="width:100%;">Сбросить счётчики DI</button>
+        </div>
+
+        <div class="diag-box" id="ioDiagBox" style="margin-top:10px;">Выберите пресет модуля I/O, подключитесь (TCP / RS-485 / Симулятор) и нажмите «Опросить» или включите «Живой опрос».</div>
+      </section>
+    </aside>
+
+    <main class="main io-stage">
+      <div class="io-summary-bar">
+        <div class="io-summary-metrics">
+          <span>Модуль: <strong id="ioBannerModel">Ebyte M31-AAAX4440G</strong></span>
+          <span>ID: <strong id="ioBannerId">1</strong></span>
+          <span class="m-do">DO активны: <strong id="ioCountDoOn">0 / 4</strong></span>
+          <span class="m-di">DI сработали: <strong id="ioCountDiOn">0 / 4</strong></span>
+          <span class="m-ai">AI каналов: <strong id="ioCountAi">4</strong></span>
+        </div>
+        <div class="io-addr-tag" id="ioLastPollText">Ожидание опроса</div>
+      </div>
+
+      <!-- Блок DO: Релейные выходы -->
+      <section class="section" id="ioSectionDo">
+        <div class="io-group-head">
+          <div class="io-group-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span>Дискретные выходы — Реле (DO)</span>
+          </div>
+          <div class="io-group-meta">FC 01 чтение · FC 05 запись (0xFF00 / 0x0000) · FC 15 группа</div>
+        </div>
+        <div class="io-grid-do" id="ioDoGrid"></div>
+      </section>
+
+      <!-- Блок DI: Дискретные входы -->
+      <section class="section" id="ioSectionDi">
+        <div class="io-group-head">
+          <div class="io-group-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+            <span>Дискретные входы — Контакты (DI)</span>
+          </div>
+          <div class="io-group-meta" id="ioDiHint">FC 02 — Read Discrete Inputs (в симуляторе клик по карточке имитирует сигнал)</div>
+        </div>
+        <div class="io-grid-di" id="ioDiGrid"></div>
+      </section>
+
+      <!-- Блок AI: Аналоговые входы -->
+      <section class="section" id="ioSectionAi">
+        <div class="io-group-head">
+          <div class="io-group-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+            <span>Аналоговые входы — Приборы (AI)</span>
+          </div>
+          <div class="io-group-meta" id="ioAiMeta">FC 04 — Input Registers · 0..20 мА</div>
+        </div>
+        <div class="io-grid-ai" id="ioAiGrid"></div>
+      </section>
+    </main>
   </div>
 
   <!-- Экран 4: Проверка Modbus-датчиков -->
@@ -3401,7 +3983,8 @@
           <div class="sim-toolbar">
             <button type="button" class="btn-small" id="btnSimTplOni">+ ONI A650 (ID 5)</button>
             <button type="button" class="btn-small" id="btnSimTplSensor">+ Датчик LFT2800 (ID 10)</button>
-            <button type="button" class="btn-small db-btn-accent" id="btnSimTplWarehouse">+ Стенд склада (ID 2,3,4 + 10)</button>
+            <button type="button" class="btn-small" id="btnSimTplEbyte">+ Модуль I/O Ebyte M31 (ID 1)</button>
+            <button type="button" class="btn-small db-btn-accent" id="btnSimTplWarehouse">+ Стенд склада (ID 1,2,3,4,10)</button>
           </div>
           <div class="sim-dev-list" id="simDeviceList">
             <div class="hint" style="padding:6px 4px;">Загрузка списка виртуальных устройств...</div>
@@ -4728,11 +5311,13 @@
     $('tabParams').classList.toggle('active', tab === 'params');
     $('tabSensors').classList.toggle('active', tab === 'sensors');
     $('tabSensorParams').classList.toggle('active', tab === 'sensor_params');
+    $('tabIo').classList.toggle('active', tab === 'io');
     $('tabScanner').classList.toggle('active', tab === 'scanner');
     $('screenHmi').classList.toggle('hidden', tab !== 'hmi');
     $('screenParams').classList.toggle('hidden', tab !== 'params');
     $('screenSensors').classList.toggle('hidden', tab !== 'sensors');
     $('screenSensorParams').classList.toggle('hidden', tab !== 'sensor_params');
+    $('screenIo').classList.toggle('hidden', tab !== 'io');
     $('screenScanner').classList.toggle('hidden', tab !== 'scanner');
     if (tab === 'sensors') {
       drawSensorTrendChart();
@@ -4741,12 +5326,16 @@
       const sid = parseInt($('sensorSlaveId').value, 10) || (sensorCfg && sensorCfg.slaveId) || 1;
       $('sensorParamSlaveId').value = String(sid);
     }
+    if (tab === 'io' && typeof renderIoCards === 'function') {
+      renderIoCards();
+    }
     if (typeof refreshSafetyBanners === 'function') refreshSafetyBanners();
   }
   $('tabHmi').addEventListener('click', () => switchTab('hmi'));
   $('tabParams').addEventListener('click', () => switchTab('params'));
   $('tabSensors').addEventListener('click', () => switchTab('sensors'));
   $('tabSensorParams').addEventListener('click', () => switchTab('sensor_params'));
+  $('tabIo').addEventListener('click', () => switchTab('io'));
   $('tabScanner').addEventListener('click', () => switchTab('scanner'));
   $('btnHmiJumpToSensors').addEventListener('click', () => switchTab('sensors'));
   $('btnVfdParamsJumpToSensor').addEventListener('click', () => switchTab('sensor_params'));
@@ -4950,7 +5539,9 @@
   // Ручной запрос
   $('rawFunc').addEventListener('change', () => {
     const fc = parseInt($('rawFunc').value, 10);
-    if (fc === 3 || fc === 4) { $('rawValueLabel').textContent = 'Количество регистров'; $('rawValue').value = '1'; }
+    if (fc === 1 || fc === 2) { $('rawValueLabel').textContent = 'Количество бит (каналов)'; $('rawAddr').value = '0x0000'; $('rawValue').value = '4'; }
+    else if (fc === 3 || fc === 4) { $('rawValueLabel').textContent = 'Количество регистров'; $('rawValue').value = '1'; }
+    else if (fc === 5) { $('rawValueLabel').textContent = 'Состояние (1 / 0xFF00 = ВКЛ, 0 = ВЫКЛ)'; $('rawAddr').value = '0x0000'; $('rawValue').value = '1'; }
     else if (fc === 6) { $('rawValueLabel').textContent = 'Значение (HEX/DEC)'; $('rawValue').value = '0x0001'; }
     else { $('rawValueLabel').textContent = 'Значения через запятую'; $('rawValue').value = '0x0001, 2500'; }
   });
@@ -8234,7 +8825,8 @@
   }
 
   $('btnSimTplOni').addEventListener('click', () => loadSimTemplate('oni_a650', 5, false));
-  $('btnSimTplSensor').addEventListener('click', () => loadSimTemplate('sensor_lft2800', 10, false));
+  $('btnSimTplSensor').addEventListener('click', () => loadSimTemplate('lft2800', 10, false));
+  $('btnSimTplEbyte').addEventListener('click', () => loadSimTemplate('ebyte_m31', 1, false));
   $('btnSimTplWarehouse').addEventListener('click', () => loadSimTemplate('warehouse_demo', 2, true));
   $('btnSimClearAll').addEventListener('click', async () => {
     const res = await api('/api/sim/devices/delete', { method: 'POST', body: JSON.stringify({ all: true }) });
@@ -8462,6 +9054,444 @@
     }, 1800);
   });
 
+  // === Контроллер панели модулей I/O (DO / DI / AI) ===
+  const IO_PRESETS = {
+    ebyte_m31: { name: 'Ebyte M31-AAAX4440G', slaveId: 1, doCount: 4, diCount: 4, aiCount: 4, doStart: '0x0000', diStart: '0x0000', aiStart: '0x0000', aiFunc: '04', aiFormat: 'UINT16', aiScale: 'ma_0_20' },
+    oven_mk110: { name: 'ОВЕН МК110-224.8Д.4Р', slaveId: 16, doCount: 4, diCount: 8, aiCount: 0, doStart: '0x0000', diStart: '0x0000', aiStart: '0x0000', aiFunc: '03', aiFormat: 'UINT16', aiScale: 'raw_u16' },
+    oven_mu110: { name: 'ОВЕН МУ110-8Р', slaveId: 16, doCount: 8, diCount: 0, aiCount: 0, doStart: '0x0000', diStart: '0x0000', aiStart: '0x0000', aiFunc: '03', aiFormat: 'UINT16', aiScale: 'raw_u16' },
+    oven_mv110_8a: { name: 'ОВЕН МВ110-8А', slaveId: 16, doCount: 0, diCount: 0, aiCount: 8, doStart: '0x0000', diStart: '0x0000', aiStart: '0x0004', aiFunc: '03', aiFormat: 'FLOAT32_CDAB', aiScale: 'float_direct' },
+    universal_8io: { name: 'Универсальный I/O (8/8/4)', slaveId: 1, doCount: 8, diCount: 8, aiCount: 4, doStart: '0x0000', diStart: '0x0000', aiStart: '0x0000', aiFunc: '04', aiFormat: 'UINT16', aiScale: 'ma_0_20' },
+  };
+  const IO_DEFAULT_DO_NAMES = ['Насос №1', 'Клапан воды', 'Вентилятор', 'Освещение', 'Нагрев', 'Клапан №2', 'Сирена', 'Резерв'];
+  const IO_DEFAULT_DI_NAMES = ['Датчик потока', 'Уровень MAX', 'Уровень MIN', 'Кнопка ПУСК', 'Авария/Стоп', 'Концевик 1', 'Концевик 2', 'Реле давления'];
+  const IO_DEFAULT_AI_NAMES = ['Давление линии', 'Уровень бака', 'Температура', 'Расход воды', 'Канал AI5', 'Канал AI6', 'Канал AI7', 'Канал AI8'];
+
+  let ioLabels = {};
+  try { ioLabels = JSON.parse(localStorage.getItem('modbus_io_channel_labels_v1') || '{}') || {}; } catch (_) { ioLabels = {}; }
+  function getIoLabel(type, idx) {
+    const key = `${type}_${idx}`;
+    if (ioLabels[key]) return ioLabels[key];
+    if (type === 'do') return IO_DEFAULT_DO_NAMES[idx] || `Реле DO_${idx + 1}`;
+    if (type === 'di') return IO_DEFAULT_DI_NAMES[idx] || `Вход DI_${idx + 1}`;
+    return IO_DEFAULT_AI_NAMES[idx] || `Аналог AI_${idx + 1}`;
+  }
+  function setIoLabel(type, idx, val) {
+    ioLabels[`${type}_${idx}`] = val.trim();
+    try { localStorage.setItem('modbus_io_channel_labels_v1', JSON.stringify(ioLabels)); } catch (_) {}
+  }
+
+  let ioState = {
+    doStates: [false, false, false, false],
+    diStates: [false, false, false, false],
+    diCounters: [0, 0, 0, 0],
+    aiRaw: [0, 0, 0, 0],
+    aiValues: [0, 0, 0, 0],
+    simMode: false,
+    pollTimer: null,
+    polling: false,
+    chaseTimer: null,
+    chaseIdx: 0,
+  };
+
+  function parseHexOrDec(str) {
+    const s = String(str || '0').trim();
+    if (/^0x/i.test(s)) return parseInt(s, 16) || 0;
+    return parseInt(s, 10) || 0;
+  }
+  function fmtHex4(n) {
+    return '0x' + ((n >>> 0) & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+  }
+  function setIoDiag(msg, kind) {
+    const box = $('ioDiagBox');
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'diag-box' + (kind === 'ok' ? ' ok' : kind === 'err' ? ' err' : '');
+  }
+  function getIoCfg() {
+    return {
+      preset: $('ioPreset').value,
+      slaveId: Math.max(1, Math.min(247, parseInt($('ioSlaveId').value, 10) || 1)),
+      doCount: Math.max(0, Math.min(16, parseInt($('ioDoCount').value, 10) || 0)),
+      diCount: Math.max(0, Math.min(16, parseInt($('ioDiCount').value, 10) || 0)),
+      aiCount: Math.max(0, Math.min(8, parseInt($('ioAiCount').value, 10) || 0)),
+      doStart: $('ioDoStart').value.trim() || '0x0000',
+      diStart: $('ioDiStart').value.trim() || '0x0000',
+      aiStart: $('ioAiStart').value.trim() || '0x0000',
+      aiFunc: $('ioAiFunc').value,
+      aiFormat: $('ioAiFormat').value,
+      aiScale: $('ioAiScale').value,
+    };
+  }
+  function scaleAiValue(rawVal, scaleMode) {
+    const v = Number(rawVal) || 0;
+    if (scaleMode === 'ma_0_20') {
+      const eng = v / 1000.0;
+      return { text: eng.toFixed(2), unit: 'мА', pct: Math.max(0, Math.min(100, (eng / 20) * 100)) };
+    }
+    if (scaleMode === 'ma_4_20') {
+      const ma = v / 1000.0;
+      const pct = Math.max(0, Math.min(100, ((ma - 4) / 16) * 100));
+      return { text: ma.toFixed(2), unit: 'мА', pct };
+    }
+    if (scaleMode === 'v_0_10') {
+      const eng = v / 1000.0;
+      return { text: eng.toFixed(2), unit: 'В', pct: Math.max(0, Math.min(100, (eng / 10) * 100)) };
+    }
+    if (scaleMode === 'pct_0_100') {
+      const eng = v / 10.0;
+      return { text: eng.toFixed(1), unit: '%', pct: Math.max(0, Math.min(100, eng)) };
+    }
+    if (scaleMode === 'float_direct') {
+      return { text: v.toFixed(2), unit: 'ед.', pct: Math.max(0, Math.min(100, Math.abs(v))) };
+    }
+    return { text: String(Math.round(v)), unit: 'raw', pct: Math.max(0, Math.min(100, (v / 65535) * 100)) };
+  }
+
+  function renderIoCards() {
+    const cfg = getIoCfg();
+    while (ioState.doStates.length < cfg.doCount) ioState.doStates.push(false);
+    while (ioState.diStates.length < cfg.diCount) ioState.diStates.push(false);
+    while (ioState.diCounters.length < cfg.diCount) ioState.diCounters.push(0);
+    while (ioState.aiRaw.length < cfg.aiCount) ioState.aiRaw.push(0);
+    while (ioState.aiValues.length < cfg.aiCount) ioState.aiValues.push(0);
+
+    const presetObj = IO_PRESETS[cfg.preset];
+    $('ioBannerModel').textContent = presetObj ? presetObj.name : cfg.preset;
+    $('ioBannerId').textContent = String(cfg.slaveId);
+    const doOnCnt = ioState.doStates.slice(0, cfg.doCount).filter(Boolean).length;
+    const diOnCnt = ioState.diStates.slice(0, cfg.diCount).filter(Boolean).length;
+    $('ioCountDoOn').textContent = `${doOnCnt} / ${cfg.doCount}`;
+    $('ioCountDiOn').textContent = `${diOnCnt} / ${cfg.diCount}`;
+    $('ioCountAi').textContent = String(cfg.aiCount);
+
+    $('ioSectionDo').classList.toggle('hidden', cfg.doCount === 0);
+    $('ioSectionDi').classList.toggle('hidden', cfg.diCount === 0);
+    $('ioSectionAi').classList.toggle('hidden', cfg.aiCount === 0);
+
+    const scaleLabels = { ma_0_20: '0..20 мА', ma_4_20: '4..20 мА', v_0_10: '0..10 В', pct_0_100: '0..100 %', float_direct: 'Float32', raw_u16: 'RAW' };
+    $('ioAiMeta').textContent = `FC ${cfg.aiFunc} · ${cfg.aiFormat} · ${scaleLabels[cfg.aiScale] || ''}`;
+
+    const doStartNum = parseHexOrDec(cfg.doStart);
+    const doGrid = $('ioDoGrid');
+    doGrid.innerHTML = '';
+    for (let i = 0; i < cfg.doCount; i++) {
+      const on = Boolean(ioState.doStates[i]);
+      const addr = doStartNum + i;
+      const card = document.createElement('div');
+      card.className = 'io-do-card' + (on ? ' is-on' : '');
+      card.innerHTML = `
+        <div class="io-card-top">
+          <span class="io-ch-code">DO_${i + 1}</span>
+          <span class="io-addr-tag">${fmtHex4(addr)} · FC05</span>
+        </div>
+        <input class="io-name-input" data-io-label="do" data-idx="${i}" value="${escapeHtml(getIoLabel('do', i))}" />
+        <div class="io-do-visual">
+          <svg class="io-relay-svg" viewBox="0 0 54 44" aria-hidden="true">
+            <rect class="io-relay-coil-glow" x="3" y="30" width="48" height="10" rx="4" fill="rgba(56,189,248,0.22)"/>
+            <rect x="6" y="32" width="42" height="6" rx="2" fill="${on ? '#0ea5e9' : '#1e293b'}" stroke="${on ? '#7dd3fc' : '#334155'}" stroke-width="1.2"/>
+            <line x1="2" y1="24" x2="14" y2="24" stroke="${on ? '#38bdf8' : '#475569'}" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="40" y1="24" x2="52" y2="24" stroke="${on ? '#38bdf8' : '#475569'}" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="14" cy="24" r="3" fill="${on ? '#7dd3fc' : '#475569'}"/>
+            <circle cx="40" cy="24" r="3" fill="${on ? '#7dd3fc' : '#475569'}"/>
+            <line class="io-relay-arm" x1="14" y1="24" x2="40" y2="24" stroke="${on ? '#38bdf8' : '#94a3b8'}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M27 29v-4" stroke="${on ? '#38bdf8' : '#334155'}" stroke-width="1.5" stroke-dasharray="2 2"/>
+          </svg>
+          <div class="io-pipe-wrap">
+            <svg class="io-pipe-svg" viewBox="0 0 120 18" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="3" width="120" height="12" rx="6" fill="#0d1829" stroke="${on ? '#0284c7' : '#25354c'}" stroke-width="1.2"/>
+              <line x1="6" y1="9" x2="114" y2="9" stroke="${on ? 'rgba(56,189,248,0.25)' : '#1a273a'}" stroke-width="6" stroke-linecap="round"/>
+              <line class="io-flow-stream" x1="6" y1="9" x2="114" y2="9" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+              <line class="io-flow-spark" x1="6" y1="9" x2="114" y2="9" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <div class="io-state-row">
+              <span class="io-state-text">${on ? 'ВКЛ · ПОТОК' : 'ВЫКЛ · СТОП'}</span>
+              <span class="io-addr-tag">${on ? '0xFF00' : '0x0000'}</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="io-toggle-btn" data-do-toggle="${i}">
+          <span>${on ? 'Отключить реле' : 'Включить реле'}</span>
+        </button>
+      `;
+      doGrid.appendChild(card);
+    }
+
+    const diStartNum = parseHexOrDec(cfg.diStart);
+    const diGrid = $('ioDiGrid');
+    diGrid.innerHTML = '';
+    for (let i = 0; i < cfg.diCount; i++) {
+      const on = Boolean(ioState.diStates[i]);
+      const addr = diStartNum + i;
+      const card = document.createElement('div');
+      card.className = 'io-di-card' + (on ? ' is-on' : '') + (ioState.simMode ? ' is-sim' : '');
+      if (ioState.simMode) card.setAttribute('data-di-sim-toggle', String(i));
+      card.innerHTML = `
+        <div class="io-card-top">
+          <span class="io-ch-code" style="color:${on ? '#6ee7b7' : '#94a3b8'}">DI_${i + 1}</span>
+          <span class="io-addr-tag">${fmtHex4(addr)} · FC02</span>
+        </div>
+        <input class="io-name-input" data-io-label="di" data-idx="${i}" value="${escapeHtml(getIoLabel('di', i))}" />
+        <div class="io-di-visual">
+          <svg class="io-di-svg" viewBox="0 0 56 44" aria-hidden="true">
+            <circle class="io-di-ripple" cx="28" cy="22" r="14" fill="none" stroke="#34d399" stroke-width="2"/>
+            <line x1="2" y1="22" x2="14" y2="22" stroke="${on ? '#34d399' : '#475569'}" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="42" y1="22" x2="54" y2="22" stroke="${on ? '#34d399' : '#475569'}" stroke-width="2.4" stroke-linecap="round"/>
+            <line class="io-di-stream" x1="2" y1="22" x2="54" y2="22" stroke="#a7f3d0" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="14" cy="22" r="3" fill="${on ? '#6ee7b7' : '#475569'}"/>
+            <circle cx="42" cy="22" r="3" fill="${on ? '#6ee7b7' : '#475569'}"/>
+            <line class="io-di-bridge" x1="14" y1="22" x2="42" y2="22" stroke="${on ? '#34d399' : '#94a3b8'}" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+          <div class="io-di-info">
+            <div class="io-di-status">${on ? 'АКТИВЕН · 1' : 'РАЗОМКНУТ · 0'}</div>
+            <div class="io-di-count">Срабатываний: ${ioState.diCounters[i] || 0}</div>
+          </div>
+        </div>
+      `;
+      diGrid.appendChild(card);
+    }
+
+    const aiStartNum = parseHexOrDec(cfg.aiStart);
+    const aiGrid = $('ioAiGrid');
+    aiGrid.innerHTML = '';
+    const arcLen = 219.91; // pi * 70
+    for (let i = 0; i < cfg.aiCount; i++) {
+      const raw = ioState.aiRaw[i] || 0;
+      const val = ioState.aiValues[i] || 0;
+      const sc = scaleAiValue(val, cfg.aiScale);
+      const isHigh = sc.pct >= 82;
+      const offset = arcLen * (1 - sc.pct / 100);
+      const angleDeg = -90 + (sc.pct / 100) * 180;
+      const addrStep = (cfg.aiFormat === 'FLOAT32_ABCD' || cfg.aiFormat === 'FLOAT32_CDAB') ? 2 : 1;
+      const addr = aiStartNum + i * addrStep;
+      const strokeColor = isHigh ? '#f59e0b' : (sc.pct >= 45 ? '#34d399' : '#38bdf8');
+      const card = document.createElement('div');
+      card.className = 'io-ai-card' + (isHigh ? ' is-high' : '');
+      card.innerHTML = `
+        <div class="io-card-top">
+          <span class="io-ch-code" style="color:#fbbf24">AI_${i + 1}</span>
+          <span class="io-addr-tag">${fmtHex4(addr)} · FC${cfg.aiFunc}</span>
+        </div>
+        <input class="io-name-input" data-io-label="ai" data-idx="${i}" value="${escapeHtml(getIoLabel('ai', i))}" />
+        <div class="io-ai-gauge-wrap">
+          <svg class="io-ai-svg" viewBox="0 0 180 102" aria-hidden="true">
+            <path d="M 20 86 A 70 70 0 0 1 160 86" fill="none" stroke="#1b293e" stroke-width="11" stroke-linecap="round"/>
+            <path class="io-ai-arc-fill" d="M 20 86 A 70 70 0 0 1 160 86" fill="none" stroke="${strokeColor}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${arcLen}" stroke-dashoffset="${offset.toFixed(1)}"/>
+            <g class="io-ai-needle" style="transform:rotate(${angleDeg.toFixed(1)}deg)">
+              <line x1="90" y1="86" x2="90" y2="26" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="90" cy="86" r="5" fill="${strokeColor}" stroke="#0b1220" stroke-width="2"/>
+            </g>
+            <text x="18" y="99" fill="#64748b" font-family="Consolas,monospace" font-size="9">0%</text>
+            <text x="82" y="13" fill="#64748b" font-family="Consolas,monospace" font-size="9">50%</text>
+            <text x="144" y="99" fill="#64748b" font-family="Consolas,monospace" font-size="9">100%</text>
+          </svg>
+        </div>
+        <div class="io-ai-val-row">
+          <div><span class="io-ai-val">${sc.text}</span><span class="io-ai-unit">${sc.unit}</span></div>
+          <div class="io-ai-raw">${Math.round(sc.pct)}% · ${fmtHex4(raw)}</div>
+        </div>
+        <div class="io-ai-bar-track"><div class="io-ai-bar-fill" style="width:${sc.pct.toFixed(1)}%"></div></div>
+      `;
+      aiGrid.appendChild(card);
+    }
+
+    // Bind label inputs & toggle buttons
+    document.querySelectorAll('#screenIo [data-io-label]').forEach((inp) => {
+      inp.addEventListener('click', (e) => e.stopPropagation());
+      inp.addEventListener('change', (e) => {
+        setIoLabel(e.target.dataset.ioLabel, parseInt(e.target.dataset.idx, 10), e.target.value);
+      });
+    });
+    document.querySelectorAll('#screenIo [data-do-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleIoCoil(parseInt(btn.dataset.doToggle, 10)));
+    });
+    document.querySelectorAll('#screenIo [data-di-sim-toggle]').forEach((card) => {
+      card.addEventListener('click', () => toggleSimDi(parseInt(card.dataset.diSimToggle, 10)));
+    });
+  }
+
+  async function pollIoModule() {
+    if (ioState.polling) return;
+    if (!isConnected) {
+      setIoDiag('Нет подключения. Откройте «RS-485 / TCP» и подключитесь к модулю или запустите Симулятор.', 'err');
+      return;
+    }
+    ioState.polling = true;
+    try {
+      const cfg = getIoCfg();
+      const res = await api('/api/io/poll', {
+        method: 'POST',
+        body: JSON.stringify({
+          slaveId: cfg.slaveId,
+          diStart: cfg.diStart,
+          diCount: cfg.diCount,
+          doStart: cfg.doStart,
+          doCount: cfg.doCount,
+          aiFunc: cfg.aiFunc,
+          aiStart: cfg.aiStart,
+          aiCount: cfg.aiCount,
+          aiFormat: cfg.aiFormat,
+        }),
+      });
+      if (res) {
+        ioState.simMode = Boolean(res.simMode);
+        if (res.doOk && Array.isArray(res.do)) ioState.doStates = res.do.slice();
+        if (res.diOk && Array.isArray(res.di)) {
+          res.di.forEach((v, idx) => {
+            if (v && !ioState.diStates[idx]) ioState.diCounters[idx] = (ioState.diCounters[idx] || 0) + 1;
+          });
+          ioState.diStates = res.di.slice();
+        }
+        if (res.aiOk && Array.isArray(res.aiValues)) {
+          ioState.aiValues = res.aiValues.slice();
+          ioState.aiRaw = Array.isArray(res.aiRaw) ? res.aiRaw.slice() : res.aiValues.map((x) => Math.round(x));
+        }
+        $('ioLatencyBadge').textContent = `${res.latencyMs != null ? res.latencyMs : '—'} мс`;
+        $('ioLastPollText').textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}`;
+        if (res.ok) {
+          setIoDiag(res.error ? `Частичный опрос (${res.latencyMs} мс): ${res.error}` : `Опрос I/O выполнен успешно (${res.latencyMs} мс).`, res.error ? '' : 'ok');
+        } else {
+          setIoDiag(res.error || 'Модуль I/O не ответил на запрос.', 'err');
+        }
+        renderIoCards();
+      }
+    } finally {
+      ioState.polling = false;
+    }
+  }
+
+  async function toggleIoCoil(idx) {
+    if (!isConnected) { setIoDiag('Нет подключения к модулю.', 'err'); return; }
+    const cfg = getIoCfg();
+    const addr = parseHexOrDec(cfg.doStart) + idx;
+    const nextState = !ioState.doStates[idx];
+    const res = await api('/api/io/write-coil', {
+      method: 'POST',
+      body: JSON.stringify({ slaveId: cfg.slaveId, addr, state: nextState }),
+    });
+    if (res && res.ok) {
+      ioState.doStates[idx] = nextState;
+      $('ioLatencyBadge').textContent = `${res.latencyMs} мс`;
+      setIoDiag(`DO_${idx + 1} (${fmtHex4(addr)}) → ${nextState ? 'ВКЛ (0xFF00)' : 'ВЫКЛ (0x0000)'} за ${res.latencyMs} мс.`, 'ok');
+      renderIoCards();
+    } else {
+      setIoDiag((res && res.error) || 'Ошибка записи катушки FC 05.', 'err');
+    }
+  }
+
+  async function setAllIoCoils(stateBool) {
+    if (!isConnected) { setIoDiag('Нет подключения к модулю.', 'err'); return; }
+    stopIoChase();
+    const cfg = getIoCfg();
+    if (cfg.doCount <= 0) return;
+    const states = Array.from({ length: cfg.doCount }, () => Boolean(stateBool));
+    const res = await api('/api/io/write-all-coils', {
+      method: 'POST',
+      body: JSON.stringify({ slaveId: cfg.slaveId, startAddr: parseHexOrDec(cfg.doStart), states }),
+    });
+    if (res && res.ok) {
+      ioState.doStates = states;
+      $('ioLatencyBadge').textContent = `${res.latencyMs} мс`;
+      setIoDiag(stateBool ? `Все ${cfg.doCount} реле DO включены (${res.latencyMs} мс).` : `Все ${cfg.doCount} реле DO отключены (${res.latencyMs} мс).`, 'ok');
+      renderIoCards();
+    } else {
+      setIoDiag((res && res.error) || 'Ошибка групповой записи DO.', 'err');
+    }
+  }
+
+  async function toggleSimDi(idx) {
+    if (!ioState.simMode) return;
+    const cfg = getIoCfg();
+    const addr = parseHexOrDec(cfg.diStart) + idx;
+    const res = await api('/api/sim/io/toggle-di', {
+      method: 'POST',
+      body: JSON.stringify({ slaveId: cfg.slaveId, addr }),
+    });
+    if (res && res.ok) {
+      await pollIoModule();
+    }
+  }
+
+  function stopIoChase() {
+    if (ioState.chaseTimer) {
+      clearInterval(ioState.chaseTimer);
+      ioState.chaseTimer = null;
+      $('btnIoChaseTest').textContent = 'Бегущий тест реле (1 → N)';
+    }
+  }
+
+  function startStopIoChase() {
+    if (ioState.chaseTimer) {
+      stopIoChase();
+      return;
+    }
+    const cfg = getIoCfg();
+    if (!isConnected || cfg.doCount <= 0) {
+      setIoDiag('Подключите модуль с каналами DO для запуска бегущего теста.', 'err');
+      return;
+    }
+    ioState.chaseIdx = 0;
+    $('btnIoChaseTest').textContent = 'Остановить бегущий тест';
+    const step = async () => {
+      const curCfg = getIoCfg();
+      if (!isConnected || curCfg.doCount <= 0) { stopIoChase(); return; }
+      const states = Array.from({ length: curCfg.doCount }, (_, i) => i === (ioState.chaseIdx % curCfg.doCount));
+      const res = await api('/api/io/write-all-coils', {
+        method: 'POST',
+        body: JSON.stringify({ slaveId: curCfg.slaveId, startAddr: parseHexOrDec(curCfg.doStart), states }),
+      });
+      if (res && res.ok) {
+        ioState.doStates = states;
+        renderIoCards();
+      }
+      ioState.chaseIdx = (ioState.chaseIdx + 1) % curCfg.doCount;
+    };
+    step();
+    ioState.chaseTimer = setInterval(step, 650);
+  }
+
+  function syncIoAutoPoll() {
+    if (ioState.pollTimer) { clearInterval(ioState.pollTimer); ioState.pollTimer = null; }
+    if ($('ioAutoPoll').checked) {
+      const ms = Math.max(200, parseInt($('ioPollInterval').value, 10) || 500);
+      pollIoModule();
+      ioState.pollTimer = setInterval(pollIoModule, ms);
+    }
+  }
+
+  function applyIoPreset(key) {
+    const p = IO_PRESETS[key];
+    if (!p) return;
+    $('ioSlaveId').value = String(p.slaveId);
+    $('ioDoCount').value = String(p.doCount);
+    $('ioDiCount').value = String(p.diCount);
+    $('ioAiCount').value = String(p.aiCount);
+    $('ioDoStart').value = p.doStart;
+    $('ioDiStart').value = p.diStart;
+    $('ioAiStart').value = p.aiStart;
+    $('ioAiFunc').value = p.aiFunc;
+    $('ioAiFormat').value = p.aiFormat;
+    $('ioAiScale').value = p.aiScale;
+    renderIoCards();
+  }
+
+  function initIoPanel() {
+    $('ioPreset').addEventListener('change', () => applyIoPreset($('ioPreset').value));
+    ['ioSlaveId', 'ioDoCount', 'ioDiCount', 'ioAiCount', 'ioDoStart', 'ioDiStart', 'ioAiStart', 'ioAiFunc', 'ioAiFormat', 'ioAiScale'].forEach((id) => {
+      $(id).addEventListener('change', renderIoCards);
+    });
+    $('btnIoPollNow').addEventListener('click', pollIoModule);
+    $('ioAutoPoll').addEventListener('change', syncIoAutoPoll);
+    $('ioPollInterval').addEventListener('change', syncIoAutoPoll);
+    $('btnIoAllOn').addEventListener('click', () => setAllIoCoils(true));
+    $('btnIoAllOff').addEventListener('click', () => setAllIoCoils(false));
+    $('btnIoChaseTest').addEventListener('click', startStopIoChase);
+    $('btnIoResetCounters').addEventListener('click', () => {
+      ioState.diCounters = ioState.diCounters.map(() => 0);
+      renderIoCards();
+    });
+    renderIoCards();
+  }
+
   // Инициализация
   (async function init() {
     initDialTicks();
@@ -8471,6 +9501,7 @@
     initSensorGaugeTicks();
     applySensorConfigToForm();
     drawSensorTrendChart();
+    initIoPanel();
     startVisualAnimationLoop();
     startLogStream();
     await refreshPorts();

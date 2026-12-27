@@ -866,6 +866,8 @@ export interface VirtualVfdState {
   setpointHz: number;
   actualHz: number;
   registers: Map<number, number>;
+  coils?: Map<number, boolean>;
+  discrete?: Map<number, boolean>;
   livePhysics?: boolean;
   singleWordOnly?: boolean;
   exceptions?: Record<string, number>;
@@ -1018,7 +1020,7 @@ export function simulateModbusExchange(params: {
   slaveId: number;
   expectedSlaveId?: number;
   strictMap?: boolean;
-  funcCode: 3 | 4 | 5 | 6 | 16;
+  funcCode: 1 | 2 | 3 | 4 | 5 | 6 | 16;
   address: number;
   quantity?: number;
   singleValue?: number;
@@ -1036,11 +1038,11 @@ export function simulateModbusExchange(params: {
   }
 
   let txBody: number[] = [];
-  if (funcCode === 3 || funcCode === 4) {
+  if (funcCode === 1 || funcCode === 2 || funcCode === 3 || funcCode === 4) {
     const qty = params.quantity ?? 1;
     txBody = [slaveId, funcCode, ...u16ToBytes(address), ...u16ToBytes(qty)];
   } else if (funcCode === 5 || funcCode === 6) {
-    const val = params.singleValue ?? 0;
+    const val = funcCode === 5 ? ((params.singleValue ?? 0) !== 0 ? 0xff00 : 0x0000) : (params.singleValue ?? 0);
     txBody = [slaveId, funcCode, ...u16ToBytes(address), ...u16ToBytes(val)];
   } else {
     const vals = params.multiValues ?? [];
@@ -1080,7 +1082,18 @@ export function simulateModbusExchange(params: {
   let rxBody: number[] = [];
   let values: number[] = [];
 
-  if (funcCode === 3 || funcCode === 4) {
+  if (funcCode === 1 || funcCode === 2) {
+    const qty = Math.max(1, Math.min(2000, params.quantity ?? 4));
+    const byteCnt = Math.ceil(qty / 8);
+    const packed = new Array<number>(byteCnt).fill(0);
+    const bitMap = funcCode === 1 ? vfd.coils : vfd.discrete;
+    for (let i = 0; i < qty; i++) {
+      const bit = bitMap?.get(address + i) ?? (funcCode === 2 && i % 2 === 0);
+      values.push(bit ? 1 : 0);
+      if (bit) packed[Math.floor(i / 8)] |= 1 << (i % 8);
+    }
+    rxBody = [slaveId, funcCode, byteCnt, ...packed];
+  } else if (funcCode === 3 || funcCode === 4) {
     const qty = params.quantity ?? 1;
     if (vfd.singleWordOnly && qty > 1) {
       const rxFrame = withCrc([slaveId, funcCode | 0x80, 0x03]);
@@ -1135,6 +1148,8 @@ export function simulateModbusExchange(params: {
   } else if (funcCode === 5) {
     const val = params.singleValue ?? 0;
     const coilOn = val !== 0;
+    if (!vfd.coils) vfd.coils = new Map<number, boolean>();
+    vfd.coils.set(address, coilOn);
     if (vfd.livePhysics !== false) {
       const cmdAddrParsed = parseUint16(regMap.cmdAddr);
       if (cmdAddrParsed.ok && address === cmdAddrParsed.value) {
@@ -1627,3 +1642,206 @@ export function simulateSensorExchange(params: {
 
   return { ok: true, txFrame, rxFrame, values, latencyMs };
 }
+
+// --- Симуляция модулей ввода-вывода Modbus (Ebyte M31 / ОВЕН МК110 / МУ110 / МВ110) ---
+
+export interface VirtualIoModuleState {
+  slaveId: number;
+  doStates: boolean[];
+  diStates: boolean[];
+  aiBaseRaw: number[];
+}
+
+export function createInitialVirtualIoModule(slaveId = 1): VirtualIoModuleState {
+  return {
+    slaveId,
+    doStates: [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    diStates: [true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    aiBaseRaw: [12450, 8320, 16180, 4560, 10200, 14800, 6100, 18400],
+  };
+}
+
+export interface SimIoPollResult {
+  ok: boolean;
+  di: boolean[];
+  do: boolean[];
+  aiRaw: number[];
+  aiValues: number[];
+  latencyMs: number;
+  logs: Array<{ kind: 'TX' | 'RX' | 'INFO' | 'ERR'; text: string }>;
+  error?: string;
+}
+
+export function simulateIoPoll(params: {
+  io: VirtualIoModuleState;
+  slaveId: number;
+  doStart: number;
+  doCount: number;
+  diStart: number;
+  diCount: number;
+  aiStart: number;
+  aiCount: number;
+  aiFunc: '03' | '04';
+  aiFormat: 'UINT16' | 'INT16' | 'FLOAT32_ABCD' | 'FLOAT32_CDAB';
+  faultMode: FaultMode;
+  timeoutMs: number;
+}): SimIoPollResult {
+  const { io, slaveId, doStart, doCount, diStart, diCount, aiStart, aiCount, aiFunc, aiFormat, faultMode, timeoutMs } = params;
+  const logs: Array<{ kind: 'TX' | 'RX' | 'INFO' | 'ERR'; text: string }> = [];
+
+  if (faultMode === 'timeout') {
+    const tx = withCrc([slaveId, 0x01, ...u16ToBytes(doStart), ...u16ToBytes(Math.max(1, doCount))]);
+    logs.push({ kind: 'TX', text: bytesToHex(tx) });
+    logs.push({ kind: 'ERR', text: `I/O опрос ID=${slaveId}: Таймаут (${timeoutMs} мс)` });
+    return { ok: false, di: [], do: [], aiRaw: [], aiValues: [], latencyMs: timeoutMs, logs, error: `Таймаут ответа (${timeoutMs} мс)` };
+  }
+
+  const latencyMs = 3 + Math.floor(Math.random() * 6);
+  const diOut: boolean[] = [];
+  const doOut: boolean[] = [];
+  const aiRaw: number[] = [];
+  const aiValues: number[] = [];
+
+  if (doCount > 0) {
+    const tx = withCrc([slaveId, 0x01, ...u16ToBytes(doStart), ...u16ToBytes(doCount)]);
+    const byteCnt = Math.ceil(doCount / 8);
+    const packed = new Array<number>(byteCnt).fill(0);
+    for (let i = 0; i < doCount; i++) {
+      const on = Boolean(io.doStates[i]);
+      doOut.push(on);
+      if (on) packed[Math.floor(i / 8)] |= 1 << (i % 8);
+    }
+    const rx = withCrc([slaveId, 0x01, byteCnt, ...packed]);
+    logs.push({ kind: 'TX', text: bytesToHex(tx) });
+    logs.push({ kind: 'RX', text: bytesToHex(rx) });
+  }
+
+  if (diCount > 0) {
+    const tx = withCrc([slaveId, 0x02, ...u16ToBytes(diStart), ...u16ToBytes(diCount)]);
+    const byteCnt = Math.ceil(diCount / 8);
+    const packed = new Array<number>(byteCnt).fill(0);
+    for (let i = 0; i < diCount; i++) {
+      const on = Boolean(io.diStates[i]);
+      diOut.push(on);
+      if (on) packed[Math.floor(i / 8)] |= 1 << (i % 8);
+    }
+    const rx = withCrc([slaveId, 0x02, byteCnt, ...packed]);
+    logs.push({ kind: 'TX', text: bytesToHex(tx) });
+    logs.push({ kind: 'RX', text: bytesToHex(rx) });
+  }
+
+  if (aiCount > 0) {
+    const fc = aiFunc === '03' ? 0x03 : 0x04;
+    const isFloat = aiFormat === 'FLOAT32_ABCD' || aiFormat === 'FLOAT32_CDAB';
+    const qty = isFloat ? aiCount * 2 : aiCount;
+    const tx = withCrc([slaveId, fc, ...u16ToBytes(aiStart), ...u16ToBytes(qty)]);
+    const rxBody: number[] = [slaveId, fc, qty * 2];
+    const tSec = Date.now() / 1000;
+
+    for (let ch = 0; ch < aiCount; ch++) {
+      const base = io.aiBaseRaw[ch] ?? 9500;
+      const doBoost = io.doStates[ch] ? 1650 : 0;
+      const liveRaw = Math.max(0, Math.min(20000, Math.round(base + doBoost + Math.sin(tSec * 0.85 + ch * 1.4) * 520)));
+      if (isFloat) {
+        const eng = liveRaw / 1000;
+        const [r0, r1] = float32ToRegs(eng, aiFormat === 'FLOAT32_CDAB');
+        rxBody.push(...u16ToBytes(r0), ...u16ToBytes(r1));
+        aiRaw.push(r0);
+        aiValues.push(eng);
+      } else {
+        rxBody.push(...u16ToBytes(liveRaw));
+        aiRaw.push(liveRaw);
+        aiValues.push(aiFormat === 'INT16' && liveRaw >= 0x8000 ? liveRaw - 0x10000 : liveRaw);
+      }
+    }
+    const rx = withCrc(rxBody);
+    logs.push({ kind: 'TX', text: bytesToHex(tx) });
+    logs.push({ kind: 'RX', text: bytesToHex(rx) });
+  }
+
+  return { ok: true, di: diOut, do: doOut, aiRaw, aiValues, latencyMs, logs };
+}
+
+export function simulateIoWriteCoil(params: {
+  io: VirtualIoModuleState;
+  slaveId: number;
+  startAddr: number;
+  index: number;
+  state: boolean;
+  faultMode: FaultMode;
+  timeoutMs: number;
+}): { ok: boolean; latencyMs: number; logs: Array<{ kind: 'TX' | 'RX' | 'INFO' | 'ERR'; text: string }>; error?: string } {
+  const { io, slaveId, startAddr, index, state, faultMode, timeoutMs } = params;
+  const addr = (startAddr + index) & 0xffff;
+  const val = state ? 0xff00 : 0x0000;
+  const tx = withCrc([slaveId, 0x05, ...u16ToBytes(addr), ...u16ToBytes(val)]);
+  if (faultMode === 'timeout') {
+    return {
+      ok: false,
+      latencyMs: timeoutMs,
+      logs: [
+        { kind: 'TX', text: bytesToHex(tx) },
+        { kind: 'ERR', text: `I/O DO_${index + 1} (FC05): Таймаут (${timeoutMs} мс)` },
+      ],
+      error: `Таймаут ответа (${timeoutMs} мс)`,
+    };
+  }
+  io.doStates[index] = state;
+  const rx = withCrc([slaveId, 0x05, ...u16ToBytes(addr), ...u16ToBytes(val)]);
+  const latencyMs = 2 + Math.floor(Math.random() * 4);
+  return {
+    ok: true,
+    latencyMs,
+    logs: [
+      { kind: 'TX', text: bytesToHex(tx) },
+      { kind: 'RX', text: bytesToHex(rx) },
+      {
+        kind: 'INFO',
+        text: `I/O DO_${index + 1} [ID ${slaveId}, 0x${addr.toString(16).toUpperCase().padStart(4, '0')}] → ${state ? 'ВКЛ (0xFF00)' : 'ВЫКЛ (0x0000)'} (${latencyMs} мс)`,
+      },
+    ],
+  };
+}
+
+export function simulateIoWriteAllCoils(params: {
+  io: VirtualIoModuleState;
+  slaveId: number;
+  startAddr: number;
+  states: boolean[];
+  faultMode: FaultMode;
+  timeoutMs: number;
+}): { ok: boolean; latencyMs: number; logs: Array<{ kind: 'TX' | 'RX' | 'INFO' | 'ERR'; text: string }>; error?: string } {
+  const { io, slaveId, startAddr, states, faultMode, timeoutMs } = params;
+  const byteCnt = Math.ceil(states.length / 8);
+  const packed = new Array<number>(byteCnt).fill(0);
+  states.forEach((on, i) => {
+    if (on) packed[Math.floor(i / 8)] |= 1 << (i % 8);
+  });
+  const tx = withCrc([slaveId, 0x0f, ...u16ToBytes(startAddr), ...u16ToBytes(states.length), byteCnt, ...packed]);
+  if (faultMode === 'timeout') {
+    return {
+      ok: false,
+      latencyMs: timeoutMs,
+      logs: [
+        { kind: 'TX', text: bytesToHex(tx) },
+        { kind: 'ERR', text: `I/O FC 15 (Write Multiple Coils): Таймаут (${timeoutMs} мс)` },
+      ],
+      error: `Таймаут ответа (${timeoutMs} мс)`,
+    };
+  }
+  states.forEach((on, i) => {
+    io.doStates[i] = on;
+  });
+  const rx = withCrc([slaveId, 0x0f, ...u16ToBytes(startAddr), ...u16ToBytes(states.length)]);
+  const latencyMs = 3 + Math.floor(Math.random() * 5);
+  return {
+    ok: true,
+    latencyMs,
+    logs: [
+      { kind: 'TX', text: bytesToHex(tx) },
+      { kind: 'RX', text: bytesToHex(rx) },
+      { kind: 'INFO', text: `I/O FC 15: записано ${states.length} реле DO [ID ${slaveId}] (${latencyMs} мс)` },
+    ],
+  };
+}
+

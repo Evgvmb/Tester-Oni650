@@ -1,4 +1,4 @@
-const CACHE_NAME = 'modbus-vfd-lab-pwa-v6';
+const CACHE_NAME = 'modbus-vfd-lab-pwa-v7';
 
 const PRECACHE_URLS = [
   './',

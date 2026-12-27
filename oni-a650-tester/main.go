@@ -2667,28 +2667,58 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 		}
 		ms := time.Since(start).Milliseconds()
 
-		a.setSlaveIDLocked(origID)
-		a.setTimeoutLocked(origTimeout)
+		var mbErr *modbus.ModbusError
+		hitOk := err == nil && len(raw) >= 2
+		hitExc := !hitOk && errors.As(err, &mbErr)
+
+		var rec recognitionResult
+		if hitOk || hitExc {
+			curBaud := a.cfg.BaudRate
+			a.scanMu.Lock()
+			a.scanState.CurrentLabel = fmt.Sprintf("Распознавание ID %d...", id)
+			a.scanMu.Unlock()
+			a.setSlaveIDLocked(origID)
+			a.setTimeoutLocked(origTimeout)
+			rec = a.identifySlaveLocked(byte(id), curBaud, "any")
+		} else {
+			a.setSlaveIDLocked(origID)
+			a.setTimeoutLocked(origTimeout)
+		}
 		a.mu.Unlock()
 
-		var mbErr *modbus.ModbusError
-		if err == nil && len(raw) >= 2 {
+		if hitOk {
 			v := binary.BigEndian.Uint16(raw[:2])
 			a.scanMu.Lock()
 			a.scanState.SlaveResults = append(a.scanState.SlaveResults, ScanSlaveItem{
-				SlaveID:     byte(id),
-				LatencyMs:   ms,
-				Status:      "Ответил (OK)",
-				SampleValue: fmt.Sprintf("%d (0x%04X)", v, v),
+				SlaveID:             byte(id),
+				LatencyMs:           ms,
+				Status:              "Ответил (OK)",
+				SampleValue:         fmt.Sprintf("%d (0x%04X)", v, v),
+				RecognizedKind:      rec.Kind,
+				RecognizedProfileID: rec.ProfileID,
+				RecognizedName:      rec.Name,
+				Confidence:          rec.Score,
+				IdSource:            rec.Source,
+				DeviceVendor:        rec.Vendor,
+				DeviceProduct:       rec.Product,
+				DeviceRevision:      rec.Revision,
 			})
 			a.scanMu.Unlock()
-		} else if errors.As(err, &mbErr) {
+		} else if hitExc {
 			a.scanMu.Lock()
 			a.scanState.SlaveResults = append(a.scanState.SlaveResults, ScanSlaveItem{
-				SlaveID:     byte(id),
-				LatencyMs:   ms,
-				Status:      fmt.Sprintf("Устройство отвечает (Exception 0x%02X)", mbErr.ExceptionCode),
-				SampleValue: "—",
+				SlaveID:             byte(id),
+				LatencyMs:           ms,
+				Status:              fmt.Sprintf("Устройство отвечает (Exception 0x%02X)", mbErr.ExceptionCode),
+				SampleValue:         "—",
+				RecognizedKind:      rec.Kind,
+				RecognizedProfileID: rec.ProfileID,
+				RecognizedName:      rec.Name,
+				Confidence:          rec.Score,
+				IdSource:            rec.Source,
+				DeviceVendor:        rec.Vendor,
+				DeviceProduct:       rec.Product,
+				DeviceRevision:      rec.Revision,
 			})
 			a.scanMu.Unlock()
 		}
@@ -4891,19 +4921,30 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		_, errCoils := a.client.ReadCoils(0x0000, 4)
 		_, errDisc := a.client.ReadDiscreteInputs(0x0000, 4)
 		if errCoils == nil && errDisc == nil {
-			ioScore := 92
+			ioScore := 95
 			ioProf := "oven_mk110"
 			ioName := "Модуль I/O (DI + DO · Ebyte / Реле)"
+			ioSrc := "FC01/02"
 			if eAi := probeRegs("04", 0x0000, 4); eAi.ok {
-				ioScore = 96
+				ioScore = 97
 				ioProf = "ebyte_m31"
 				ioName = "Модуль I/O (Ebyte M31 · DI/DO/AI)"
+				ioSrc = "FC01/02/04"
 			}
 			updateBest("io", ioProf, ioName, ioScore)
+			if res.Kind == "io" {
+				res.Source = ioSrc
+			}
 		} else if errCoils == nil {
 			updateBest("io", "oven_mu110", "Релейный модуль DO (FC01/05)", 82)
+			if res.Kind == "io" {
+				res.Source = "FC01"
+			}
 		} else if errDisc == nil {
 			updateBest("io", "universal_8io", "Модуль дискретных входов DI (FC02)", 81)
+			if res.Kind == "io" {
+				res.Source = "FC02"
+			}
 		}
 	}
 
@@ -4945,14 +4986,20 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		}
 
 		deltaScore := 0
-		if oniScore < 70 {
+		if oniScore < 70 && res.Kind != "io" {
+			eD3 := probeRegs("03", 0x2103, 1)
+			eD4 := probeRegs("03", 0x2104, 1)
+			eD5 := probeRegs("03", 0x2105, 1) // DC bus on Delta VFD (в десятых вольта, обычно > 1000)
 			if eOniStatus.ok {
+				deltaScore += 20
+			}
+			if eD3.ok {
 				deltaScore += 25
 			}
-			if probeRegs("03", 0x2103, 1).ok {
-				deltaScore += 35
+			if eD4.ok {
+				deltaScore += 20
 			}
-			if probeRegs("03", 0x2104, 1).ok {
+			if eD5.ok && len(eD5.regs) > 0 && eD5.regs[0] >= 1000 && eD5.regs[0] <= 9000 {
 				deltaScore += 25
 			}
 			if deltaScore >= 70 {
@@ -5004,19 +5051,23 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 					res.Score = 96
 				}
 			}
-			if res.Kind == "" {
+			if fullFactory != "" {
 				low := strings.ToLower(fullFactory)
 				switch {
-				case strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
+				case strings.Contains(low, "ebyte") || strings.Contains(low, "m31") || strings.Contains(low, "waveshare") ||
+					strings.Contains(low, "mk110") || strings.Contains(low, "mu110") || strings.Contains(low, "mv110") ||
+					strings.Contains(low, "relay") || strings.Contains(low, "i/o"):
+					res.Kind = "io"
+				case res.Kind == "" && (strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
 					strings.Contains(low, "oni") || strings.Contains(low, "delta") || strings.Contains(low, "vesper") ||
 					strings.Contains(low, "danfoss") || strings.Contains(low, "inovance") || strings.Contains(low, "atv") ||
-					strings.Contains(low, "sinamics") || strings.Contains(low, "чрп") || strings.Contains(low, "пчв"):
+					strings.Contains(low, "sinamics") || strings.Contains(low, "чрп") || strings.Contains(low, "пчв")):
 					res.Kind = "vfd"
-				case strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
+				case res.Kind == "" && (strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
 					strings.Contains(low, "coriolis") || strings.Contains(low, "krohne") || strings.Contains(low, "promass") ||
 					strings.Contains(low, "micro motion") || strings.Contains(low, "lft") || strings.Contains(low, "sdm") ||
 					strings.Contains(low, "oven") || strings.Contains(low, "овен") || strings.Contains(low, "sure") ||
-					strings.Contains(low, "датчик") || strings.Contains(low, "расход"):
+					strings.Contains(low, "датчик") || strings.Contains(low, "расход")):
 					res.Kind = "sensor"
 				}
 			}

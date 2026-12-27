@@ -3244,28 +3244,58 @@ func (a *App) runSlaveScan(ctx context.Context, startID, endID, fc int, testAddr
 		}
 		ms := time.Since(start).Milliseconds()
 
-		a.setSlaveIDLocked(origID)
-		a.setTimeoutLocked(origTimeout)
+		var mbErr *modbus.ModbusError
+		hitOk := err == nil && len(raw) >= 2
+		hitExc := !hitOk && errors.As(err, &mbErr)
+
+		var rec recognitionResult
+		if hitOk || hitExc {
+			curBaud := a.cfg.BaudRate
+			a.scanMu.Lock()
+			a.scanState.CurrentLabel = fmt.Sprintf("Распознавание ID %d...", id)
+			a.scanMu.Unlock()
+			a.setSlaveIDLocked(origID)
+			a.setTimeoutLocked(origTimeout)
+			rec = a.identifySlaveLocked(byte(id), curBaud, "any")
+		} else {
+			a.setSlaveIDLocked(origID)
+			a.setTimeoutLocked(origTimeout)
+		}
 		a.mu.Unlock()
 
-		var mbErr *modbus.ModbusError
-		if err == nil && len(raw) >= 2 {
+		if hitOk {
 			v := binary.BigEndian.Uint16(raw[:2])
 			a.scanMu.Lock()
 			a.scanState.SlaveResults = append(a.scanState.SlaveResults, ScanSlaveItem{
-				SlaveID:     byte(id),
-				LatencyMs:   ms,
-				Status:      "Ответил (OK)",
-				SampleValue: fmt.Sprintf("%d (0x%04X)", v, v),
+				SlaveID:             byte(id),
+				LatencyMs:           ms,
+				Status:              "Ответил (OK)",
+				SampleValue:         fmt.Sprintf("%d (0x%04X)", v, v),
+				RecognizedKind:      rec.Kind,
+				RecognizedProfileID: rec.ProfileID,
+				RecognizedName:      rec.Name,
+				Confidence:          rec.Score,
+				IdSource:            rec.Source,
+				DeviceVendor:        rec.Vendor,
+				DeviceProduct:       rec.Product,
+				DeviceRevision:      rec.Revision,
 			})
 			a.scanMu.Unlock()
-		} else if errors.As(err, &mbErr) {
+		} else if hitExc {
 			a.scanMu.Lock()
 			a.scanState.SlaveResults = append(a.scanState.SlaveResults, ScanSlaveItem{
-				SlaveID:     byte(id),
-				LatencyMs:   ms,
-				Status:      fmt.Sprintf("Устройство отвечает (Exception 0x%02X)", mbErr.ExceptionCode),
-				SampleValue: "—",
+				SlaveID:             byte(id),
+				LatencyMs:           ms,
+				Status:              fmt.Sprintf("Устройство отвечает (Exception 0x%02X)", mbErr.ExceptionCode),
+				SampleValue:         "—",
+				RecognizedKind:      rec.Kind,
+				RecognizedProfileID: rec.ProfileID,
+				RecognizedName:      rec.Name,
+				Confidence:          rec.Score,
+				IdSource:            rec.Source,
+				DeviceVendor:        rec.Vendor,
+				DeviceProduct:       rec.Product,
+				DeviceRevision:      rec.Revision,
 			})
 			a.scanMu.Unlock()
 		}
@@ -5468,19 +5498,30 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		_, errCoils := a.client.ReadCoils(0x0000, 4)
 		_, errDisc := a.client.ReadDiscreteInputs(0x0000, 4)
 		if errCoils == nil && errDisc == nil {
-			ioScore := 92
+			ioScore := 95
 			ioProf := "oven_mk110"
 			ioName := "Модуль I/O (DI + DO · Ebyte / Реле)"
+			ioSrc := "FC01/02"
 			if eAi := probeRegs("04", 0x0000, 4); eAi.ok {
-				ioScore = 96
+				ioScore = 97
 				ioProf = "ebyte_m31"
 				ioName = "Модуль I/O (Ebyte M31 · DI/DO/AI)"
+				ioSrc = "FC01/02/04"
 			}
 			updateBest("io", ioProf, ioName, ioScore)
+			if res.Kind == "io" {
+				res.Source = ioSrc
+			}
 		} else if errCoils == nil {
 			updateBest("io", "oven_mu110", "Релейный модуль DO (FC01/05)", 82)
+			if res.Kind == "io" {
+				res.Source = "FC01"
+			}
 		} else if errDisc == nil {
 			updateBest("io", "universal_8io", "Модуль дискретных входов DI (FC02)", 81)
+			if res.Kind == "io" {
+				res.Source = "FC02"
+			}
 		}
 	}
 
@@ -5522,14 +5563,20 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		}
 
 		deltaScore := 0
-		if oniScore < 70 {
+		if oniScore < 70 && res.Kind != "io" {
+			eD3 := probeRegs("03", 0x2103, 1)
+			eD4 := probeRegs("03", 0x2104, 1)
+			eD5 := probeRegs("03", 0x2105, 1) // DC bus on Delta VFD (в десятых вольта, обычно > 1000)
 			if eOniStatus.ok {
+				deltaScore += 20
+			}
+			if eD3.ok {
 				deltaScore += 25
 			}
-			if probeRegs("03", 0x2103, 1).ok {
-				deltaScore += 35
+			if eD4.ok {
+				deltaScore += 20
 			}
-			if probeRegs("03", 0x2104, 1).ok {
+			if eD5.ok && len(eD5.regs) > 0 && eD5.regs[0] >= 1000 && eD5.regs[0] <= 9000 {
 				deltaScore += 25
 			}
 			if deltaScore >= 70 {
@@ -5581,19 +5628,23 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 					res.Score = 96
 				}
 			}
-			if res.Kind == "" {
+			if fullFactory != "" {
 				low := strings.ToLower(fullFactory)
 				switch {
-				case strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
+				case strings.Contains(low, "ebyte") || strings.Contains(low, "m31") || strings.Contains(low, "waveshare") ||
+					strings.Contains(low, "mk110") || strings.Contains(low, "mu110") || strings.Contains(low, "mv110") ||
+					strings.Contains(low, "relay") || strings.Contains(low, "i/o"):
+					res.Kind = "io"
+				case res.Kind == "" && (strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
 					strings.Contains(low, "oni") || strings.Contains(low, "delta") || strings.Contains(low, "vesper") ||
 					strings.Contains(low, "danfoss") || strings.Contains(low, "inovance") || strings.Contains(low, "atv") ||
-					strings.Contains(low, "sinamics") || strings.Contains(low, "чрп") || strings.Contains(low, "пчв"):
+					strings.Contains(low, "sinamics") || strings.Contains(low, "чрп") || strings.Contains(low, "пчв")):
 					res.Kind = "vfd"
-				case strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
+				case res.Kind == "" && (strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
 					strings.Contains(low, "coriolis") || strings.Contains(low, "krohne") || strings.Contains(low, "promass") ||
 					strings.Contains(low, "micro motion") || strings.Contains(low, "lft") || strings.Contains(low, "sdm") ||
 					strings.Contains(low, "oven") || strings.Contains(low, "овен") || strings.Contains(low, "sure") ||
-					strings.Contains(low, "датчик") || strings.Contains(low, "расход"):
+					strings.Contains(low, "датчик") || strings.Contains(low, "расход")):
 					res.Kind = "sensor"
 				}
 			}
@@ -9606,7 +9657,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
   /* Сводное модальное окно итогов сканирования шины */
   .scan-sum-stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     margin-bottom: 10px;
   }
@@ -9621,6 +9672,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
   }
   .scan-stat-card.vfd { border-color: rgba(56, 189, 248, 0.45); background: rgba(14, 116, 144, 0.14); }
   .scan-stat-card.sensor { border-color: rgba(74, 222, 128, 0.45); background: rgba(21, 128, 61, 0.14); }
+  .scan-stat-card.io { border-color: rgba(167, 139, 250, 0.5); background: rgba(109, 40, 217, 0.16); }
   .scan-stat-card.unknown { border-color: rgba(251, 191, 36, 0.42); background: rgba(180, 83, 9, 0.14); }
   .scan-stat-val {
     font-family: var(--mono);
@@ -9631,6 +9683,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
   }
   .scan-stat-card.vfd .scan-stat-val { color: #38bdf8; }
   .scan-stat-card.sensor .scan-stat-val { color: #4ade80; }
+  .scan-stat-card.io .scan-stat-val { color: #c084fc; }
   .scan-stat-card.unknown .scan-stat-val { color: #fbbf24; }
   .scan-stat-lbl {
     font-size: 11px;
@@ -12293,6 +12346,10 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
           <div class="scan-stat-val" id="scanSumSensorCnt">0</div>
           <div class="scan-stat-lbl">Датчиков на шине</div>
         </div>
+        <div class="scan-stat-card io">
+          <div class="scan-stat-val" id="scanSumIoCnt">0</div>
+          <div class="scan-stat-lbl">Модулей I/O</div>
+        </div>
         <div class="scan-stat-card unknown">
           <div class="scan-stat-val" id="scanSumUnknownCnt">0</div>
           <div class="scan-stat-lbl">Неизвестных</div>
@@ -12302,6 +12359,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
         <button type="button" class="scan-filter-btn active" data-filter="all">Все</button>
         <button type="button" class="scan-filter-btn" data-filter="vfd">ЧРП</button>
         <button type="button" class="scan-filter-btn" data-filter="sensor">Датчики</button>
+        <button type="button" class="scan-filter-btn" data-filter="io">Модули I/O</button>
         <button type="button" class="scan-filter-btn" data-filter="unknown">Неизвестные</button>
       </div>
       <div class="scan-sum-list" id="scanSumList"></div>
@@ -14284,28 +14342,31 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
     for (const it of items) {
       const tr = document.createElement('tr');
       const known = Array.isArray(lastBusScanResults) ? lastBusScanResults.find((h) => Number(h.slaveId) === Number(it.slaveId)) : null;
+      const rec = (it.recognizedKind || it.recognizedName || it.deviceVendor || it.deviceProduct) ? it : known;
       let hintHtml = '';
-      if (known) {
-        const isIo = known.recognizedKind === 'io';
-        const isS = known.recognizedKind === 'sensor';
-        const isV = known.recognizedKind === 'vfd';
+      if (rec && (rec.recognizedKind || rec.recognizedName || rec.deviceVendor || rec.deviceProduct)) {
+        const isIo = rec.recognizedKind === 'io';
+        const isS = rec.recognizedKind === 'sensor';
+        const isV = rec.recognizedKind === 'vfd';
         const col = isIo ? '#c084fc' : (isS ? '#34d399' : (isV ? '#38bdf8' : '#94a3b8'));
         const label = isIo ? 'Модуль I/O' : (isS ? 'Датчик' : (isV ? 'ЧРП' : 'Устройство'));
-        const name = known.recognizedName ? \`: \${escapeHtml(known.recognizedName)}\` : '';
-        hintHtml = \` <span style="color:\${col};font-weight:600;">· \${label}\${name}</span>\`;
+        const rawName = rec.recognizedName || [rec.deviceVendor, rec.deviceProduct].filter(Boolean).join(' ').trim();
+        const name = rawName ? \`: \${escapeHtml(rawName)}\` : '';
+        const src = rec.idSource ? \` [\${escapeHtml(rec.idSource)}]\` : '';
+        hintHtml = \` <span style="color:\${col};font-weight:600;">· \${label}\${name}\${src}</span>\`;
       } else if (String(it.status || '').includes('Exception 0x02') && $('slaveTestAddr').value.trim().toLowerCase() === '0x3000') {
         hintHtml = ' <span style="color:#fbbf24;font-size:11px;">· Нет регистра 0x3000 (возможно, это датчик или модуль I/O, а не ЧРП ONI)</span>';
       }
-      const isKnownIo = known && known.recognizedKind === 'io';
+      const isKnownIo = rec && rec.recognizedKind === 'io';
       tr.innerHTML = \`
         <td style="color:#4ade80;font-weight:700;">ID \${it.slaveId}</td>
         <td>\${escapeHtml(it.status)}\${hintHtml}</td>
         <td>\${escapeHtml(it.sampleValue)}</td>
         <td>\${it.latencyMs} мс</td>
         <td style="text-align:right;white-space:nowrap;">
-          <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" title="Назначить как ID частотного преобразователя">В ЧРП</button>
+          <button type="button" class="btn-small \${isKnownIo ? 'btn-io-highlight' : 'btn-io-outline'} btn-slave-to-io" title="Открыть в панели модулей ввода-вывода (DO/DI/AI)">В модули I/O</button>
+          <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" style="margin-left:4px;" title="Назначить как ID частотного преобразователя">В ЧРП</button>
           <button type="button" class="btn-small btn-sensor-outline btn-slave-to-sensor" style="margin-left:4px;" title="Назначить как независимый ID датчика">В датчик</button>
-          <button type="button" class="btn-small \${isKnownIo ? 'btn-io-highlight' : 'btn-io-outline'} btn-slave-to-io" style="margin-left:4px;" title="Открыть в панели модулей ввода-вывода (DO/DI/AI)">В модули I/O</button>
         </td>
       \`;
       tr.querySelector('.btn-slave-to-vfd').addEventListener('click', async () => {
@@ -14326,7 +14387,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
         }
       });
       tr.querySelector('.btn-slave-to-io').addEventListener('click', () => {
-        const pId = known && known.recognizedProfileId;
+        const pId = rec && rec.recognizedProfileId;
         if (pId && typeof IO_PRESETS !== 'undefined' && IO_PRESETS[pId] && typeof applyIoPreset === 'function') {
           $('ioPreset').value = pId;
           applyIoPreset(pId);
@@ -16188,13 +16249,14 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
   let scanModalOpenedForRun = true;
 
   function classifyScanItems(items) {
-    let vfd = 0, sensor = 0, unknown = 0;
+    let vfd = 0, sensor = 0, io = 0, unknown = 0;
     (items || []).forEach((it) => {
       if (it.recognizedKind === 'vfd') vfd++;
-      else if (it.recognizedKind === 'sensor' || it.recognizedKind === 'io') sensor++;
+      else if (it.recognizedKind === 'io') io++;
+      else if (it.recognizedKind === 'sensor') sensor++;
       else unknown++;
     });
-    return { vfd, sensor, unknown, total: (items || []).length };
+    return { vfd, sensor, io, unknown, total: (items || []).length };
   }
 
   function formatScanOptionLabel(it) {
@@ -16216,7 +16278,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
     const counts = classifyScanItems(lastBusScanResults);
     const has = counts.total > 0;
     const summaryLabel = \`Итоги (\${counts.total})\`;
-    const titleLabel = \`На шине: ЧРП \${counts.vfd} · Датч. \${counts.sensor}\${counts.unknown ? \` · ? \${counts.unknown}\` : ''}\`;
+    const titleLabel = \`На шине: ЧРП \${counts.vfd} · Датч. \${counts.sensor}\${counts.io ? \` · I/O \${counts.io}\` : ''}\${counts.unknown ? \` · ? \${counts.unknown}\` : ''}\`;
 
     [
       { wrap: 'vfdScanPickerWrap', title: 'vfdScanPickerTitle', btn: 'btnVfdScanSummary', sel: 'vfdScanSelect' },
@@ -16336,7 +16398,6 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
     const box = $('scanSumList');
     const filtered = lastBusScanResults.filter((it) => {
       if (scanSumFilter === 'all') return true;
-      if (scanSumFilter === 'sensor') return it.recognizedKind === 'sensor' || it.recognizedKind === 'io';
       if (scanSumFilter === 'unknown') return it.recognizedKind !== 'vfd' && it.recognizedKind !== 'sensor' && it.recognizedKind !== 'io';
       return it.recognizedKind === scanSumFilter;
     });
@@ -16435,9 +16496,10 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
     const c = classifyScanItems(lastBusScanResults);
     $('scanSumVfdCnt').textContent = String(c.vfd);
     $('scanSumSensorCnt').textContent = String(c.sensor);
+    if ($('scanSumIoCnt')) $('scanSumIoCnt').textContent = String(c.io);
     $('scanSumUnknownCnt').textContent = String(c.unknown);
     $('scanSumSubtitle').textContent = c.total > 0
-      ? \`Всего найдено на шине: \${c.total} (ЧРП: \${c.vfd}, датчиков: \${c.sensor}, неизвестных: \${c.unknown})\`
+      ? \`Всего найдено на шине: \${c.total} (ЧРП: \${c.vfd}, датчиков: \${c.sensor}\${c.io ? \`, модулей I/O: \${c.io}\` : ''}, неизвестных: \${c.unknown})\`
       : 'Сканирование завершено — ответивших устройств не найдено';
     scanSumFilter = 'all';
     $('scanSumFilters').querySelectorAll('.scan-filter-btn').forEach((b) => {
@@ -16526,7 +16588,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
       } else {
         clearInterval(vfdScanTimer);
         vfdScanTimer = null;
-        $('vfdScanInfo').textContent = \`Поиск завершен: всего \${counts.total} (ЧРП: \${counts.vfd}, датчиков: \${counts.sensor}\${counts.unknown ? \`, неизв.: \${counts.unknown}\` : ''}).\`;
+        $('vfdScanInfo').textContent = \`Поиск завершен: всего \${counts.total} (ЧРП: \${counts.vfd}, датчиков: \${counts.sensor}\${counts.io ? \`, модулей I/O: \${counts.io}\` : ''}\${counts.unknown ? \`, неизв.: \${counts.unknown}\` : ''}).\`;
         if (!scanModalOpenedForRun) {
           scanModalOpenedForRun = true;
           openScanSummaryModal('vfd');
@@ -16553,7 +16615,7 @@ func (a *App) handleSimIoToggleDI(w http.ResponseWriter, r *http.Request) {
     } else {
       clearInterval(sensorScanTimer);
       sensorScanTimer = null;
-      $('sensorScanInfo').textContent = \`Поиск завершен: всего \${counts.total} (ЧРП: \${counts.vfd}, датчиков: \${counts.sensor}\${counts.unknown ? \`, неизв.: \${counts.unknown}\` : ''}).\`;
+      $('sensorScanInfo').textContent = \`Поиск завершен: всего \${counts.total} (ЧРП: \${counts.vfd}, датчиков: \${counts.sensor}\${counts.io ? \`, модулей I/O: \${counts.io}\` : ''}\${counts.unknown ? \`, неизв.: \${counts.unknown}\` : ''}).\`;
       if (!scanModalOpenedForRun) {
         scanModalOpenedForRun = true;
         openScanSummaryModal('sensor');

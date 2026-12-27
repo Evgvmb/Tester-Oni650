@@ -3049,13 +3049,20 @@
         </div>
       </div>
 
-      <div class="preset-row">
-        <span class="hint">Быстрые диапазоны:</span>
-        <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">Авто все области (0x0000–0x0015)</button>
-        <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x000F" style="color:#c4b5fd;">Модуль I/O · M31 (DO/DI/AI 0x0000–0x000F)</button>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">LFT2800 FC03 (0x0000–0x0015)</button>
-        <button type="button" class="preset-btn" data-spfc="4" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис / AI FC04 (0x0000–0x001F)</button>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#94a3b8;">Holding FC03 (0x0000–0x001F)</button>
+      <div class="preset-row" style="justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="hint">Быстрые диапазоны:</span>
+          <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">Авто все области (0x0000–0x0015)</button>
+          <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x000F" style="color:#c4b5fd;">Модуль I/O · M31 (DO/DI/AI 0x0000–0x000F)</button>
+          <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">LFT2800 FC03 (0x0000–0x0015)</button>
+          <button type="button" class="preset-btn" data-spfc="4" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис / AI FC04 (0x0000–0x001F)</button>
+          <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#94a3b8;">Holding FC03 (0x0000–0x001F)</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:3px 9px;border-radius:5px;border:1px solid rgba(52,211,153,0.45);background:rgba(6,78,59,0.22);font-size:12px;color:#6ee7b7;font-weight:600;white-space:nowrap;" title="Показать только подтверждённые паспортом рабочие регистры (зелёные) и скрыть резерв/сырые адреса">
+          <input type="checkbox" id="chkSensorOnlyPassport" style="accent-color:#10b981;width:14px;height:14px;margin:0;cursor:pointer;" />
+          <span>Только «Паспорт» (зелёные)</span>
+          <span id="sensorOnlyPassportCount" style="font-family:var(--mono);font-size:11px;color:#a7f3d0;opacity:0.85;"></span>
+        </label>
       </div>
 
       <div class="safety-banner safety-banner-danger hidden" id="sensorSingleWriteConfirm" style="margin-top:8px;">
@@ -6144,16 +6151,37 @@
     $('sensorSingleWriteConfirm').classList.add('hidden');
   });
 
+  function getVisibleSensorParamItems() {
+    const onlyPassport = Boolean($('chkSensorOnlyPassport')?.checked);
+    if (!onlyPassport) return sensorParamItems;
+    return sensorParamItems.filter((it) => it.source === 'passport');
+  }
+
+  if ($('chkSensorOnlyPassport')) {
+    $('chkSensorOnlyPassport').addEventListener('change', () => {
+      renderSensorParamTable();
+    });
+  }
+
   function renderSensorParamTable() {
     const tbody = $('sensorParamTbody');
-    const writableItems = sensorParamItems.filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
+    const passportCount = sensorParamItems.filter((it) => it.source === 'passport').length;
+    if ($('sensorOnlyPassportCount')) {
+      $('sensorOnlyPassportCount').textContent = sensorParamItems.length > 0 ? `(${passportCount} из ${sensorParamItems.length})` : '';
+    }
+    const visibleItems = getVisibleSensorParamItems();
+    const writableItems = visibleItems.filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
     $('btnWriteAllSensorParams').disabled = writableItems.length === 0;
     if (sensorParamItems.length === 0) {
       tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Нет данных. Нажмите «Определить и считать» или импортируйте JSON-бэкап.</td></tr>';
       return;
     }
+    if (visibleItems.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Нет регистров с меткой «Паспорт» (0 из ${sensorParamItems.length}). Снимите галочку «Только «Паспорт» (зелёные)», чтобы увидеть все считанные адреса.</td></tr>`;
+      return;
+    }
     tbody.innerHTML = '';
-    for (const item of sensorParamItems) {
+    for (const item of visibleItems) {
       const tr = document.createElement('tr');
       const fc = Number(item.funcCode) || 3;
       const isWritable = item.writable !== false && fc !== 2 && fc !== 4;
@@ -6323,7 +6351,8 @@
   });
 
   $('btnExportSensorParamsJson').addEventListener('click', () => {
-    if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
+    const exportList = getVisibleSensorParamItems();
+    if (exportList.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
     const profId = sensorParamDetected.profileId || ($('sensorParamProfileMode')?.value || 'unknown');
     const payload = {
@@ -6332,7 +6361,7 @@
       detectedProfile: profId,
       detectedName: sensorParamDetected.name || '',
       slaveId: sId,
-      parameters: sensorParamItems.map((it) => ({
+      parameters: exportList.map((it) => ({
         funcCode: Number(it.funcCode) || 3,
         label: it.label || getSensorRegLabelFallback(it.address, it.funcCode),
         source: it.source || 'raw',
@@ -6343,17 +6372,18 @@
       })),
     };
     downloadFile(`device-backup-${profId.replace(/[^a-z0-9_-]/gi, '_')}-id${sId}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-    setSensorParamBanner(`Бэкап регистров сохранён в JSON (${sensorParamItems.length} записей).`, 'ok');
+    setSensorParamBanner(`Бэкап регистров сохранён в JSON (${exportList.length} записей).`, 'ok');
   });
 
   $('btnExportSensorParamsCsv').addEventListener('click', () => {
-    if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
+    const exportList = getVisibleSensorParamItems();
+    if (exportList.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
     const profId = sensorParamDetected.profileId || 'device';
     const header = 'FC;Регистр;Достоверность;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
-    const rows = sensorParamItems.map((it) => `FC0${Number(it.funcCode) || 3};${it.label || getSensorRegLabelFallback(it.address, it.funcCode)};${it.source || 'raw'};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
+    const rows = exportList.map((it) => `FC0${Number(it.funcCode) || 3};${it.label || getSensorRegLabelFallback(it.address, it.funcCode)};${it.source || 'raw'};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
     downloadFile(`device-regs-${profId.replace(/[^a-z0-9_-]/gi, '_')}-id${sId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
-    setSensorParamBanner(`Протокол регистров экспортирован в CSV (${sensorParamItems.length} строк).`, 'ok');
+    setSensorParamBanner(`Протокол регистров экспортирован в CSV (${exportList.length} строк).`, 'ok');
   });
 
   $('btnImportSensorParamsJson').addEventListener('click', () => $('sensorParamFileInput').click());
@@ -6400,7 +6430,7 @@
 
   $('btnWriteAllSensorParams').addEventListener('click', () => {
     if (!isConnected) { setSensorParamBanner('Нет активного подключения (RS-485 / Modbus TCP).', 'err'); return; }
-    const writableItems = sensorParamItems.filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
+    const writableItems = getVisibleSensorParamItems().filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
     if (writableItems.length === 0) return;
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
     const conflict = getVfdConflictForSensor(sId) || (sensorParamDetected.kind === 'vfd' ? { recognizedName: sensorParamDetected.name } : null);
@@ -6419,7 +6449,7 @@
     stopAutoPoll();
     stopSensorAutoPoll();
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-    const items = sensorParamItems
+    const items = getVisibleSensorParamItems()
       .filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4)
       .map((it) => ({
         funcCode: Number(it.funcCode) || 3,

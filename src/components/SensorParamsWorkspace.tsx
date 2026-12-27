@@ -355,6 +355,7 @@ export function SensorParamsWorkspace({
   const [profileMode, setProfileMode] = useState<string>('auto');
   const [startAddr, setStartAddr] = useState('0x0000');
   const [endAddr, setEndAddr] = useState('0x0015');
+  const [onlyPassport, setOnlyPassport] = useState(false);
   const [items, setItems] = useState<SensorParamRow[]>([]);
   const [detected, setDetected] = useState<DetectedDeviceInfo>({
     kind: '',
@@ -888,7 +889,9 @@ export function SensorParamsWorkspace({
     executeWriteSingle(row);
   };
 
-  const writableItems = items.filter((it) => it.writable && it.funcCode !== 2 && it.funcCode !== 4);
+  const passportCount = items.filter((it) => it.source === 'passport').length;
+  const visibleItems = onlyPassport ? items.filter((it) => it.source === 'passport') : items;
+  const writableItems = visibleItems.filter((it) => it.writable && it.funcCode !== 2 && it.funcCode !== 4);
 
   const handleBatchWrite = async () => {
     setConfirmBatch(false);
@@ -902,12 +905,13 @@ export function SensorParamsWorkspace({
     let okCount = 0;
     let failCount = 0;
     const updated = [...items];
+    const targetKeys = new Set(writableItems.map((it) => it.rowKey));
     let step = 0;
 
     for (let i = 0; i < updated.length; i++) {
       if (abortRef.current) break;
       const row = updated[i];
-      if (!row.writable || row.funcCode === 2 || row.funcCode === 4) continue;
+      if (!targetKeys.has(row.rowKey)) continue;
 
       const parsed = parseUint16(row.editValue);
       if (!parsed.ok) {
@@ -984,7 +988,7 @@ export function SensorParamsWorkspace({
   };
 
   const handleExportJson = () => {
-    if (items.length === 0) {
+    if (visibleItems.length === 0) {
       setBanner({ text: 'Нет регистров для экспорта.', tone: 'err' });
       return;
     }
@@ -995,7 +999,7 @@ export function SensorParamsWorkspace({
       detectedProfile: profId,
       detectedName: detected.name,
       slaveId: sensorSlaveId,
-      parameters: items.map((it) => {
+      parameters: visibleItems.map((it) => {
         const parsed = parseUint16(it.editValue);
         return {
           funcCode: it.funcCode,
@@ -1013,17 +1017,17 @@ export function SensorParamsWorkspace({
       JSON.stringify(payload, null, 2),
       'application/json;charset=utf-8'
     );
-    setBanner({ text: `Бэкап регистров сохранён в JSON (${items.length} записей).`, tone: 'ok' });
+    setBanner({ text: `Бэкап регистров сохранён в JSON (${visibleItems.length} записей).`, tone: 'ok' });
   };
 
   const handleExportCsv = () => {
-    if (items.length === 0) {
+    if (visibleItems.length === 0) {
       setBanner({ text: 'Нет регистров для экспорта.', tone: 'err' });
       return;
     }
     const profId = detected.profileId || 'device';
     const header = 'FC;Регистр;Достоверность;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
-    const rows = items.map(
+    const rows = visibleItems.map(
       (it) => `FC0${it.funcCode};${it.label};${it.source};${it.addrHex};${it.address};${it.value};${it.valueHex}`
     );
     downloadFile(
@@ -1031,7 +1035,7 @@ export function SensorParamsWorkspace({
       '\uFEFF' + [header, ...rows].join('\r\n'),
       'text/csv;charset=utf-8'
     );
-    setBanner({ text: `Протокол регистров экспортирован в CSV (${items.length} строк).`, tone: 'ok' });
+    setBanner({ text: `Протокол регистров экспортирован в CSV (${visibleItems.length} строк).`, tone: 'ok' });
   };
 
   const handleImportJson = (file: File) => {
@@ -1338,28 +1342,47 @@ export function SensorParamsWorkspace({
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-slate-500">Быстрые диапазоны:</span>
-          {SENSOR_PARAM_GROUPS.map((g) => (
-            <button
-              key={g.label}
-              type="button"
-              onClick={() => {
-                setFuncMode(g.fc);
-                setStartAddr(g.start);
-                setEndAddr(g.end);
-              }}
-              className={`rounded border border-[#24364f] bg-[#131e2e] px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-[#1b2b42] ${
-                g.accent === 'violet'
-                  ? 'text-violet-300'
-                  : g.accent === 'slate'
-                  ? 'text-slate-300'
-                  : 'text-emerald-300'
-              }`}
-            >
-              {g.label}
-            </button>
-          ))}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-slate-500">Быстрые диапазоны:</span>
+            {SENSOR_PARAM_GROUPS.map((g) => (
+              <button
+                key={g.label}
+                type="button"
+                onClick={() => {
+                  setFuncMode(g.fc);
+                  setStartAddr(g.start);
+                  setEndAddr(g.end);
+                }}
+                className={`rounded border border-[#24364f] bg-[#131e2e] px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-[#1b2b42] ${
+                  g.accent === 'violet'
+                    ? 'text-violet-300'
+                    : g.accent === 'slate'
+                    ? 'text-slate-300'
+                    : 'text-emerald-300'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+          <label
+            title="Показать только подтверждённые паспортом рабочие регистры (зелёные) и скрыть резерв/сырые адреса"
+            className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded border border-emerald-400/45 bg-emerald-950/35 px-2.5 py-1 text-xs font-semibold text-emerald-300 whitespace-nowrap"
+          >
+            <input
+              type="checkbox"
+              checked={onlyPassport}
+              onChange={(e) => setOnlyPassport(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer accent-emerald-500"
+            />
+            <span>Только «Паспорт» (зелёные)</span>
+            {items.length > 0 && (
+              <span className="font-mono text-[11px] text-emerald-200/80">
+                ({passportCount} из {items.length})
+              </span>
+            )}
+          </label>
         </div>
 
         {pendingSingleWrite && (
@@ -1456,8 +1479,14 @@ export function SensorParamsWorkspace({
                     Нет данных. Нажмите «Определить и считать» для авто-определения устройства Slave ID {sensorSlaveId} или загрузите JSON-бэкап.
                   </td>
                 </tr>
+              ) : visibleItems.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center font-sans text-slate-400">
+                    Нет регистров с меткой «Паспорт» (0 из {items.length}). Снимите галочку «Только «Паспорт» (зелёные)», чтобы увидеть все считанные адреса.
+                  </td>
+                </tr>
               ) : (
-                items.map((row) => {
+                visibleItems.map((row) => {
                   const isWritable = row.writable && row.funcCode !== 2 && row.funcCode !== 4;
                   const labelColor =
                     row.source === 'passport'

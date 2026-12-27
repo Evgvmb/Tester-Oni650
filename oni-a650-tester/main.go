@@ -3664,7 +3664,7 @@ func (a *App) runParamsRead(ctx context.Context, targetKind string, slaveID byte
 		a.paramMu.Unlock()
 
 		a.mu.Lock()
-		curBaud := a.cfg.Baud
+		curBaud := a.cfg.BaudRate
 		detected = a.identifySlaveLocked(slaveID, curBaud, "any")
 		a.mu.Unlock()
 

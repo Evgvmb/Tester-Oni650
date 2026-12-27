@@ -7,7 +7,7 @@ export interface BusScanHit {
   latencyMs: number;
   baudRate: number;
   sampleValue?: string;
-  recognizedKind?: 'vfd' | 'sensor' | '';
+  recognizedKind?: 'vfd' | 'sensor' | 'io' | '';
   recognizedProfileId?: string;
   recognizedName?: string;
   confidence?: number;

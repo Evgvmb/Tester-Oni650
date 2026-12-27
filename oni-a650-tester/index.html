@@ -180,6 +180,60 @@
   }
   .target-tag.sensor { color: #34d399; }
 
+  .detected-dev-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 7px;
+    border: 1px solid #263954;
+    background: #0c1421;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .detected-dev-bar.kind-io { border-color: rgba(167, 139, 250, 0.55); background: rgba(46, 16, 101, 0.25); }
+  .detected-dev-bar.kind-sensor { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.22); }
+  .detected-dev-bar.kind-vfd { border-color: rgba(245, 158, 11, 0.65); background: rgba(120, 53, 15, 0.28); }
+  .fc-chip {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .fc-chip.fc1 { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.55); }
+  .fc-chip.fc2 { background: rgba(6, 182, 212, 0.18); color: #a5f3fc; border: 1px solid rgba(34, 211, 238, 0.45); }
+  .fc-chip.fc4 { background: rgba(59, 130, 246, 0.18); color: #bfdbfe; border: 1px solid rgba(96, 165, 250, 0.45); }
+  .fc-chip.fc3 { background: rgba(100, 116, 139, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+  .src-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+  .src-tag.passport { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.45); }
+  .src-tag.fc_type { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+  .src-tag.heuristic { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.5); }
+  .src-tag.raw { background: rgba(71, 85, 105, 0.3); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.4); }
+  .reg-hint-sub {
+    display: block;
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 400;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
   .workspace {
     display: grid;
     grid-template-columns: 325px 1fr;
@@ -2921,64 +2975,87 @@
     </div>
   </div>
 
-  <!-- Экран 2.5: Регистры датчика Modbus и бэкап -->
+  <!-- Экран 2.5: Регистры устройства Modbus (авто-определение и бэкап) -->
   <div class="screen-wrap hidden" id="screenSensorParams">
     <div class="safety-banner hidden" id="sensorParamsConflictBanner">
       <div id="sensorParamsConflictText"></div>
       <button type="button" class="btn-small btn-vfd-outline" id="btnSensorParamsJumpToVfd">Открыть «Параметры ЧРП»</button>
     </div>
+    <div class="safety-banner safety-banner-danger hidden" id="sensorProfileMismatchBanner" style="margin-bottom:8px;">
+      <div id="sensorProfileMismatchText"></div>
+      <button type="button" class="btn-small" id="btnSensorProfileResetAuto">Вернуть режим «Авто»</button>
+    </div>
     <section class="section">
       <div class="section-head">
         <div class="section-title">
-          Регистры датчика Modbus и бэкап настроек (JSON / CSV)
-          <span class="target-tag sensor" id="sensorParamsTargetBadge">Цель: Датчик · Slave ID 1</span>
+          Регистры устройства Modbus · авто-определение и бэкап (JSON / CSV)
+          <span class="target-tag sensor" id="sensorParamsTargetBadge">Цель: Устройство · Slave ID 1</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-small" id="btnExportSensorParamsJson">Экспорт JSON (датчик)</button>
+          <button type="button" class="btn-small" id="btnExportSensorParamsJson">Экспорт JSON</button>
           <button type="button" class="btn-small" id="btnExportSensorParamsCsv">Экспорт CSV</button>
-          <button type="button" class="btn-small" id="btnImportSensorParamsJson">Загрузить JSON датчика</button>
-          <button type="button" class="btn-small btn-sensor-primary" id="btnWriteAllSensorParams" disabled>Записать всё в датчик</button>
+          <button type="button" class="btn-small" id="btnImportSensorParamsJson">Загрузить JSON</button>
+          <button type="button" class="btn-small btn-sensor-primary" id="btnWriteAllSensorParams" disabled>Записать изменяемые</button>
           <input type="file" id="sensorParamFileInput" accept=".json" class="hidden" />
         </div>
       </div>
 
-      <div class="scan-bar" style="grid-template-columns: 110px 160px 120px 120px 1fr auto;">
+      <div class="detected-dev-bar hidden" id="sensorDetectedBar">
+        <div id="sensorDetectedText">Устройство ещё не определено. Нажмите «Определить и считать».</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-small btn-io-outline hidden" id="btnSensorDetectedJumpIo">Открыть «Модуль I/O»</button>
+          <button type="button" class="btn-small btn-vfd-outline hidden" id="btnSensorDetectedJumpVfd">Открыть «Параметры ЧРП»</button>
+        </div>
+      </div>
+
+      <div class="scan-bar" style="grid-template-columns: 95px 195px 210px 105px 105px auto;">
         <div class="field">
-          <label for="sensorParamSlaveId">Slave ID датчика</label>
+          <label for="sensorParamSlaveId">Slave ID</label>
           <input type="number" id="sensorParamSlaveId" min="1" max="247" value="1" style="color:#6ee7b7;font-weight:700;" />
         </div>
         <div class="field">
-          <label for="sensorParamFunc">Функция чтения</label>
+          <label for="sensorParamFunc">Область / Функция</label>
           <select id="sensorParamFunc">
-            <option value="3">FC 03 — Holding</option>
-            <option value="4">FC 04 — Input</option>
+            <option value="0" selected>Авто (FC01/02/04/03)</option>
+            <option value="1">FC 01 — Coils (DO / Реле)</option>
+            <option value="2">FC 02 — Discrete Inputs (DI)</option>
+            <option value="4">FC 04 — Input (AI / Датчики)</option>
+            <option value="3">FC 03 — Holding Registers</option>
           </select>
         </div>
         <div class="field">
-          <label for="sensorParamStart">Начальный адрес</label>
+          <label for="sensorParamProfileMode">Профиль подписей</label>
+          <select id="sensorParamProfileMode">
+            <option value="auto" selected>Авто (по опознанному прибору)</option>
+            <option value="raw">Без подписей (сырые адреса)</option>
+            <option value="ebyte_m31">Ebyte M31 (I/O · DI/DO/AI)</option>
+            <option value="pressure_lft2800">Датчик давления LFT2800</option>
+            <option value="temp_hum_xy">Датчик темп./влажн. XY-MD02</option>
+            <option value="sdm_meter">Счётчик / Анализатор SDM</option>
+            <option value="coriolis:sure_smf">Кориолис (Sure / SMF)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sensorParamStart">Нач. адрес</label>
           <input id="sensorParamStart" value="0x0000" />
         </div>
         <div class="field">
-          <label for="sensorParamEnd">Конечный адрес</label>
+          <label for="sensorParamEnd">Кон. адрес</label>
           <input id="sensorParamEnd" value="0x0015" />
         </div>
-        <div class="field">
-          <label>Подсказка</label>
-          <div class="hint" style="padding:6px 0;">Работает только со Slave ID датчика. Бэкапы от ЧРП сюда не принимаются.</div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="btn-sensor-primary" id="btnReadSensorParams">Считать регистры</button>
+        <div style="display:flex;gap:6px;align-items:flex-end;">
+          <button type="button" class="btn-sensor-primary" id="btnReadSensorParams">Определить и считать</button>
           <button type="button" class="btn-danger-outline hidden" id="btnStopSensorParams">Стоп</button>
         </div>
       </div>
 
       <div class="preset-row">
-        <span class="hint">Пресеты датчиков:</span>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">LFT2800 / T2800 (0x0000–0x0015)</button>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x000A" data-spend="0x000F" style="color:#6ee7b7;">LFT2800 Float32 (0x000A–0x000F)</button>
-        <button type="button" class="preset-btn" data-spfc="4" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис FC04 (0x0000–0x001F)</button>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис FC03 (0x0000–0x001F)</button>
-        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Общий диапазон (0x0000–0x001F)</button>
+        <span class="hint">Быстрые диапазоны:</span>
+        <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">Авто все области (0x0000–0x0015)</button>
+        <button type="button" class="preset-btn" data-spfc="0" data-spstart="0x0000" data-spend="0x000F" style="color:#c4b5fd;">Модуль I/O · M31 (DO/DI/AI 0x0000–0x000F)</button>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x0015" style="color:#6ee7b7;">LFT2800 FC03 (0x0000–0x0015)</button>
+        <button type="button" class="preset-btn" data-spfc="4" data-spstart="0x0000" data-spend="0x001F" style="color:#6ee7b7;">Кориолис / AI FC04 (0x0000–0x001F)</button>
+        <button type="button" class="preset-btn" data-spfc="3" data-spstart="0x0000" data-spend="0x001F" style="color:#94a3b8;">Holding FC03 (0x0000–0x001F)</button>
       </div>
 
       <div class="safety-banner safety-banner-danger hidden" id="sensorSingleWriteConfirm" style="margin-top:8px;">
@@ -2990,7 +3067,7 @@
       </div>
 
       <div class="confirm-bar hidden" id="sensorBatchWriteConfirm">
-        <span id="sensorBatchWriteConfirmText">Записать все регистры из таблицы в датчик?</span>
+        <span id="sensorBatchWriteConfirmText">Записать изменяемые регистры из таблицы в устройство?</span>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn-sensor-primary btn-small" id="btnConfirmSensorBatchWrite">Подтвердить запись</button>
           <button type="button" class="btn-small" id="btnCancelSensorBatchWrite">Отмена</button>
@@ -2998,14 +3075,15 @@
       </div>
 
       <div class="progress-wrap"><div class="progress-fill" id="sensorParamProgressFill" style="background:#34d399;"></div></div>
-      <div class="diag-banner" id="sensorParamStatusBanner">Выберите диапазон и нажмите «Считать регистры» для чтения датчика или загрузите бэкап датчика (JSON).</div>
+      <div class="diag-banner" id="sensorParamStatusBanner">Нажмите «Определить и считать» — программа сначала опознает устройство на Slave ID, затем просканирует области FC01/02/04/03 и подпишет только подтверждённые регистры.</div>
     </section>
 
     <div class="table-wrap">
       <table class="scan-table">
         <thead>
           <tr>
-            <th>Назначение регистра</th>
+            <th>Тип (FC)</th>
+            <th>Назначение регистра и достоверность</th>
             <th>Адрес (HEX)</th>
             <th>Адрес (DEC)</th>
             <th>Считано (DEC)</th>
@@ -3016,7 +3094,7 @@
           </tr>
         </thead>
         <tbody id="sensorParamTbody">
-          <tr><td colspan="8" class="empty-state">Нет данных. Нажмите «Считать регистры» или импортируйте JSON-бэкап датчика.</td></tr>
+          <tr><td colspan="9" class="empty-state">Нет данных. Нажмите «Определить и считать» или импортируйте JSON-бэкап.</td></tr>
         </tbody>
       </table>
     </div>
@@ -5912,35 +5990,80 @@
     pollParamStatus();
   });
 
-  // --- Модуль 2.5: Регистры датчика и Бэкап ---
+  // --- Модуль 2.5: Регистры устройства (авто-определение, все области FC01/02/04/03 и бэкап) ---
   let sensorParamItems = [];
   let sensorParamPollTimer = null;
   let pendingSensorSingleWrite = null;
+  let sensorParamDetected = { kind: '', profileId: '', name: '', source: '', score: 0 };
 
-  const LFT2800_REG_LABELS = {
-    0x0000: 'Давление (INT16)',
-    0x0001: 'Температура (INT16)',
-    0x0002: 'Конфиг / Версия 1',
-    0x0003: 'Конфиг / Версия 2',
-    0x0004: 'Скорость (Baudrate: 2=9600)',
-    0x0005: 'Slave ID датчика',
-    0x0006: 'Чётность / Стоп-биты',
-    0x0007: 'Знаки после запятой',
-    0x0008: 'Диапазон / Фильтр',
-    0x0009: 'Единицы (1=Бар, 3=кПа)',
-    0x000A: 'Давление Float32 (Hi)',
-    0x000B: 'Давление Float32 (Lo)',
-    0x000C: 'Температура Float32 (Hi)',
-    0x000D: 'Температура Float32 (Lo)',
-    0x000E: 'Float Swap (порядок слов)',
-  };
+  function formatFcBadgeHtml(fc) {
+    const num = Number(fc) || 3;
+    if (num === 1) return '<span class="fc-chip fc1">FC01 DO</span>';
+    if (num === 2) return '<span class="fc-chip fc2">FC02 DI</span>';
+    if (num === 4) return '<span class="fc-chip fc4">FC04 AI</span>';
+    return '<span class="fc-chip fc3">FC03 HR</span>';
+  }
 
-  function getSensorRegLabel(addr) {
-    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
-    if (preset === 'pressure_lft2800' && LFT2800_REG_LABELS[addr]) {
-      return LFT2800_REG_LABELS[addr];
+  function formatSourceBadgeHtml(src) {
+    if (src === 'passport') return '<span class="src-tag passport" title="Подтверждено паспортом/профилем опознанного прибора">Паспорт</span>';
+    if (src === 'fc_type') return '<span class="src-tag fc_type" title="Тип гарантирован кодом функции Modbus (FC01/02/04/03)">По FC</span>';
+    if (src === 'heuristic') return '<span class="src-tag heuristic" title="Автоматическое предположение по характеру данных — проверьте перед записью">Гипотеза ?</span>';
+    return '<span class="src-tag raw" title="Сырой адрес без подтверждённого паспорта">Сырой</span>';
+  }
+
+  function getSensorRegLabelFallback(addr, fc) {
+    const hex = '0x' + Number(addr).toString(16).toUpperCase().padStart(4, '0');
+    const numFc = Number(fc) || 3;
+    if (numFc === 1) return `Выход DO (Coil ${hex})`;
+    if (numFc === 2) return `Дискретный вход DI (${hex})`;
+    if (numFc === 4) return `Входной регистр AI / замер (${hex})`;
+    return `Holding-регистр ${hex}`;
+  }
+
+  function updateDetectedDeviceUI() {
+    const bar = $('sensorDetectedBar');
+    const txt = $('sensorDetectedText');
+    const btnIo = $('btnSensorDetectedJumpIo');
+    const btnVfd = $('btnSensorDetectedJumpVfd');
+    const misBanner = $('sensorProfileMismatchBanner');
+    const misText = $('sensorProfileMismatchText');
+    if (!bar || !txt) return;
+
+    const det = sensorParamDetected;
+    if (!det || !det.name) {
+      bar.classList.add('hidden');
+      if (misBanner) misBanner.classList.add('hidden');
+      return;
     }
-    return 'Reg 0x' + Number(addr).toString(16).toUpperCase().padStart(4, '0');
+
+    bar.classList.remove('hidden', 'kind-io', 'kind-sensor', 'kind-vfd');
+    if (det.kind === 'io') bar.classList.add('kind-io');
+    else if (det.kind === 'vfd') bar.classList.add('kind-vfd');
+    else if (det.kind === 'sensor') bar.classList.add('kind-sensor');
+
+    const scorePart = det.score > 0 ? ` · уверенность ${det.score}%` : '';
+    const srcPart = det.source ? ` · ${escapeHtml(det.source)}` : '';
+    txt.innerHTML = `<strong>Опознанное устройство:</strong> ${escapeHtml(det.name)}<span style="color:#94a3b8;">${scorePart}${srcPart}</span>`;
+
+    if (btnIo) btnIo.classList.toggle('hidden', det.kind !== 'io');
+    if (btnVfd) btnVfd.classList.toggle('hidden', det.kind !== 'vfd');
+
+    // Проверка несоответствия ручного профиля подписей с реально опознанным прибором
+    const manualMode = $('sensorParamProfileMode')?.value || 'auto';
+    let mismatchMsg = '';
+    if (manualMode !== 'auto' && manualMode !== 'raw' && det.profileId && manualMode !== det.profileId) {
+      const manualTitle = $('sensorParamProfileMode').options[$('sensorParamProfileMode').selectedIndex]?.text || manualMode;
+      mismatchMsg = `<strong>Внимание — конфликт профилей!</strong> На шине опознано «${escapeHtml(det.name)}», но вручную выбран профиль подписей «${escapeHtml(manualTitle)}». Подписи регистров могут не соответствовать реальному прибору!`;
+    }
+    if (misBanner && misText) {
+      misBanner.classList.toggle('hidden', !mismatchMsg);
+      if (mismatchMsg) misText.innerHTML = mismatchMsg;
+    }
+  }
+
+  function hasProfileMismatch() {
+    const manualMode = $('sensorParamProfileMode')?.value || 'auto';
+    return manualMode !== 'auto' && manualMode !== 'raw' && Boolean(sensorParamDetected.profileId) && manualMode !== sensorParamDetected.profileId;
   }
 
   function setSensorParamBanner(text, type = '') {
@@ -5949,11 +6072,33 @@
     el.className = 'diag-banner' + (type ? ' ' + type : '');
   }
 
+  if ($('btnSensorDetectedJumpIo')) {
+    $('btnSensorDetectedJumpIo').addEventListener('click', () => {
+      const sid = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+      if ($('ioSlaveId')) $('ioSlaveId').value = String(sid);
+      switchTab('io');
+    });
+  }
+  if ($('btnSensorDetectedJumpVfd')) {
+    $('btnSensorDetectedJumpVfd').addEventListener('click', () => switchTab('params'));
+  }
+  if ($('btnSensorProfileResetAuto')) {
+    $('btnSensorProfileResetAuto').addEventListener('click', () => {
+      $('sensorParamProfileMode').value = 'auto';
+      updateDetectedDeviceUI();
+    });
+  }
+  if ($('sensorParamProfileMode')) {
+    $('sensorParamProfileMode').addEventListener('change', updateDetectedDeviceUI);
+  }
+
   $('sensorParamSlaveId').addEventListener('change', () => {
     const sid = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
     $('sensorParamSlaveId').value = String(sid);
     $('sensorSlaveId').value = String(sid);
     if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = sid;
+    sensorParamDetected = { kind: '', profileId: '', name: '', source: '', score: 0 };
+    updateDetectedDeviceUI();
     refreshSafetyBanners();
   });
 
@@ -5966,11 +6111,12 @@
   async function executeSensorSingleWrite(item, valToWrite) {
     pendingSensorSingleWrite = null;
     $('sensorSingleWriteConfirm').classList.add('hidden');
-    if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
+    if (!isConnected) { setSensorParamBanner('Нет активного подключения (RS-485 / Modbus TCP).', 'err'); return; }
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+    const fc = Number(item.funcCode) || 3;
     const res = await api('/api/params/write', {
       method: 'POST',
-      body: JSON.stringify({ address: item.addrHex, value: valToWrite, slaveId: sId, targetKind: 'sensor' }),
+      body: JSON.stringify({ address: item.addrHex, value: valToWrite, slaveId: sId, targetKind: 'sensor', funcCode: fc }),
     });
     if (res.ok) {
       item.value = res.value;
@@ -5978,12 +6124,13 @@
       item.newValue = String(res.value);
       item.status = 'written';
       renderSensorParamTable();
-      setSensorParamBanner(`Регистр датчика ID=${sId} ${item.label} (${item.addrHex}) записан: ${res.value} (${res.latencyMs} мс).`, 'ok');
+      const writeFn = fc === 1 ? 'FC05' : 'FC06';
+      setSensorParamBanner(`ID=${sId} · ${item.label} (${item.addrHex}) записан (${writeFn}): ${res.value} (${res.latencyMs} мс).`, 'ok');
     } else {
       item.status = 'error';
       item.error = res.error;
       renderSensorParamTable();
-      setSensorParamBanner(res.error || 'Ошибка записи регистра датчика.', 'err');
+      setSensorParamBanner(res.error || 'Ошибка записи регистра.', 'err');
     }
   }
 
@@ -5999,43 +6146,85 @@
 
   function renderSensorParamTable() {
     const tbody = $('sensorParamTbody');
-    $('btnWriteAllSensorParams').disabled = sensorParamItems.length === 0;
+    const writableItems = sensorParamItems.filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
+    $('btnWriteAllSensorParams').disabled = writableItems.length === 0;
     if (sensorParamItems.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Нет данных. Нажмите «Считать регистры» или импортируйте JSON-бэкап датчика.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Нет данных. Нажмите «Определить и считать» или импортируйте JSON-бэкап.</td></tr>';
       return;
     }
     tbody.innerHTML = '';
     for (const item of sensorParamItems) {
       const tr = document.createElement('tr');
+      const fc = Number(item.funcCode) || 3;
+      const isWritable = item.writable !== false && fc !== 2 && fc !== 4;
       const statusTxt = item.status === 'written' ? 'Записан' : (item.status === 'error' ? (item.error || 'Ошибка') : 'Считан');
       const statusCls = item.status === 'error' ? 'st-fault' : (item.status === 'written' ? 'st-run' : 'st-ok');
-      const lbl = item.label || getSensorRegLabel(item.address);
+      const lbl = item.label || getSensorRegLabelFallback(item.address, fc);
       item.label = lbl;
+      const src = item.source || (fc === 3 ? 'raw' : 'fc_type');
+      const hintHtml = item.hint ? `<span class="reg-hint-sub">${escapeHtml(item.hint)}</span>` : '';
+      const valDisplay = (fc === 1 || fc === 2)
+        ? (Number(item.value) ? '<span style="color:#34d399;font-weight:700;">1 (ВКЛ)</span>' : '<span style="color:#94a3b8;">0 (ВЫКЛ)</span>')
+        : `<span style="font-weight:600;">${item.value}</span>`;
+
+      let editCellHtml = '<span style="color:#64748b;font-size:11px;font-family:var(--sans);">Только чтение</span>';
+      let actionCellHtml = '<span style="color:#64748b;font-size:11px;font-family:var(--sans);">RO</span>';
+      if (isWritable) {
+        if (fc === 1) {
+          const curVal = Number(item.newValue ?? item.value) ? '1' : '0';
+          editCellHtml = `<select class="param-edit-inp" style="width:95px;padding:3px 6px;"><option value="0"${curVal === '0' ? ' selected' : ''}>0 (ВЫКЛ)</option><option value="1"${curVal === '1' ? ' selected' : ''}>1 (ВКЛ)</option></select>`;
+          actionCellHtml = '<button type="button" class="btn-small">Записать (FC05)</button>';
+        } else {
+          editCellHtml = `<input type="text" class="param-edit-inp" value="${item.newValue ?? item.value}" style="width:95px;padding:3px 6px;" />`;
+          actionCellHtml = '<button type="button" class="btn-small">Записать (FC06)</button>';
+        }
+      }
+
       tr.innerHTML = `
-        <td style="color:#6ee7b7;font-weight:600;font-family:var(--sans);">${escapeHtml(lbl)}</td>
+        <td>${formatFcBadgeHtml(fc)}</td>
+        <td style="color:${src === 'passport' ? '#6ee7b7' : (src === 'heuristic' ? '#fde68a' : (src === 'fc_type' ? '#bae6fd' : '#cbd5e1'))};font-weight:600;font-family:var(--sans);">${escapeHtml(lbl)}${formatSourceBadgeHtml(src)}${hintHtml}</td>
         <td>${item.addrHex}</td>
         <td style="color:var(--muted);">${item.address}</td>
-        <td style="font-weight:600;">${item.value}</td>
+        <td>${valDisplay}</td>
         <td style="color:var(--muted);">${item.valueHex}</td>
-        <td><input type="text" class="param-edit-inp" value="${item.newValue ?? item.value}" style="width:95px;padding:3px 6px;" /></td>
+        <td>${editCellHtml}</td>
         <td class="${statusCls}">${statusTxt}</td>
-        <td style="text-align:right;"><button type="button" class="btn-small">Записать</button></td>
+        <td style="text-align:right;">${actionCellHtml}</td>
       `;
-      const inp = tr.querySelector('.param-edit-inp');
-      inp.addEventListener('input', () => { item.newValue = inp.value; });
-      tr.querySelector('button').addEventListener('click', async () => {
-        if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
-        const valToWrite = String(inp.value).trim();
-        const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-        const conflict = getVfdConflictForSensor(sId);
-        if (conflict) {
-          pendingSensorSingleWrite = { item, valToWrite };
-          $('sensorSingleWriteText').textContent = `ВНИМАНИЕ: на ID ${sId} обнаружен ЧРП (${conflict.recognizedName || 'ЧРП'})! Вы точно хотите записать ${valToWrite} в регистр ${item.addrHex} (${lbl})?`;
-          $('sensorSingleWriteConfirm').classList.remove('hidden');
-          return;
-        }
-        await executeSensorSingleWrite(item, valToWrite);
-      });
+
+      if (isWritable) {
+        const inp = tr.querySelector('.param-edit-inp');
+        inp.addEventListener('input', () => { item.newValue = inp.value; });
+        inp.addEventListener('change', () => { item.newValue = inp.value; });
+        tr.querySelector('button').addEventListener('click', async () => {
+          if (!isConnected) { setSensorParamBanner('Нет активного подключения (RS-485 / Modbus TCP).', 'err'); return; }
+          const valToWrite = String(inp.value).trim();
+          const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
+          const vfdConflict = getVfdConflictForSensor(sId) || (sensorParamDetected.kind === 'vfd' ? { recognizedName: sensorParamDetected.name } : null);
+          const mismatch = hasProfileMismatch();
+          const unconfirmedFc03 = (fc === 3 && (src === 'raw' || src === 'heuristic'));
+
+          if (vfdConflict) {
+            pendingSensorSingleWrite = { item, valToWrite };
+            $('sensorSingleWriteText').textContent = `ВНИМАНИЕ: на ID ${sId} обнаружен ЧРП (${vfdConflict.recognizedName || 'ЧРП'})! Вы точно хотите записать ${valToWrite} в регистр ${item.addrHex} (${lbl})?`;
+            $('sensorSingleWriteConfirm').classList.remove('hidden');
+            return;
+          }
+          if (mismatch) {
+            pendingSensorSingleWrite = { item, valToWrite };
+            $('sensorSingleWriteText').textContent = `ВНИМАНИЕ — КОНФЛИКТ ПРОФИЛЕЙ: опознано «${sensorParamDetected.name}», но выбран другой профиль подписей! Вы уверены, что хотите записать ${valToWrite} в ${item.addrHex}?`;
+            $('sensorSingleWriteConfirm').classList.remove('hidden');
+            return;
+          }
+          if (unconfirmedFc03) {
+            pendingSensorSingleWrite = { item, valToWrite };
+            $('sensorSingleWriteText').textContent = `ЗАЩИТА ОТ ОШИБКИ: назначение Holding-регистра ${item.addrHex} (${lbl}) не подтверждено паспортом устройства. Записать значение ${valToWrite} по FC06?`;
+            $('sensorSingleWriteConfirm').classList.remove('hidden');
+            return;
+          }
+          await executeSensorSingleWrite(item, valToWrite);
+        });
+      }
       tbody.appendChild(tr);
     }
   }
@@ -6048,55 +6237,76 @@
     $('btnReadSensorParams').disabled = st.running;
     $('btnStopSensorParams').classList.toggle('hidden', !st.running);
 
+    if (st.detectedName) {
+      sensorParamDetected = {
+        kind: st.detectedKind || '',
+        profileId: st.detectedProfileId || '',
+        name: st.detectedName || '',
+        source: st.detectedSource || '',
+        score: st.detectedScore || 0,
+      };
+      updateDetectedDeviceUI();
+    }
+
     if (st.items && st.items.length > 0) {
-      sensorParamItems = st.items.map((x) => ({
-        ...x,
-        label: getSensorRegLabel(x.address),
-        newValue: String(x.value),
-      }));
+      sensorParamItems = st.items.map((x) => {
+        const fc = Number(x.funcCode) || 3;
+        return {
+          ...x,
+          funcCode: fc,
+          label: x.label || getSensorRegLabelFallback(x.address, fc),
+          source: x.source || (fc === 3 ? 'raw' : 'fc_type'),
+          writable: x.writable !== undefined ? x.writable : (fc === 1 || fc === 3),
+          newValue: String(x.value),
+        };
+      });
       renderSensorParamTable();
     }
 
     if (st.running) {
       const verb = st.mode === 'write' ? 'Запись' : 'Чтение';
-      setSensorParamBanner(`${verb} датчика ID=${st.slaveId || $('sensorParamSlaveId').value}: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
+      setSensorParamBanner(`${verb} ID=${st.slaveId || $('sensorParamSlaveId').value}: ${st.currentLabel} (${st.progress}/${st.total}, ${pct}%)`, '');
     } else {
       clearInterval(sensorParamPollTimer);
       sensorParamPollTimer = null;
       if (st.error) {
         setSensorParamBanner(st.error, 'err');
       } else if (st.mode === 'write') {
-        setSensorParamBanner(`Пакетная запись в датчик завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
+        setSensorParamBanner(`Пакетная запись завершена: успешно ${st.successCount}, ошибок ${st.failCount}.`, st.failCount > 0 ? 'err' : 'ok');
       } else {
-        setSensorParamBanner(`Чтение датчика ID=${st.slaveId || $('sensorParamSlaveId').value} завершено: считано ${st.successCount} регистров (пропущено ${st.failCount}).`, 'ok');
+        const devLabel = sensorParamDetected.name ? ` [${sensorParamDetected.name}]` : '';
+        setSensorParamBanner(`Сканирование ID=${st.slaveId || $('sensorParamSlaveId').value}${devLabel} завершено: найдено ${st.successCount} регистров (пропущено ${st.failCount}).`, 'ok');
       }
     }
   }
 
   document.querySelectorAll('[data-spstart]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      $('sensorParamFunc').value = btn.getAttribute('data-spfc') || '3';
+      $('sensorParamFunc').value = btn.getAttribute('data-spfc') ?? '0';
       $('sensorParamStart').value = btn.getAttribute('data-spstart');
       $('sensorParamEnd').value = btn.getAttribute('data-spend');
     });
   });
 
   $('btnReadSensorParams').addEventListener('click', async () => {
-    if (!isConnected) { setSensorParamBanner('COM-порт отключен. Нажмите «RS-485» в верхнем меню.', 'err'); return; }
+    if (!isConnected) { setSensorParamBanner('Нет активного подключения. Нажмите «RS-485» или «Modbus TCP» в верхнем меню.', 'err'); return; }
     stopAutoPoll();
     stopSensorAutoPoll();
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
     $('sensorSlaveId').value = String(sId);
     if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = sId;
     refreshSafetyBanners();
+    sensorParamDetected = { kind: '', profileId: '', name: '', source: '', score: 0 };
+    updateDetectedDeviceUI();
     const res = await api('/api/params/read', {
       method: 'POST',
       body: JSON.stringify({
-        funcCode: parseInt($('sensorParamFunc').value, 10),
+        funcCode: parseInt($('sensorParamFunc').value, 10) || 0,
         startAddr: $('sensorParamStart').value.trim(),
         endAddr: $('sensorParamEnd').value.trim(),
         slaveId: sId,
         targetKind: 'sensor',
+        profileMode: $('sensorParamProfileMode')?.value || 'auto',
       }),
     });
     if (!res.ok) { setSensorParamBanner(res.error || 'Не удалось начать чтение.', 'err'); return; }
@@ -6115,31 +6325,35 @@
   $('btnExportSensorParamsJson').addEventListener('click', () => {
     if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
+    const profId = sensorParamDetected.profileId || ($('sensorParamProfileMode')?.value || 'unknown');
     const payload = {
-      deviceType: 'sensor',
+      deviceType: sensorParamDetected.kind || 'sensor',
       exportedAt: new Date().toISOString(),
-      sensorPreset: preset,
+      detectedProfile: profId,
+      detectedName: sensorParamDetected.name || '',
       slaveId: sId,
       parameters: sensorParamItems.map((it) => ({
-        label: it.label || getSensorRegLabel(it.address),
+        funcCode: Number(it.funcCode) || 3,
+        label: it.label || getSensorRegLabelFallback(it.address, it.funcCode),
+        source: it.source || 'raw',
+        writable: it.writable !== false,
         address: it.address,
         addrHex: it.addrHex,
         value: parseInt(it.newValue, 10) >= 0 ? parseInt(it.newValue, 10) : it.value,
       })),
     };
-    downloadFile(`sensor-backup-${preset}-id${sId}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-    setSensorParamBanner(`Бэкап регистров датчика сохранён в JSON (${sensorParamItems.length} регистров).`, 'ok');
+    downloadFile(`device-backup-${profId.replace(/[^a-z0-9_-]/gi, '_')}-id${sId}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    setSensorParamBanner(`Бэкап регистров сохранён в JSON (${sensorParamItems.length} записей).`, 'ok');
   });
 
   $('btnExportSensorParamsCsv').addEventListener('click', () => {
     if (sensorParamItems.length === 0) { setSensorParamBanner('Нет регистров для экспорта.', 'err'); return; }
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-    const preset = $('sensorPreset')?.value || 'pressure_lft2800';
-    const header = 'Регистр;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
-    const rows = sensorParamItems.map((it) => `${it.label || getSensorRegLabel(it.address)};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
-    downloadFile(`sensor-regs-${preset}-id${sId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
-    setSensorParamBanner(`Протокол регистров датчика экспортирован в CSV (${sensorParamItems.length} строк).`, 'ok');
+    const profId = sensorParamDetected.profileId || 'device';
+    const header = 'FC;Регистр;Достоверность;Адрес HEX;Адрес DEC;Значение DEC;Значение HEX';
+    const rows = sensorParamItems.map((it) => `FC0${Number(it.funcCode) || 3};${it.label || getSensorRegLabelFallback(it.address, it.funcCode)};${it.source || 'raw'};${it.addrHex};${it.address};${it.value};${it.valueHex}`);
+    downloadFile(`device-regs-${profId.replace(/[^a-z0-9_-]/gi, '_')}-id${sId}-${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'), 'text/csv;charset=utf-8');
+    setSensorParamBanner(`Протокол регистров экспортирован в CSV (${sensorParamItems.length} строк).`, 'ok');
   });
 
   $('btnImportSensorParamsJson').addEventListener('click', () => $('sensorParamFileInput').click());
@@ -6153,17 +6367,21 @@
         const list = Array.isArray(parsed.parameters) ? parsed.parameters : [];
         const looksLikeLegacyVfd = !parsed.deviceType && (Boolean(parsed.profile) || list.some((p) => typeof p.code === 'string' && /^P\d{2}\.\d{2}$/.test(p.code)));
         if (parsed.deviceType === 'vfd' || looksLikeLegacyVfd) {
-          setSensorParamBanner('Блокировка защиты: это бэкап от ЧРП! Его нельзя загружать на экран «Регистры датчика» — откройте вкладку «Параметры ЧРП».', 'err');
+          setSensorParamBanner('Блокировка защиты: это бэкап от ЧРП! Его нельзя загружать сюда — откройте вкладку «Параметры ЧРП».', 'err');
           return;
         }
         if (list.length === 0) { setSensorParamBanner('В JSON-файле нет массива parameters.', 'err'); return; }
         sensorParamItems = list.map((p) => {
           const addr = Number(p.address) || 0;
           const val = Number(p.value) || 0;
+          const fc = Number(p.funcCode) || 3;
           return {
+            funcCode: fc,
             address: addr,
             addrHex: p.addrHex || ('0x' + addr.toString(16).toUpperCase().padStart(4, '0')),
-            label: p.label || p.code || getSensorRegLabel(addr),
+            label: p.label || p.code || getSensorRegLabelFallback(addr, fc),
+            source: p.source || (fc === 3 ? 'raw' : 'fc_type'),
+            writable: p.writable !== undefined ? Boolean(p.writable) : (fc === 1 || fc === 3),
             value: val,
             valueHex: '0x' + val.toString(16).toUpperCase().padStart(4, '0'),
             newValue: String(val),
@@ -6171,7 +6389,7 @@
           };
         });
         renderSensorParamTable();
-        setSensorParamBanner(`Загружен бэкап датчика из «${file.name}» (${sensorParamItems.length} регистров).`, 'ok');
+        setSensorParamBanner(`Загружен бэкап из «${file.name}» (${sensorParamItems.length} регистров).`, 'ok');
       } catch (err) {
         setSensorParamBanner('Ошибка чтения JSON: ' + err.message, 'err');
       }
@@ -6181,12 +6399,18 @@
   });
 
   $('btnWriteAllSensorParams').addEventListener('click', () => {
-    if (!isConnected) { setSensorParamBanner('COM-порт не подключен.', 'err'); return; }
-    if (sensorParamItems.length === 0) return;
+    if (!isConnected) { setSensorParamBanner('Нет активного подключения (RS-485 / Modbus TCP).', 'err'); return; }
+    const writableItems = sensorParamItems.filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4);
+    if (writableItems.length === 0) return;
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-    const conflict = getVfdConflictForSensor(sId);
-    const warnPrefix = conflict ? `ВНИМАНИЕ: на ID ${sId} ранее обнаружен ЧРП (${conflict.recognizedName || 'ЧРП'})! ` : '';
-    $('sensorBatchWriteConfirmText').textContent = `${warnPrefix}Записать ${sensorParamItems.length} регистров в датчик (Slave ID ${sId})? Изменение регистров скорости (0x0004) или ID (0x0005) может сменить параметры связи.`;
+    const conflict = getVfdConflictForSensor(sId) || (sensorParamDetected.kind === 'vfd' ? { recognizedName: sensorParamDetected.name } : null);
+    const unconfirmedCount = writableItems.filter((it) => Number(it.funcCode || 3) === 3 && (it.source === 'raw' || it.source === 'heuristic')).length;
+    const warnParts = [];
+    if (conflict) warnParts.push(`ВНИМАНИЕ: на ID ${sId} обнаружен ЧРП (${conflict.recognizedName || 'ЧРП'})!`);
+    if (hasProfileMismatch()) warnParts.push(`КОНФЛИКТ ПРОФИЛЕЙ подписей с опознанным устройством!`);
+    if (unconfirmedCount > 0) warnParts.push(`Среди них ${unconfirmedCount} неподтверждённых FC03-регистров (Сырой / Гипотеза).`);
+    const prefix = warnParts.length ? warnParts.join(' ') + ' ' : '';
+    $('sensorBatchWriteConfirmText').textContent = `${prefix}Записать ${writableItems.length} изменяемых регистров (FC05/FC06) в устройство Slave ID ${sId}? Регистры только для чтения (FC02/FC04) будут пропущены.`;
     $('sensorBatchWriteConfirm').classList.remove('hidden');
   });
   $('btnCancelSensorBatchWrite').addEventListener('click', () => $('sensorBatchWriteConfirm').classList.add('hidden'));
@@ -6195,10 +6419,13 @@
     stopAutoPoll();
     stopSensorAutoPoll();
     const sId = Math.max(1, Math.min(247, parseInt($('sensorParamSlaveId').value, 10) || 1));
-    const items = sensorParamItems.map((it) => ({
-      address: it.address,
-      value: Math.max(0, Math.min(65535, parseInt(it.newValue, 10) || 0)),
-    }));
+    const items = sensorParamItems
+      .filter((it) => it.writable !== false && Number(it.funcCode || 3) !== 2 && Number(it.funcCode || 3) !== 4)
+      .map((it) => ({
+        funcCode: Number(it.funcCode) || 3,
+        address: it.address,
+        value: Math.max(0, Math.min(65535, parseInt(it.newValue, 10) || 0)),
+      }));
     const res = await api('/api/params/batch-write', {
       method: 'POST',
       body: JSON.stringify({ items, slaveId: sId, targetKind: 'sensor' }),

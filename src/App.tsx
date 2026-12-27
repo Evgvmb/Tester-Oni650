@@ -836,10 +836,15 @@ export default function App() {
             connected={connected}
             faultMode={faultMode}
             sensorsRef={sensorsRef}
+            ioRef={ioRef}
             busScanHits={busScanHits}
             onPushLogs={pushLogs}
             onSaveConfig={saveConfig}
             onGoToVfdParams={() => setView('params')}
+            onGoToIoModule={(slaveId) => {
+              ioRef.current.slaveId = slaveId;
+              setView('io');
+            }}
           />
         )}
         {view === 'scanner' && (

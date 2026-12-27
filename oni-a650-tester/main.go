@@ -369,30 +369,40 @@ type ScanState struct {
 	TcpResults   []ScanTcpItem   `json:"tcpResults"`
 }
 
-// ParamItem описывает один параметр ЧРП в модуле чтения/бэкапа параметров.
+// ParamItem описывает один параметр ЧРП или регистр устройства в модуле чтения/бэкапа.
 type ParamItem struct {
+	FuncCode int    `json:"funcCode"` // 1=Coil(DO), 2=DI, 3=Holding, 4=Input
 	Address  uint16 `json:"address"`
 	AddrHex  string `json:"addrHex"`
 	Code     string `json:"code"`
+	Label    string `json:"label,omitempty"`
+	Source   string `json:"source,omitempty"` // "passport" | "fc_type" | "heuristic" | "raw"
+	Hint     string `json:"hint,omitempty"`
+	Writable bool   `json:"writable"`
 	Value    uint16 `json:"value"`
 	ValueHex string `json:"valueHex"`
 	Status   string `json:"status"` // "ok" | "written" | "error"
 	Error    string `json:"error,omitempty"`
 }
 
-// ParamState хранит прогресс и результаты массового чтения/записи параметров ЧРП или регистров датчика.
+// ParamState хранит прогресс и результаты массового чтения/записи параметров ЧРП или регистров устройства.
 type ParamState struct {
-	Running      bool        `json:"running"`
-	Mode         string      `json:"mode"`       // "read" | "write"
-	TargetKind   string      `json:"targetKind"` // "vfd" | "sensor"
-	SlaveID      byte        `json:"slaveId"`
-	Progress     int         `json:"progress"`
-	Total        int         `json:"total"`
-	CurrentLabel string      `json:"currentLabel"`
-	Error        string      `json:"error"`
-	SuccessCount int         `json:"successCount"`
-	FailCount    int         `json:"failCount"`
-	Items        []ParamItem `json:"items"`
+	Running           bool        `json:"running"`
+	Mode              string      `json:"mode"`       // "read" | "write"
+	TargetKind        string      `json:"targetKind"` // "vfd" | "sensor"
+	SlaveID           byte        `json:"slaveId"`
+	DetectedKind      string      `json:"detectedKind,omitempty"`
+	DetectedProfileID string      `json:"detectedProfileId,omitempty"`
+	DetectedName      string      `json:"detectedName,omitempty"`
+	DetectedSource    string      `json:"detectedSource,omitempty"`
+	DetectedScore     int         `json:"detectedScore,omitempty"`
+	Progress          int         `json:"progress"`
+	Total             int         `json:"total"`
+	CurrentLabel      string      `json:"currentLabel"`
+	Error             string      `json:"error"`
+	SuccessCount      int         `json:"successCount"`
+	FailCount         int         `json:"failCount"`
+	Items             []ParamItem `json:"items"`
 }
 
 // TelemetrySnapshot содержит сводку телеметрии ЧРП за один цикл опроса.
@@ -2455,6 +2465,68 @@ func (a *App) readRegBlockWithSlaveID(slaveID byte, fc int, addr, qty uint16) ([
 	return a.client.ReadHoldingRegisters(addr, qty)
 }
 
+func (a *App) readModbusPointWithSlaveID(slaveID byte, fc int, addr uint16) (uint16, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.hasTransportLocked() {
+		return 0, errors.New("Нет активного подключения (RS-485 или Modbus TCP)")
+	}
+	origID := a.getSlaveIDLocked()
+	if slaveID >= 1 && slaveID <= 247 {
+		a.setSlaveIDLocked(slaveID)
+	} else if a.isTCPLocked() && (slaveID == 0 || slaveID == 255) {
+		a.setSlaveIDLocked(slaveID)
+	}
+	defer func() {
+		a.setSlaveIDLocked(origID)
+	}()
+
+	switch fc {
+	case 1:
+		raw, err := a.client.ReadCoils(addr, 1)
+		if err != nil {
+			return 0, err
+		}
+		if len(raw) == 0 {
+			return 0, errors.New("пустой ответ FC01")
+		}
+		if (raw[0] & 0x01) != 0 {
+			return 1, nil
+		}
+		return 0, nil
+	case 2:
+		raw, err := a.client.ReadDiscreteInputs(addr, 1)
+		if err != nil {
+			return 0, err
+		}
+		if len(raw) == 0 {
+			return 0, errors.New("пустой ответ FC02")
+		}
+		if (raw[0] & 0x01) != 0 {
+			return 1, nil
+		}
+		return 0, nil
+	case 4:
+		raw, err := a.client.ReadInputRegisters(addr, 1)
+		if err != nil {
+			return 0, err
+		}
+		if len(raw) < 2 {
+			return 0, errors.New("пустой ответ FC04")
+		}
+		return binary.BigEndian.Uint16(raw[:2]), nil
+	default:
+		raw, err := a.client.ReadHoldingRegisters(addr, 1)
+		if err != nil {
+			return 0, err
+		}
+		if len(raw) < 2 {
+			return 0, errors.New("пустой ответ FC03")
+		}
+		return binary.BigEndian.Uint16(raw[:2]), nil
+	}
+}
+
 func (a *App) runRegisterScan(ctx context.Context, slaveID byte, fc int, startAddr, endAddr uint16) {
 	const chunkSize uint16 = 8
 	total := int(endAddr) - int(startAddr) + 1
@@ -3279,28 +3351,231 @@ func formatTargetParamCode(addr uint16, targetKind string) string {
 	return formatParamCode(addr)
 }
 
+func isStandardBaudValue(v uint16) bool {
+	switch v {
+	case 1200, 2400, 4800, 9600, 19200, 38400, 57600:
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *App) classifyDeviceRegister(profileID, detectedKind string, fc int, addr uint16) (label, source, hint string, writable bool) {
+	writable = (fc == 1 || fc == 3)
+
+	// 1. Пользовательская база профилей (devices_db.json)
+	if profileID != "" {
+		a.dbMu.Lock()
+		for _, cs := range a.db.Sensors {
+			if cs.ID == profileID {
+				for _, ch := range cs.Channels {
+					chFc := 3
+					if ch.FuncCode == "04" || ch.FuncCode == "4" {
+						chFc = 4
+					} else if ch.FuncCode == "01" || ch.FuncCode == "1" {
+						chFc = 1
+					} else if ch.FuncCode == "02" || ch.FuncCode == "2" {
+						chFc = 2
+					}
+					if chFc == fc {
+						if chAddr, err := parseUint16(ch.Addr); err == nil && chAddr == addr {
+							a.dbMu.Unlock()
+							unitSuffix := ""
+							if strings.TrimSpace(ch.Unit) != "" {
+								unitSuffix = " (" + strings.TrimSpace(ch.Unit) + ")"
+							}
+							return ch.Name + unitSuffix, "passport", "Подтверждено профилем из базы: " + strings.TrimSpace(cs.Brand+" "+cs.Model), writable
+						}
+					}
+				}
+				break
+			}
+		}
+		a.dbMu.Unlock()
+	}
+
+	// 2. Модули ввода-вывода (Ebyte M31 / ОВЕН МК110 / МУ110 / универсальный I/O)
+	if detectedKind == "io" || profileID == "ebyte_m31" || profileID == "oven_mk110" || profileID == "oven_mu110" || profileID == "universal_8io" {
+		switch fc {
+		case 1:
+			if profileID == "ebyte_m31" && addr < 4 {
+				return fmt.Sprintf("Выход DO%d (Реле %d)", addr+1, addr+1), "passport", "Ebyte M31 · дискретный выход (FC01 чтение / FC05 запись)", true
+			}
+			if (profileID == "oven_mk110" && addr < 4) || (profileID == "oven_mu110" && addr < 8) {
+				return fmt.Sprintf("Выход DO%d (Реле %d)", addr+1, addr+1), "passport", "Дискретный выход модуля I/O (FC01 / FC05)", true
+			}
+			return fmt.Sprintf("Выход DO%d (Coil 0x%04X)", addr+1, addr), "fc_type", "Дискретный выход (FC01 чтение / FC05 запись)", true
+		case 2:
+			if profileID == "ebyte_m31" && addr < 4 {
+				return fmt.Sprintf("Дискретный вход DI%d", addr+1), "passport", "Ebyte M31 · сухой контакт / вход DI (только чтение FC02)", false
+			}
+			return fmt.Sprintf("Дискретный вход DI%d (0x%04X)", addr+1, addr), "fc_type", "Дискретный вход (только чтение FC02)", false
+		case 4:
+			if profileID == "ebyte_m31" && addr < 4 {
+				return fmt.Sprintf("Аналоговый вход AI%d (0–20 мА)", addr+1), "passport", "Ebyte M31 · аналоговый канал AI (только чтение FC04)", false
+			}
+			return fmt.Sprintf("Входной регистр AI / замер (0x%04X)", addr), "fc_type", "Входной измерительный регистр (только чтение FC04)", false
+		case 3:
+			if profileID == "ebyte_m31" {
+				switch addr {
+				case 0x03E8:
+					return "Адрес Modbus (Slave ID)", "passport", "Ebyte M31 · системная настройка", true
+				case 0x03E9:
+					return "Скорость RS-485 (Baudrate)", "passport", "Ebyte M31 · системная настройка", true
+				case 0x03EA:
+					return "Чётность / Стоп-биты", "passport", "Ebyte M31 · системная настройка", true
+				}
+			}
+			return fmt.Sprintf("Holding-регистр 0x%04X (не DO)", addr), "fc_type", "У модуля I/O выходы DO находятся в области FC01 (Coils), а не в FC03", true
+		}
+	}
+
+	// 3. Датчик давления LFT2800 (только если действительно опознан как LFT2800!)
+	if profileID == "pressure_lft2800" && fc == 3 {
+		lftLabels := map[uint16]string{
+			0x0000: "Давление (INT16)",
+			0x0001: "Температура (INT16)",
+			0x0002: "Конфиг / Версия 1",
+			0x0003: "Конфиг / Версия 2",
+			0x0004: "Скорость (Baudrate: 2=9600)",
+			0x0005: "Slave ID датчика",
+			0x0006: "Чётность / Стоп-биты",
+			0x0007: "Знаки после запятой",
+			0x0008: "Диапазон / Фильтр",
+			0x0009: "Единицы (1=Бар, 3=кПа)",
+			0x000A: "Давление Float32 (Hi)",
+			0x000B: "Давление Float32 (Lo)",
+			0x000C: "Температура Float32 (Hi)",
+			0x000D: "Температура Float32 (Lo)",
+			0x000E: "Float Swap (порядок слов)",
+		}
+		if name, ok := lftLabels[addr]; ok {
+			return name, "passport", "Паспорт датчика давления LFT2800", true
+		}
+	}
+
+	// 4. Датчик температуры/влажности XY-MD02
+	if profileID == "temp_hum_xy" {
+		if fc == 4 {
+			switch addr {
+			case 0x0001:
+				return "Температура (°C ×10)", "passport", "Паспорт XY-MD02 (только чтение FC04)", false
+			case 0x0002:
+				return "Влажность (% ×10)", "passport", "Паспорт XY-MD02 (только чтение FC04)", false
+			}
+		} else if fc == 3 {
+			switch addr {
+			case 0x0101:
+				return "Slave ID датчика", "passport", "Паспорт XY-MD02", true
+			case 0x0102:
+				return "Скорость (Baudrate)", "passport", "Паспорт XY-MD02", true
+			}
+		}
+	}
+
+	// 5. Счётчик / анализатор сети SDM
+	if profileID == "sdm_meter" && fc == 4 {
+		sdmLabels := map[uint16]string{
+			0x0000: "Напряжение L1 (Float32 Hi)",
+			0x0001: "Напряжение L1 (Float32 Lo)",
+			0x0006: "Ток L1 (Float32 Hi)",
+			0x0007: "Ток L1 (Float32 Lo)",
+			0x000C: "Активная мощность (Float32 Hi)",
+			0x000D: "Активная мощность (Float32 Lo)",
+			0x0046: "Частота сети (Float32 Hi)",
+			0x0047: "Частота сети (Float32 Lo)",
+		}
+		if name, ok := sdmLabels[addr]; ok {
+			return name, "passport", "Паспорт счётчика SDM (только чтение FC04)", false
+		}
+	}
+
+	// 6. Кориолисовы расходомеры
+	if strings.HasPrefix(profileID, "coriolis") {
+		if fc == 4 {
+			corLabels := map[uint16]string{
+				0x00A7: "Массовый расход (Float32 Hi)",
+				0x00A8: "Массовый расход (Float32 Lo)",
+				0x00A9: "Плотность (Float32 Hi)",
+				0x00AA: "Плотность (Float32 Lo)",
+				0x00AB: "Температура (Float32 Hi)",
+				0x00AC: "Температура (Float32 Lo)",
+			}
+			if name, ok := corLabels[addr]; ok {
+				return name, "passport", "Паспорт расходомера Кориолиса (FC04)", false
+			}
+		} else if fc == 3 {
+			mmLabels := map[uint16]string{
+				0x00F6: "Массовый расход (Float32 Hi)",
+				0x00F7: "Массовый расход (Float32 Lo)",
+				0x00F8: "Плотность (Float32 Hi)",
+				0x00F9: "Плотность (Float32 Lo)",
+				0x00FA: "Температура (Float32 Hi)",
+				0x00FB: "Температура (Float32 Lo)",
+			}
+			if name, ok := mmLabels[addr]; ok {
+				return name, "passport", "Паспорт расходомера Micro Motion (FC03)", true
+			}
+		}
+	}
+
+	// 7. ЧРП (ONI A650 / Delta / Vesper)
+	if detectedKind == "vfd" && fc == 3 {
+		vfdLabels := map[uint16]string{
+			0x2000: "Команда управления ЧРП",
+			0x2001: "Задание частоты ЧРП",
+			0x2100: "Статус работы ЧРП",
+			0x2101: "Код аварии ЧРП",
+			0x3000: "Текущая частота ЧРП",
+			0x3002: "Напряжение шины DC ЧРП",
+		}
+		if name, ok := vfdLabels[addr]; ok {
+			return name, "passport", "Опознан ЧРП · для безопасной настройки используйте вкладку «Параметры ЧРП»", true
+		}
+	}
+
+	// 8. Честная маркировка без ложных подписей (по типу функции Modbus)
+	switch fc {
+	case 1:
+		return fmt.Sprintf("Выход DO (Coil 0x%04X)", addr), "fc_type", "Дискретный выход (FC01 чтение / FC05 запись)", true
+	case 2:
+		return fmt.Sprintf("Дискретный вход DI (0x%04X)", addr), "fc_type", "Дискретный вход (только чтение FC02)", false
+	case 4:
+		return fmt.Sprintf("Входной регистр AI / замер (0x%04X)", addr), "fc_type", "Входной регистр (только чтение FC04)", false
+	default:
+		return fmt.Sprintf("Holding-регистр 0x%04X", addr), "raw", "Назначение не подтверждено паспортом устройства", true
+	}
+}
+
 func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	var req struct {
-		StartAddr  string `json:"startAddr"`
-		EndAddr    string `json:"endAddr"`
-		FuncCode   int    `json:"funcCode"`
-		SlaveID    byte   `json:"slaveId"`
-		TargetKind string `json:"targetKind"`
+		StartAddr    string `json:"startAddr"`
+		EndAddr      string `json:"endAddr"`
+		FuncCode     int    `json:"funcCode"` // 0=Авто (FC01/02/04/03), 1=FC01, 2=FC02, 3=FC03, 4=FC04
+		SlaveID      byte   `json:"slaveId"`
+		TargetKind   string `json:"targetKind"`
+		ProfileMode  string `json:"profileMode"` // "auto" | "raw" | explicit profileID
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректные параметры чтения группы"})
 		return
 	}
-	if req.FuncCode != 3 && req.FuncCode != 4 {
-		req.FuncCode = 3
-	}
 	targetKind := "vfd"
 	if req.TargetKind == "sensor" {
 		targetKind = "sensor"
+	}
+	if targetKind == "vfd" {
+		if req.FuncCode != 3 && req.FuncCode != 4 {
+			req.FuncCode = 3
+		}
+	} else {
+		if req.FuncCode < 0 || req.FuncCode > 4 {
+			req.FuncCode = 0
+		}
 	}
 	startAddr, err := parseUint16(req.StartAddr)
 	if err != nil {
@@ -3323,19 +3598,28 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	isConn := a.connected && a.client != nil
+	isConn := a.hasTransportLocked()
 	effSlaveID := req.SlaveID
 	if effSlaveID < 1 || effSlaveID > 247 {
 		effSlaveID = a.cfg.SlaveID
 	}
 	a.mu.Unlock()
 	if !isConn {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет активного подключения (RS-485 / Modbus TCP)"})
 		return
 	}
 
 	a.stopParamJob()
 	ctx, cancel := context.WithCancel(context.Background())
+
+	initTotal := total
+	if targetKind == "sensor" && req.FuncCode == 0 {
+		coilSpan := total
+		if coilSpan > 16 {
+			coilSpan = 16
+		}
+		initTotal = coilSpan*2 + total*2
+	}
 
 	a.paramMu.Lock()
 	a.paramCancel = cancel
@@ -3345,68 +3629,268 @@ func (a *App) handleParamsRead(w http.ResponseWriter, r *http.Request) {
 		TargetKind:   targetKind,
 		SlaveID:      effSlaveID,
 		Progress:     0,
-		Total:        total,
-		CurrentLabel: fmt.Sprintf("0x%04X", startAddr),
+		Total:        initTotal,
+		CurrentLabel: "Определение типа устройства...",
 		Items:        make([]ParamItem, 0, total),
 	}
 	a.paramMu.Unlock()
 
 	if targetKind == "sensor" {
-		a.logs.Publish("INFO", fmt.Sprintf("Чтение регистров датчика ID=%d (FC %02d): 0x%04X..0x%04X (%d шт.)", effSlaveID, req.FuncCode, startAddr, endAddr, total))
+		fcText := "АВТО (FC01/02/04/03)"
+		if req.FuncCode > 0 {
+			fcText = fmt.Sprintf("FC %02d", req.FuncCode)
+		}
+		a.logs.Publish("INFO", fmt.Sprintf("Умное чтение регистров ID=%d (%s): 0x%04X..0x%04X", effSlaveID, fcText, startAddr, endAddr))
 	} else {
 		a.logs.Publish("INFO", fmt.Sprintf("Чтение группы параметров ЧРП ID=%d: 0x%04X..0x%04X (%d шт.)", effSlaveID, startAddr, endAddr, total))
 	}
-	go a.runParamsRead(ctx, targetKind, effSlaveID, req.FuncCode, startAddr, endAddr)
+	go a.runParamsRead(ctx, targetKind, effSlaveID, req.FuncCode, startAddr, endAddr, strings.TrimSpace(req.ProfileMode))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func (a *App) runParamsRead(ctx context.Context, targetKind string, slaveID byte, fc int, startAddr, endAddr uint16) {
+func (a *App) runParamsRead(ctx context.Context, targetKind string, slaveID byte, fc int, startAddr, endAddr uint16, profileMode string) {
 	var jobErr string
 	processed := 0
 	okCount := 0
 	failCount := 0
 
-	for cur := int(startAddr); cur <= int(endAddr); cur++ {
-		if ctx.Err() != nil {
+	// Шаг 1: Для экрана регистров устройств сначала выполняем авто-определение прибора на этом Slave ID
+	var detected recognitionResult
+	effProfileID := ""
+	effKind := ""
+	if targetKind == "sensor" {
+		a.paramMu.Lock()
+		a.paramState.CurrentLabel = fmt.Sprintf("Идентификация устройства ID=%d...", slaveID)
+		a.paramMu.Unlock()
+
+		a.mu.Lock()
+		curBaud := a.cfg.Baud
+		detected = a.identifySlaveLocked(slaveID, curBaud, "any")
+		a.mu.Unlock()
+
+		detName := detected.Name
+		detSource := detected.Source
+		detKind := detected.Kind
+		if detName == "" {
+			detName = fmt.Sprintf("Неизвестное устройство (ID=%d)", slaveID)
+			detKind = "unknown"
+			detSource = "Не опознано"
+		}
+		a.paramMu.Lock()
+		a.paramState.DetectedKind = detKind
+		a.paramState.DetectedProfileID = detected.ProfileID
+		a.paramState.DetectedName = detName
+		a.paramState.DetectedSource = detSource
+		a.paramState.DetectedScore = detected.Score
+		a.paramMu.Unlock()
+
+		a.logs.Publish("INFO", fmt.Sprintf("Авто-определение ID=%d: %s (профиль=%s, уверенность=%d%%, источник=%s)",
+			slaveID, detName, detected.ProfileID, detected.Score, detSource))
+
+		if profileMode == "raw" {
+			effProfileID = ""
+			effKind = ""
+		} else if profileMode != "" && profileMode != "auto" {
+			effProfileID = profileMode
+			if profileMode == "ebyte_m31" || profileMode == "oven_mk110" || profileMode == "oven_mu110" || profileMode == "universal_8io" {
+				effKind = "io"
+			} else {
+				effKind = "sensor"
+			}
+		} else {
+			effProfileID = detected.ProfileID
+			effKind = detKind
+		}
+	}
+
+	// Формируем список областей Modbus для обхода
+	type scanPass struct {
+		fc    int
+		start uint16
+		end   uint16
+	}
+	var passes []scanPass
+	if targetKind == "sensor" && fc == 0 {
+		coilEnd := endAddr
+		if int(endAddr)-int(startAddr)+1 > 16 {
+			coilEnd = startAddr + 15
+		}
+		passes = []scanPass{
+			{fc: 1, start: startAddr, end: coilEnd},
+			{fc: 2, start: startAddr, end: coilEnd},
+			{fc: 4, start: startAddr, end: endAddr},
+			{fc: 3, start: startAddr, end: endAddr},
+		}
+	} else {
+		effFc := fc
+		if effFc == 0 {
+			effFc = 3
+		}
+		passes = []scanPass{{fc: effFc, start: startAddr, end: endAddr}}
+	}
+
+	totalSteps := 0
+	for _, p := range passes {
+		totalSteps += int(p.end) - int(p.start) + 1
+	}
+	a.paramMu.Lock()
+	a.paramState.Total = totalSteps
+	a.paramMu.Unlock()
+
+	for _, pass := range passes {
+		if ctx.Err() != nil || jobErr != "" {
 			break
 		}
-		regAddr := uint16(cur)
-		codeLabel := formatTargetParamCode(regAddr, targetKind)
-		a.paramMu.Lock()
-		a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X)", codeLabel, regAddr)
-		a.paramMu.Unlock()
-
-		raw, err := a.readRegBlockWithSlaveID(slaveID, fc, regAddr, 1)
-		if err == nil && len(raw) >= 2 {
-			v := binary.BigEndian.Uint16(raw[:2])
-			okCount++
-			a.paramMu.Lock()
-			a.paramState.Items = append(a.paramState.Items, ParamItem{
-				Address:  regAddr,
-				AddrHex:  fmt.Sprintf("0x%04X", regAddr),
-				Code:     codeLabel,
-				Value:    v,
-				ValueHex: fmt.Sprintf("0x%04X", v),
-				Status:   "ok",
-			})
-			a.paramMu.Unlock()
-		} else {
-			var mbErr *modbus.ModbusError
-			if errors.As(err, &mbErr) {
-				// Недоступный адрес в группе просто пропускаем
-				failCount++
-			} else {
-				jobErr = formatModbusError(err)
+		passHits := 0
+		consecMiss := 0
+		for cur := int(pass.start); cur <= int(pass.end); cur++ {
+			if ctx.Err() != nil {
 				break
 			}
-		}
+			regAddr := uint16(cur)
+			codeLabel := formatTargetParamCode(regAddr, targetKind)
+			a.paramMu.Lock()
+			if targetKind == "sensor" {
+				a.paramState.CurrentLabel = fmt.Sprintf("FC%02d · 0x%04X", pass.fc, regAddr)
+			} else {
+				a.paramState.CurrentLabel = fmt.Sprintf("%s (0x%04X)", codeLabel, regAddr)
+			}
+			a.paramMu.Unlock()
 
-		processed++
+			v, err := a.readModbusPointWithSlaveID(slaveID, pass.fc, regAddr)
+			if err == nil {
+				okCount++
+				passHits++
+				consecMiss = 0
+				item := ParamItem{
+					FuncCode: pass.fc,
+					Address:  regAddr,
+					AddrHex:  fmt.Sprintf("0x%04X", regAddr),
+					Code:     codeLabel,
+					Writable: pass.fc == 1 || pass.fc == 3,
+					Value:    v,
+					ValueHex: fmt.Sprintf("0x%04X", v),
+					Status:   "ok",
+				}
+				if targetKind == "sensor" {
+					lbl, src, hint, wr := a.classifyDeviceRegister(effProfileID, effKind, pass.fc, regAddr)
+					item.Label = lbl
+					item.Source = src
+					item.Hint = hint
+					item.Writable = wr
+				} else {
+					item.Label = codeLabel
+					item.Source = "passport"
+				}
+				a.paramMu.Lock()
+				a.paramState.Items = append(a.paramState.Items, item)
+				a.paramMu.Unlock()
+			} else {
+				var mbErr *modbus.ModbusError
+				if errors.As(err, &mbErr) {
+					failCount++
+					consecMiss++
+					// Если устройство не поддерживает данную функцию (Illegal Function = 1),
+					// или после найденных DO/DI пошли адреса за пределами модуля (Illegal Data Address = 2),
+					// досрочно завершаем текущую область FC.
+					if mbErr.ExceptionCode == 0x01 ||
+						(fc == 0 && (pass.fc == 1 || pass.fc == 2) && passHits > 0 && consecMiss >= 2) ||
+						(fc == 0 && (pass.fc == 1 || pass.fc == 2) && passHits == 0 && consecMiss >= 2) {
+						remaining := int(pass.end) - cur
+						processed += remaining + 1
+						a.paramMu.Lock()
+						a.paramState.Progress = processed
+						a.paramState.FailCount = failCount
+						a.paramMu.Unlock()
+						break
+					}
+				} else {
+					// В авто-режиме (FC=0) таймаут на FC01/FC02 у простых датчиков может означать отсутствие поддержки катушек:
+					// если это ещё первый проход и мы не получили fatal на FC03/04, переходим к следующей области FC
+					if targetKind == "sensor" && fc == 0 && (pass.fc == 1 || pass.fc == 2) && passHits == 0 {
+						remaining := int(pass.end) - cur
+						processed += remaining + 1
+						a.paramMu.Lock()
+						a.paramState.Progress = processed
+						a.paramMu.Unlock()
+						break
+					}
+					jobErr = formatModbusError(err)
+					break
+				}
+			}
+
+			processed++
+			a.paramMu.Lock()
+			a.paramState.Progress = processed
+			a.paramState.SuccessCount = okCount
+			a.paramState.FailCount = failCount
+			a.paramMu.Unlock()
+		}
+	}
+
+	// Шаг 2: Живая эвристика для неопознанных / сырых регистров (2-й контрольный замер через 120 мс)
+	if targetKind == "sensor" && jobErr == "" && ctx.Err() == nil {
 		a.paramMu.Lock()
-		a.paramState.Progress = processed
-		a.paramState.SuccessCount = okCount
-		a.paramState.FailCount = failCount
+		candidates := make([]int, 0, 24)
+		for idx, it := range a.paramState.Items {
+			if (it.Source == "raw" || (it.Source == "fc_type" && it.FuncCode == 4)) && len(candidates) < 24 {
+				candidates = append(candidates, idx)
+			}
+		}
 		a.paramMu.Unlock()
+
+		if len(candidates) > 0 {
+			a.paramMu.Lock()
+			a.paramState.CurrentLabel = "Анализ поведения неопознанных регистров..."
+			a.paramMu.Unlock()
+
+			select {
+			case <-time.After(120 * time.Millisecond):
+			case <-ctx.Done():
+			}
+
+			for _, idx := range candidates {
+				if ctx.Err() != nil {
+					break
+				}
+				a.paramMu.Lock()
+				if idx >= len(a.paramState.Items) {
+					a.paramMu.Unlock()
+					continue
+				}
+				it := a.paramState.Items[idx]
+				a.paramMu.Unlock()
+
+				v2, err := a.readModbusPointWithSlaveID(slaveID, it.FuncCode, it.Address)
+				if err != nil {
+					continue
+				}
+				a.paramMu.Lock()
+				if idx < len(a.paramState.Items) {
+					curIt := &a.paramState.Items[idx]
+					if v2 != curIt.Value {
+						prevVal := curIt.Value
+						curIt.Value = v2
+						curIt.ValueHex = fmt.Sprintf("0x%04X", v2)
+						curIt.Source = "heuristic"
+						curIt.Label = fmt.Sprintf("Живой замер? (0x%04X)", curIt.Address)
+						curIt.Hint = fmt.Sprintf("Значение меняется в реальном времени (%d → %d) — похоже на показание датчика / AI", prevVal, v2)
+					} else if curIt.FuncCode == 3 && curIt.Source == "raw" {
+						if isStandardBaudValue(curIt.Value) {
+							curIt.Source = "heuristic"
+							curIt.Label = fmt.Sprintf("Скорость Baudrate? (0x%04X)", curIt.Address)
+							curIt.Hint = fmt.Sprintf("Значение %d совпадает со стандартной скоростью RS-485 (требует проверки)", curIt.Value)
+						} else if curIt.Value == uint16(slaveID) && slaveID >= 1 && curIt.Address <= 0x0110 {
+							curIt.Source = "heuristic"
+							curIt.Label = fmt.Sprintf("Slave ID устройства? (0x%04X)", curIt.Address)
+							curIt.Hint = fmt.Sprintf("Значение %d совпадает с текущим Slave ID (требует проверки)", curIt.Value)
+						}
+					}
+				}
+				a.paramMu.Unlock()
+			}
+		}
 	}
 
 	a.paramMu.Lock()
@@ -3417,7 +3901,7 @@ func (a *App) runParamsRead(ctx context.Context, targetKind string, slaveID byte
 
 	targetWord := "параметров ЧРП"
 	if targetKind == "sensor" {
-		targetWord = fmt.Sprintf("регистров датчика ID=%d", slaveID)
+		targetWord = fmt.Sprintf("регистров устройства ID=%d", slaveID)
 	}
 	if jobErr != "" {
 		a.logs.Publish("ERR", "Чтение "+targetWord+" прервано: "+jobErr)
@@ -3436,9 +3920,14 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 		Value      string `json:"value"`
 		SlaveID    byte   `json:"slaveId"`
 		TargetKind string `json:"targetKind"`
+		FuncCode   int    `json:"funcCode"` // 1/5 -> WriteSingleCoil (FC05), 3/6/0 -> WriteSingleRegister (FC06)
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Некорректный JSON"})
+		return
+	}
+	if req.FuncCode == 2 || req.FuncCode == 4 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Область FC02 (DI) / FC04 (Input) доступна только для чтения"})
 		return
 	}
 	addr, err := parseUint16(req.Address)
@@ -3470,7 +3959,19 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 		a.setSlaveIDLocked(effSlaveID)
 	}
 	start := time.Now()
-	_, err = a.client.WriteSingleRegister(addr, val)
+	isCoil := req.FuncCode == 1 || req.FuncCode == 5
+	if isCoil {
+		coilVal := uint16(0x0000)
+		if val != 0 {
+			coilVal = 0xFF00
+			val = 1
+		} else {
+			val = 0
+		}
+		_, err = a.client.WriteSingleCoil(addr, coilVal)
+	} else {
+		_, err = a.client.WriteSingleRegister(addr, val)
+	}
 	ms := time.Since(start).Milliseconds()
 	a.setSlaveIDLocked(origID)
 
@@ -3481,8 +3982,11 @@ func (a *App) handleParamWriteSingle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if targetKind == "sensor" {
-		a.logs.Publish("INFO", fmt.Sprintf("Регистр датчика ID=%d (0x%04X) записан: %d (0x%04X), %d мс",
+	if isCoil {
+		a.logs.Publish("INFO", fmt.Sprintf("Выход DO (Coil FC05) ID=%d (0x%04X) записан: %d, %d мс",
+			effSlaveID, addr, val, ms))
+	} else if targetKind == "sensor" {
+		a.logs.Publish("INFO", fmt.Sprintf("Регистр устройства (FC06) ID=%d (0x%04X) записан: %d (0x%04X), %d мс",
 			effSlaveID, addr, val, val, ms))
 	} else {
 		a.logs.Publish("INFO", fmt.Sprintf("Параметр ЧРП ID=%d %s (0x%04X) записан: %d (0x%04X), %d мс",
@@ -3500,8 +4004,9 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 		SlaveID    byte   `json:"slaveId"`
 		TargetKind string `json:"targetKind"`
 		Items      []struct {
-			Address uint16 `json:"address"`
-			Value   uint16 `json:"value"`
+			Address  uint16 `json:"address"`
+			Value    uint16 `json:"value"`
+			FuncCode int    `json:"funcCode"`
 		} `json:"items"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Items) == 0 {
@@ -3518,14 +4023,14 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
-	isConn := a.connected && a.client != nil
+	isConn := a.hasTransportLocked()
 	effSlaveID := req.SlaveID
 	if effSlaveID < 1 || effSlaveID > 247 {
 		effSlaveID = a.cfg.SlaveID
 	}
 	a.mu.Unlock()
 	if !isConn {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "COM-порт не подключен"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Нет активного подключения (RS-485 / Modbus TCP)"})
 		return
 	}
 
@@ -3547,7 +4052,7 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 	a.paramMu.Unlock()
 
 	if targetKind == "sensor" {
-		a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись регистров датчика ID=%d: %d шт.", effSlaveID, len(req.Items)))
+		a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись регистров устройства ID=%d: %d шт.", effSlaveID, len(req.Items)))
 	} else {
 		a.logs.Publish("INFO", fmt.Sprintf("Пакетная запись параметров ЧРП ID=%d: %d шт.", effSlaveID, len(req.Items)))
 	}
@@ -3559,6 +4064,10 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 		for idx, item := range req.Items {
 			if ctx.Err() != nil {
 				break
+			}
+			// Пропускаем области только для чтения (FC02/FC04)
+			if item.FuncCode == 2 || item.FuncCode == 4 {
+				continue
 			}
 			codeLabel := formatTargetParamCode(item.Address, targetKind)
 			a.paramMu.Lock()
@@ -3573,16 +4082,35 @@ func (a *App) handleParamsBatchWrite(w http.ResponseWriter, r *http.Request) {
 			}
 			origID := a.getSlaveIDLocked()
 			a.setSlaveIDLocked(effSlaveID)
-			_, err := a.client.WriteSingleRegister(item.Address, item.Value)
+			var err error
+			outVal := item.Value
+			if item.FuncCode == 1 || item.FuncCode == 5 {
+				coilVal := uint16(0x0000)
+				if item.Value != 0 {
+					coilVal = 0xFF00
+					outVal = 1
+				} else {
+					outVal = 0
+				}
+				_, err = a.client.WriteSingleCoil(item.Address, coilVal)
+			} else {
+				_, err = a.client.WriteSingleRegister(item.Address, item.Value)
+			}
 			a.setSlaveIDLocked(origID)
 			a.mu.Unlock()
 
+			effFc := item.FuncCode
+			if effFc == 0 {
+				effFc = 3
+			}
 			resItem := ParamItem{
+				FuncCode: effFc,
 				Address:  item.Address,
 				AddrHex:  fmt.Sprintf("0x%04X", item.Address),
 				Code:     codeLabel,
-				Value:    item.Value,
-				ValueHex: fmt.Sprintf("0x%04X", item.Value),
+				Writable: true,
+				Value:    outVal,
+				ValueHex: fmt.Sprintf("0x%04X", outVal),
 				Status:   "written",
 			}
 			if err != nil {
@@ -4864,7 +5392,9 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 			lftScore += 35
 		}
 		if eA := probeRegs("03", 0x000A, 2); eA.ok && len(eA.regs) >= 2 && isValidFloat32(eA.regs[0], eA.regs[1], false, -1000, 100000) {
-			lftScore += 35
+			if eA.regs[0] != 0 || eA.regs[1] != 0 || lftScore >= 60 {
+				lftScore += 35
+			}
 		}
 		if lftScore >= 60 {
 			updateBest("sensor", "pressure_lft2800", "Датчик давления LFT2800", lftScore)

@@ -38,7 +38,7 @@ interface ScanTcpItem {
   status: string;
   sampleValue: string;
   isGateway: boolean;
-  recognizedKind?: 'vfd' | 'sensor' | 'unknown';
+  recognizedKind?: 'vfd' | 'sensor' | 'io' | 'unknown';
   recognizedName?: string;
   recognizedSource?: string;
   fc43Vendor?: string;
@@ -56,7 +56,8 @@ interface ScannerWorkspaceProps {
   onApplyFreqRegister: (addrHex: string, fc: '03' | '04') => void;
   onApplySlaveId: (slaveId: number) => void;
   onApplySensorSlaveId: (slaveId: number) => void;
-  onConnectTcpTarget: (ip: string, port: number, unitId: number, target: 'vfd' | 'sensor' | 'gateway') => void;
+  onApplyIoSlaveId?: (slaveId: number) => void;
+  onConnectTcpTarget: (ip: string, port: number, unitId: number, target: 'vfd' | 'sensor' | 'io' | 'gateway') => void;
   onGoToSensorParams: () => void;
   onOpenRs485Modal: () => void;
 }
@@ -127,6 +128,7 @@ export function ScannerWorkspace({
   onApplyFreqRegister,
   onApplySlaveId,
   onApplySensorSlaveId,
+  onApplyIoSlaveId,
   onConnectTcpTarget,
   onGoToSensorParams,
   onOpenRs485Modal,
@@ -559,6 +561,26 @@ export function ScannerWorkspace({
         recognizedKind: 'unknown',
         recognizedName: 'Шлюз Modbus TCP → RS-485',
         recognizedSource: 'TCP:502',
+      },
+      '192.168.1.102': {
+        unitId: 1,
+        latencyMs: 3,
+        status: 'Modbus TCP OK (ID 1)',
+        sampleValue: '0 (0x0000)',
+        isGateway: false,
+        recognizedKind: tcpRecognize ? 'io' : undefined,
+        recognizedName: tcpRecognize ? 'Модуль I/O (Ebyte M31 · DI/DO/AI)' : undefined,
+        recognizedSource: tcpRecognize ? 'FC01/02/04' : undefined,
+      },
+      '192.168.3.102': {
+        unitId: 1,
+        latencyMs: 2,
+        status: 'Modbus TCP OK (ID 1)',
+        sampleValue: '0 (0x0000)',
+        isGateway: false,
+        recognizedKind: tcpRecognize ? 'io' : undefined,
+        recognizedName: tcpRecognize ? 'Модуль I/O (Ebyte M31 · DI/DO/AI)' : undefined,
+        recognizedSource: tcpRecognize ? 'FC01/02/04' : undefined,
       },
       '192.168.0.10': {
         unitId: 1,
@@ -1268,6 +1290,17 @@ export function ScannerWorkspace({
                                 В датчик
                                 <ArrowRight className="h-3 w-3" />
                               </button>
+                              {onApplyIoSlaveId && (
+                                <button
+                                  type="button"
+                                  onClick={() => onApplyIoSlaveId(s.slaveId)}
+                                  title="Открыть в панели модулей ввода-вывода (DO/DI/AI)"
+                                  className="inline-flex items-center gap-1 rounded border border-violet-500/60 bg-[#1e1538] px-2.5 py-1 font-sans text-[11px] font-semibold text-violet-200 transition-colors hover:border-violet-400 hover:bg-[#2c1d52] whitespace-nowrap"
+                                >
+                                  В модули I/O
+                                  <ArrowRight className="h-3 w-3" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1278,7 +1311,7 @@ export function ScannerWorkspace({
               )
             ) : tcpResults.length === 0 ? (
               <div className="px-6 py-12 text-center text-sm text-slate-400">
-                Выберите сетевую карту ПК (подсеть подставится автоматически) и нажмите «Искать по IP», чтобы найти ЧРП, датчики и шлюзы Modbus TCP без предварительного подключения.
+                Выберите сетевую карту ПК (подсеть подставится автоматически) и нажмите «Искать по IP», чтобы найти ЧРП, модули I/O, датчики и шлюзы Modbus TCP без предварительного подключения.
               </div>
             ) : (
               <table className="w-full border-collapse font-mono text-xs">
@@ -1294,6 +1327,7 @@ export function ScannerWorkspace({
                 </thead>
                 <tbody>
                   {tcpResults.map((item) => {
+                    const isIo = item.recognizedKind === 'io';
                     const isSensor = item.recognizedKind === 'sensor';
                     const isVfd = item.recognizedKind === 'vfd';
                     return (
@@ -1309,7 +1343,13 @@ export function ScannerWorkspace({
                           {item.recognizedName && (
                             <span
                               className={`ml-2 text-[11px] font-semibold ${
-                                isSensor ? 'text-emerald-400' : isVfd ? 'text-sky-400' : 'text-amber-300'
+                                isIo
+                                  ? 'text-violet-300'
+                                  : isSensor
+                                  ? 'text-emerald-400'
+                                  : isVfd
+                                  ? 'text-sky-400'
+                                  : 'text-amber-300'
                               }`}
                             >
                               · {item.recognizedName}
@@ -1321,6 +1361,19 @@ export function ScannerWorkspace({
                         <td className="px-4 py-2.5 tabular-nums text-slate-300">{item.sampleValue}</td>
                         <td className="px-4 py-2.5 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onConnectTcpTarget(item.ip, item.port, item.isGateway ? 1 : item.unitId, 'io')}
+                              title="Подключиться по TCP и открыть панель модулей ввода-вывода (DO/DI/AI)"
+                              className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                                isIo
+                                  ? 'border-violet-400 bg-violet-700/80 text-violet-50 shadow-[0_0_10px_rgba(139,92,246,0.35)] hover:bg-violet-600'
+                                  : 'border-violet-500/60 bg-[#1e1538] text-violet-200 hover:border-violet-400 hover:bg-[#2c1d52]'
+                              }`}
+                            >
+                              В модули I/O
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => onConnectTcpTarget(item.ip, item.port, item.isGateway ? 1 : item.unitId, 'vfd')}

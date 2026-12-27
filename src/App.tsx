@@ -538,7 +538,7 @@ export default function App() {
   );
 
   const handleConnectTcpTarget = useCallback(
-    (ip: string, tcpPort: number, unitId: number, target: 'vfd' | 'sensor' | 'gateway') => {
+    (ip: string, tcpPort: number, unitId: number, target: 'vfd' | 'sensor' | 'io' | 'gateway') => {
       const safeUnit = Math.max(0, Math.min(255, Number(unitId) || 1));
       const updated: AppConfig = {
         ...cfg,
@@ -548,6 +548,9 @@ export default function App() {
         slaveId: target === 'vfd' ? safeUnit : cfg.slaveId,
         sensor: target === 'sensor' ? { ...cfg.sensor, slaveId: safeUnit } : cfg.sensor,
       };
+      if (target === 'io') {
+        ioRef.current.slaveId = safeUnit;
+      }
       setCfg(updated);
       saveConfig(updated, false);
       setConnected(true);
@@ -557,6 +560,8 @@ export default function App() {
           ? `как ЧРП (Unit ID ${safeUnit})`
           : target === 'sensor'
           ? `как датчик (Unit ID ${safeUnit})`
+          : target === 'io'
+          ? `как модуль I/O (Unit ID ${safeUnit})`
           : 'для поиска Unit ID за шлюзом';
       const msg = `Подключено по Modbus TCP ${ip}:${tcpPort} ${roleLabel}.`;
       setDiag({ text: msg, tone: 'ok' });
@@ -564,6 +569,7 @@ export default function App() {
       pushLogs([{ kind: 'INFO', text: msg }]);
       if (target === 'vfd') setView('hmi');
       else if (target === 'sensor') setView('sensors');
+      else if (target === 'io') setView('io');
     },
     [cfg, pushLogs, saveConfig]
   );
@@ -574,6 +580,12 @@ export default function App() {
     saveConfig(updated, false);
     pushLogs([{ kind: 'INFO', text: `Из сканера назначен независимый Slave ID датчика = ${slaveId}.` }]);
     setView('sensors');
+  };
+
+  const handleApplyIoSlaveId = (slaveId: number) => {
+    ioRef.current.slaveId = Math.max(1, Math.min(247, Number(slaveId) || 1));
+    pushLogs([{ kind: 'INFO', text: `Из сканера открыт модуль I/O (Slave ID = ${ioRef.current.slaveId}).` }]);
+    setView('io');
   };
 
   const handleDownloadZip = () => {
@@ -842,6 +854,7 @@ export default function App() {
             onApplyFreqRegister={handleApplyFreqRegister}
             onApplySlaveId={handleApplySlaveId}
             onApplySensorSlaveId={handleApplySensorSlaveId}
+            onApplyIoSlaveId={handleApplyIoSlaveId}
             onConnectTcpTarget={handleConnectTcpTarget}
             onGoToSensorParams={() => setView('sensor_params')}
             onOpenRs485Modal={() => setRs485ModalOpen(true)}

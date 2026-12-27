@@ -157,6 +157,20 @@
     color: #bae6fd;
   }
   .btn-vfd-outline:hover { background: #18304d; border-color: #38bdf8; }
+  .btn-io-outline {
+    background: #1e1538;
+    border-color: rgba(167, 139, 250, 0.58);
+    color: #ddd6fe;
+  }
+  .btn-io-outline:hover { background: #2c1d52; border-color: #c4b5fd; }
+  .btn-io-highlight {
+    background: linear-gradient(135deg, #4c1d95, #6d28d9);
+    border-color: #a78bfa;
+    color: #f5f3ff;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.35);
+  }
+  .btn-io-highlight:hover { background: linear-gradient(135deg, #5b21b6, #7c3aed); border-color: #ddd6fe; }
   .target-tag {
     font-family: var(--mono);
     font-size: 11px;
@@ -1757,6 +1771,7 @@
   }
   .kind-badge.vfd { background: rgba(14, 165, 233, 0.2); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; }
   .kind-badge.sensor { background: rgba(34, 197, 94, 0.18); border: 1px solid rgba(74, 222, 128, 0.5); color: #86efac; }
+  .kind-badge.io { background: rgba(139, 92, 246, 0.22); border: 1px solid rgba(167, 139, 250, 0.55); color: #ddd6fe; }
   .kind-badge.unknown { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.5); color: #fde68a; }
 
   /* Модальное окно конструктора устройства (датчик / ЧРП) */
@@ -6334,15 +6349,17 @@
       const known = Array.isArray(lastBusScanResults) ? lastBusScanResults.find((h) => Number(h.slaveId) === Number(it.slaveId)) : null;
       let hintHtml = '';
       if (known) {
+        const isIo = known.recognizedKind === 'io';
         const isS = known.recognizedKind === 'sensor';
         const isV = known.recognizedKind === 'vfd';
-        const col = isS ? '#34d399' : (isV ? '#38bdf8' : '#94a3b8');
-        const label = isS ? 'Датчик' : (isV ? 'ЧРП' : 'Устройство');
+        const col = isIo ? '#c084fc' : (isS ? '#34d399' : (isV ? '#38bdf8' : '#94a3b8'));
+        const label = isIo ? 'Модуль I/O' : (isS ? 'Датчик' : (isV ? 'ЧРП' : 'Устройство'));
         const name = known.recognizedName ? `: ${escapeHtml(known.recognizedName)}` : '';
         hintHtml = ` <span style="color:${col};font-weight:600;">· ${label}${name}</span>`;
       } else if (String(it.status || '').includes('Exception 0x02') && $('slaveTestAddr').value.trim().toLowerCase() === '0x3000') {
-        hintHtml = ' <span style="color:#fbbf24;font-size:11px;">· Нет регистра 0x3000 (возможно, это датчик, а не ЧРП ONI)</span>';
+        hintHtml = ' <span style="color:#fbbf24;font-size:11px;">· Нет регистра 0x3000 (возможно, это датчик или модуль I/O, а не ЧРП ONI)</span>';
       }
+      const isKnownIo = known && known.recognizedKind === 'io';
       tr.innerHTML = `
         <td style="color:#4ade80;font-weight:700;">ID ${it.slaveId}</td>
         <td>${escapeHtml(it.status)}${hintHtml}</td>
@@ -6351,6 +6368,7 @@
         <td style="text-align:right;white-space:nowrap;">
           <button type="button" class="btn-small btn-vfd-outline btn-slave-to-vfd" title="Назначить как ID частотного преобразователя">В ЧРП</button>
           <button type="button" class="btn-small btn-sensor-outline btn-slave-to-sensor" style="margin-left:4px;" title="Назначить как независимый ID датчика">В датчик</button>
+          <button type="button" class="btn-small ${isKnownIo ? 'btn-io-highlight' : 'btn-io-outline'} btn-slave-to-io" style="margin-left:4px;" title="Открыть в панели модулей ввода-вывода (DO/DI/AI)">В модули I/O</button>
         </td>
       `;
       tr.querySelector('.btn-slave-to-vfd').addEventListener('click', async () => {
@@ -6370,11 +6388,24 @@
           setSensorDiag(`Из сканера назначен независимый ID датчика = ${it.slaveId}. Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
         }
       });
+      tr.querySelector('.btn-slave-to-io').addEventListener('click', () => {
+        const pId = known && known.recognizedProfileId;
+        if (pId && typeof IO_PRESETS !== 'undefined' && IO_PRESETS[pId] && typeof applyIoPreset === 'function') {
+          $('ioPreset').value = pId;
+          applyIoPreset(pId);
+        }
+        if ($('ioSlaveId')) $('ioSlaveId').value = String(it.slaveId);
+        switchTab('io');
+        if (typeof setIoDiag === 'function') {
+          setIoDiag(`Из сканера выбран модуль I/O (ID ${it.slaveId}). Выполняю опрос...`, 'ok');
+        }
+        if (typeof pollIoModule === 'function') pollIoModule();
+      });
       tbody.appendChild(tr);
     }
   }
 
-  async function connectTcpTargetFromScanner(ip, port, unitId, target) {
+  async function connectTcpTargetFromScanner(ip, port, unitId, target, profileId) {
     setConnModalTab('tcp');
     $('tcpHost').value = ip;
     $('tcpPort').value = String(port || 502);
@@ -6385,6 +6416,12 @@
       $('sensorSlaveId').value = String(safeUnit);
       $('sensorParamSlaveId').value = String(safeUnit);
       if (typeof sensorCfg !== 'undefined' && sensorCfg) sensorCfg.slaveId = safeUnit;
+    } else if (target === 'io') {
+      if (profileId && typeof IO_PRESETS !== 'undefined' && IO_PRESETS[profileId] && typeof applyIoPreset === 'function') {
+        $('ioPreset').value = profileId;
+        applyIoPreset(profileId);
+      }
+      if ($('ioSlaveId')) $('ioSlaveId').value = String(safeUnit);
     }
     const cfg = readConfigFromForm();
     const data = await api('/api/connect', { method: 'POST', body: JSON.stringify(cfg) });
@@ -6401,6 +6438,12 @@
       if (typeof setSensorDiag === 'function') {
         setSensorDiag(`Подключено по Modbus TCP ${ip}:${port} (Unit ID датчика=${safeUnit}). Нажмите «ОПРОСИТЬ ДАТЧИК».`, 'ok');
       }
+    } else if (target === 'io') {
+      switchTab('io');
+      if (typeof setIoDiag === 'function') {
+        setIoDiag(`Подключено по Modbus TCP ${ip}:${port} (модуль I/O, Unit ID=${safeUnit}). Выполняю опрос DO/DI/AI...`, 'ok');
+      }
+      if (typeof pollIoModule === 'function') pollIoModule();
     } else {
       switchScanMode('slaves');
       $('slaveStart').value = '1';
@@ -6419,11 +6462,12 @@
     tbody.innerHTML = '';
     for (const it of items) {
       const tr = document.createElement('tr');
+      const isIo = it.recognizedKind === 'io';
+      const isS = it.recognizedKind === 'sensor';
+      const isV = it.recognizedKind === 'vfd';
       let recHtml = '';
       if (it.recognizedName) {
-        const isS = it.recognizedKind === 'sensor';
-        const isV = it.recognizedKind === 'vfd';
-        const col = isS ? '#34d399' : (isV ? '#38bdf8' : '#fbbf24');
+        const col = isIo ? '#c084fc' : (isS ? '#34d399' : (isV ? '#38bdf8' : '#fbbf24'));
         const rawSrc = it.idSource || it.recognizedSource || '';
         const src = rawSrc ? ` [${escapeHtml(rawSrc)}]` : '';
         recHtml = ` <span style="color:${col};font-weight:600;">· ${escapeHtml(it.recognizedName)}${src}</span>`;
@@ -6433,6 +6477,7 @@
       const statusCol = it.isGateway ? '#fbbf24' : '#86efac';
       const unitLabel = it.isGateway ? '— (шлюз)' : `ID ${it.unitId}`;
       const gwBtnClass = it.isGateway ? 'btn-small btn-gw-outline btn-tcp-gw' : 'btn-small btn-tcp-gw';
+      const ioBtnClass = isIo ? 'btn-small btn-io-highlight btn-tcp-to-io' : 'btn-small btn-io-outline btn-tcp-to-io';
       tr.innerHTML = `
         <td style="color:#7dd3fc;font-weight:700;">${escapeHtml(it.ip)}:${it.port}</td>
         <td>${unitLabel}</td>
@@ -6440,12 +6485,14 @@
         <td>${escapeHtml(it.sampleValue || '—')}</td>
         <td>${it.latencyMs} мс</td>
         <td style="text-align:right;white-space:nowrap;">
-          <button type="button" class="btn-small btn-vfd-outline btn-tcp-to-vfd" title="Подключиться по TCP и открыть управление ЧРП">В ЧРП</button>
+          <button type="button" class="${ioBtnClass}" title="Подключиться по TCP и открыть панель модулей ввода-вывода (DO/DI/AI)">В модули I/O</button>
+          <button type="button" class="btn-small btn-vfd-outline btn-tcp-to-vfd" style="margin-left:4px;" title="Подключиться по TCP и открыть управление ЧРП">В ЧРП</button>
           <button type="button" class="btn-small btn-sensor-outline btn-tcp-to-sensor" style="margin-left:4px;" title="Подключиться по TCP и открыть датчики">В датчик</button>
           <button type="button" class="${gwBtnClass}" style="margin-left:4px;" title="Подключиться к IP и сканировать Unit ID за шлюзом">Искать Unit ID</button>
         </td>
       `;
       const uid = it.isGateway ? 1 : (it.unitId || 1);
+      tr.querySelector('.btn-tcp-to-io').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'io', it.recognizedProfileId || 'ebyte_m31'));
       tr.querySelector('.btn-tcp-to-vfd').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'vfd'));
       tr.querySelector('.btn-tcp-to-sensor').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'sensor'));
       tr.querySelector('.btn-tcp-gw').addEventListener('click', () => connectTcpTargetFromScanner(it.ip, it.port, uid, 'gateway'));
@@ -8140,7 +8187,7 @@
     if (!selHit || !selProf || !wrap) return;
     const idx = parseInt(selHit.value, 10);
     const it = (!Number.isNaN(idx) && lastBusScanResults[idx]) ? lastBusScanResults[idx] : null;
-    if (!it || it.recognizedKind === 'sensor') {
+    if (!it || it.recognizedKind === 'sensor' || it.recognizedKind === 'io') {
       wrap.classList.add('hidden');
       return;
     }
@@ -8162,7 +8209,7 @@
     const recLabel = it.recognizedName || factoryStr;
     const confStr = it.confidence ? ` (${it.confidence}%)` : '';
     const srcStr = it.idSource ? `${it.idSource}: ` : '';
-    const showVfdOverride = mode === 'vfd' || it.recognizedKind === 'vfd' || (!it.recognizedKind && mode !== 'sensor');
+    const showVfdOverride = it.recognizedKind !== 'io' && it.recognizedKind !== 'sensor' && (mode === 'vfd' || it.recognizedKind === 'vfd' || (!it.recognizedKind && mode !== 'sensor'));
 
     row.innerHTML = `
       <div class="mini-scan-top">
@@ -8207,14 +8254,14 @@
     let vfd = 0, sensor = 0, unknown = 0;
     (items || []).forEach((it) => {
       if (it.recognizedKind === 'vfd') vfd++;
-      else if (it.recognizedKind === 'sensor') sensor++;
+      else if (it.recognizedKind === 'sensor' || it.recognizedKind === 'io') sensor++;
       else unknown++;
     });
     return { vfd, sensor, unknown, total: (items || []).length };
   }
 
   function formatScanOptionLabel(it) {
-    const kindTxt = it.recognizedKind === 'vfd' ? 'ЧРП' : (it.recognizedKind === 'sensor' ? 'Датчик' : 'Неизв.');
+    const kindTxt = it.recognizedKind === 'vfd' ? 'ЧРП' : (it.recognizedKind === 'io' ? 'Модуль I/O' : (it.recognizedKind === 'sensor' ? 'Датчик' : 'Неизв.'));
     let nameTxt = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ') || it.funcCode;
     if (it.manualProfileId && it.manualProfileId !== '__keep__') {
       const mProf = VFD_PROFILES[it.manualProfileId];
@@ -8265,11 +8312,24 @@
     await switchBaudIfNeeded(it.baudRate);
     const chosenOverride = overrideProfileId !== undefined ? overrideProfileId : it.manualProfileId;
     const profId = chosenOverride !== undefined ? chosenOverride : (it.recognizedProfileId || '');
-    const targetMode = (allowSwitchTab && (it.recognizedKind === 'vfd' || it.recognizedKind === 'sensor'))
+    const targetMode = (allowSwitchTab && (it.recognizedKind === 'vfd' || it.recognizedKind === 'sensor' || it.recognizedKind === 'io'))
       ? it.recognizedKind
-      : fallbackMode;
+      : (it.recognizedKind === 'io' ? 'io' : fallbackMode);
 
-    if (targetMode === 'vfd') {
+    if (targetMode === 'io') {
+      const pId = profId && typeof IO_PRESETS !== 'undefined' && IO_PRESETS[profId] ? profId : 'ebyte_m31';
+      if (typeof applyIoPreset === 'function' && $('ioPreset')) {
+        $('ioPreset').value = pId;
+        applyIoPreset(pId);
+      }
+      if ($('ioSlaveId')) $('ioSlaveId').value = String(it.slaveId);
+      switchTab('io');
+      const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
+      if (typeof setIoDiag === 'function') {
+        setIoDiag(`Выбран модуль I/O ID=${it.slaveId}${recLabel ? ` (${recLabel})` : ''}. Выполняю опрос DO/DI/AI...`, 'ok');
+      }
+      if (typeof pollIoModule === 'function') pollIoModule();
+    } else if (targetMode === 'vfd') {
       if (allowSwitchTab) switchTab('hmi');
       $('slaveId').value = String(it.slaveId);
       let appliedName = '';
@@ -8339,7 +8399,8 @@
     const box = $('scanSumList');
     const filtered = lastBusScanResults.filter((it) => {
       if (scanSumFilter === 'all') return true;
-      if (scanSumFilter === 'unknown') return it.recognizedKind !== 'vfd' && it.recognizedKind !== 'sensor';
+      if (scanSumFilter === 'sensor') return it.recognizedKind === 'sensor' || it.recognizedKind === 'io';
+      if (scanSumFilter === 'unknown') return it.recognizedKind !== 'vfd' && it.recognizedKind !== 'sensor' && it.recognizedKind !== 'io';
       return it.recognizedKind === scanSumFilter;
     });
 
@@ -8359,12 +8420,12 @@
     filtered.forEach((it) => {
       const row = document.createElement('div');
       row.className = 'scan-sum-row';
-      const kind = it.recognizedKind === 'vfd' ? 'vfd' : (it.recognizedKind === 'sensor' ? 'sensor' : 'unknown');
-      const kindLabel = kind === 'vfd' ? 'ЧРП' : (kind === 'sensor' ? 'Датчик' : 'Неизвестный');
+      const kind = it.recognizedKind === 'vfd' ? 'vfd' : (it.recognizedKind === 'io' ? 'io' : (it.recognizedKind === 'sensor' ? 'sensor' : 'unknown'));
+      const kindLabel = kind === 'vfd' ? 'ЧРП' : (kind === 'io' ? 'Модуль I/O' : (kind === 'sensor' ? 'Датчик' : 'Неизвестный'));
       const recLabel = it.recognizedName || [it.deviceVendor, it.deviceProduct].filter(Boolean).join(' ').trim();
       const srcTxt = it.idSource ? `${it.idSource}${it.confidence ? ` ${it.confidence}%` : ''}` : '';
       const passportTxt = [it.deviceVendor, it.deviceProduct, it.deviceRevision].filter(Boolean).join(' ').trim();
-      const allowVfdChoice = kind !== 'sensor';
+      const allowVfdChoice = kind !== 'sensor' && kind !== 'io';
 
       row.innerHTML = `
         <div class="scan-sum-left">

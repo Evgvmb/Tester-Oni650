@@ -3115,25 +3115,62 @@ func (a *App) probeTcpHost(ctx context.Context, ipStr string, port int, primaryU
 			}
 		}
 
-		// Встроенные сигнатуры (ONI A650 / LFT2800), если не совпала пользовательская база
+		// Встроенные сигнатуры: сначала проверяем модули ввода-вывода (FC 01 / FC 02 / FC 04),
+		// так как ЧРП ONI A650 не поддерживает одновременно катушки DO и дискретные входы DI,
+		// а контроллеры вроде Ebyte M31 часто возвращают 0 на Holding-регистры 0x2100 / 0x3000.
 		if bestScore == 0 {
-			if st, ok := readProbe("03", 0x2100, 1); ok && st[0] <= 10 {
-				if _, ok2 := readProbe("03", 0x3000, 1); ok2 {
-					item.RecognizedKind = "vfd"
-					item.RecognizedProfileID = "oni_a650"
-					item.RecognizedName = "ЧРП ONI A650 / совместимый"
-					item.IdSource = "База"
-					bestScore = 80
+			_, errCoils := client.ReadCoils(0x0000, 4)
+			_, errDisc := client.ReadDiscreteInputs(0x0000, 4)
+			if errCoils == nil && errDisc == nil {
+				if _, hasAi := readProbe("04", 0x0000, 4); hasAi {
+					item.RecognizedKind = "io"
+					item.RecognizedProfileID = "ebyte_m31"
+					item.RecognizedName = "Модуль I/O (Ebyte M31 · DI/DO/AI)"
+					item.IdSource = "FC01/02/04"
+					bestScore = 94
+				} else {
+					item.RecognizedKind = "io"
+					item.RecognizedProfileID = "oven_mk110"
+					item.RecognizedName = "Модуль I/O (DI + DO · FC01/02)"
+					item.IdSource = "FC01/02"
+					bestScore = 90
 				}
-			}
-			if bestScore == 0 {
-				if r5, ok := readProbe("03", 0x0005, 1); ok && r5[0] == uint16(hitUID) {
-					if r9, ok2 := readProbe("03", 0x0009, 1); ok2 && r9[0] <= 10 {
-						item.RecognizedKind = "sensor"
-						item.RecognizedProfileID = "pressure_lft2800"
-						item.RecognizedName = "Датчик давления LFT2800"
-						item.IdSource = "База"
-						bestScore = 85
+			} else {
+				// Сигнатура ЧРП ONI A650: обязательно проверяем реальное напряжение шины DC (0x3002: 100..900 В),
+				// чтобы устройство, отдающее нули на все Holding-регистры, не определялось ошибочно как ЧРП
+				if st, ok := readProbe("03", 0x2100, 1); ok && st[0] <= 10 {
+					if _, ok2 := readProbe("03", 0x3000, 1); ok2 {
+						if dc, ok3 := readProbe("03", 0x3002, 1); ok3 && dc[0] >= 1000 && dc[0] <= 9000 {
+							item.RecognizedKind = "vfd"
+							item.RecognizedProfileID = "oni_a650"
+							item.RecognizedName = "ЧРП ONI A650 / совместимый"
+							item.IdSource = "База"
+							bestScore = 88
+						}
+					}
+				}
+				if bestScore == 0 && errCoils == nil {
+					item.RecognizedKind = "io"
+					item.RecognizedProfileID = "oven_mu110"
+					item.RecognizedName = "Релейный модуль DO (FC01/05)"
+					item.IdSource = "FC01"
+					bestScore = 82
+				} else if bestScore == 0 && errDisc == nil {
+					item.RecognizedKind = "io"
+					item.RecognizedProfileID = "universal_8io"
+					item.RecognizedName = "Модуль входов DI (FC02)"
+					item.IdSource = "FC02"
+					bestScore = 81
+				}
+				if bestScore == 0 {
+					if r5, ok := readProbe("03", 0x0005, 1); ok && r5[0] == uint16(hitUID) {
+						if r9, ok2 := readProbe("03", 0x0009, 1); ok2 && r9[0] <= 10 {
+							item.RecognizedKind = "sensor"
+							item.RecognizedProfileID = "pressure_lft2800"
+							item.RecognizedName = "Датчик давления LFT2800"
+							item.IdSource = "База"
+							bestScore = 85
+						}
 					}
 				}
 			}
@@ -3151,19 +3188,23 @@ func (a *App) probeTcpHost(ctx context.Context, ipStr string, port int, primaryU
 			item.DeviceRevision = rev
 			item.IdSource = src
 			full := strings.TrimSpace(vendor + " " + product)
-			if full != "" && item.RecognizedName == "" {
+			if full != "" {
 				item.RecognizedName = full
 			}
-			if item.RecognizedKind == "" && full != "" {
+			if full != "" {
 				low := strings.ToLower(full)
 				switch {
-				case strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
+				case strings.Contains(low, "ebyte") || strings.Contains(low, "m31") || strings.Contains(low, "waveshare") ||
+					strings.Contains(low, "mk110") || strings.Contains(low, "mu110") || strings.Contains(low, "mv110") ||
+					strings.Contains(low, "relay") || strings.Contains(low, "i/o"):
+					item.RecognizedKind = "io"
+				case item.RecognizedKind == "" && (strings.Contains(low, "vfd") || strings.Contains(low, "drive") || strings.Contains(low, "invert") ||
 					strings.Contains(low, "oni") || strings.Contains(low, "delta") || strings.Contains(low, "vesper") ||
-					strings.Contains(low, "danfoss") || strings.Contains(low, "sinamics") || strings.Contains(low, "atv"):
+					strings.Contains(low, "danfoss") || strings.Contains(low, "sinamics") || strings.Contains(low, "atv")):
 					item.RecognizedKind = "vfd"
-				case strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
+				case item.RecognizedKind == "" && (strings.Contains(low, "sensor") || strings.Contains(low, "press") || strings.Contains(low, "flow") ||
 					strings.Contains(low, "coriolis") || strings.Contains(low, "krohne") || strings.Contains(low, "lft") ||
-					strings.Contains(low, "oven") || strings.Contains(low, "овен"):
+					strings.Contains(low, "oven") || strings.Contains(low, "овен")):
 					item.RecognizedKind = "sensor"
 				}
 			}
@@ -4850,17 +4891,19 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		_, errCoils := a.client.ReadCoils(0x0000, 4)
 		_, errDisc := a.client.ReadDiscreteInputs(0x0000, 4)
 		if errCoils == nil && errDisc == nil {
-			ioScore := 88
+			ioScore := 92
+			ioProf := "oven_mk110"
 			ioName := "Модуль I/O (DI + DO · Ebyte / Реле)"
 			if eAi := probeRegs("04", 0x0000, 4); eAi.ok {
-				ioScore = 93
+				ioScore = 96
+				ioProf = "ebyte_m31"
 				ioName = "Модуль I/O (Ebyte M31 · DI/DO/AI)"
 			}
-			updateBest("sensor", "io_ebyte_m31", ioName, ioScore)
+			updateBest("io", ioProf, ioName, ioScore)
 		} else if errCoils == nil {
-			updateBest("sensor", "io_relay_do", "Релейный модуль DO (FC01/05)", 80)
+			updateBest("io", "oven_mu110", "Релейный модуль DO (FC01/05)", 82)
 		} else if errDisc == nil {
-			updateBest("sensor", "io_di_module", "Модуль дискретных входов DI (FC02)", 79)
+			updateBest("io", "universal_8io", "Модуль дискретных входов DI (FC02)", 81)
 		}
 	}
 
@@ -4869,23 +4912,30 @@ func (a *App) identifySlaveLocked(slaveID byte, curBaud int, targetKind string) 
 		oniScore := 0
 		eOniStatus := probeRegs("03", 0x2100, 1)
 		if eOniStatus.ok {
-			oniScore += 35
+			oniScore += 30
 			if len(eOniStatus.regs) > 0 && eOniStatus.regs[0] <= 0x000F {
 				oniScore += 5
 			}
 		}
 		eOniFreq := probeRegs("03", 0x3000, 1)
 		if eOniFreq.ok {
-			oniScore += 35
+			oniScore += 30
 		}
-		if eDc := probeRegs("03", 0x3002, 1); eDc.ok && len(eDc.regs) > 0 {
-			oniScore += 15
-			if eDc.regs[0] >= 2000 && eDc.regs[0] <= 8000 {
-				oniScore += 5
+		eDc := probeRegs("03", 0x3002, 1)
+		hasRealDcBus := false
+		if eDc.ok && len(eDc.regs) > 0 {
+			if eDc.regs[0] >= 1000 && eDc.regs[0] <= 9000 {
+				oniScore += 25
+				hasRealDcBus = true
 			}
 		}
 		if eOniFault := probeRegs("03", 0x2101, 1); eOniFault.ok {
 			oniScore += 5
+		}
+		// Если шина DC == 0 (и статус/частота == 0), это не запитанный ЧРП ONI (часто так отвечают модули I/O или пустые ПЛК)
+		if !hasRealDcBus && eOniStatus.ok && len(eOniStatus.regs) > 0 && eOniStatus.regs[0] == 0 &&
+			eOniFreq.ok && len(eOniFreq.regs) > 0 && eOniFreq.regs[0] == 0 {
+			oniScore = 35
 		}
 		if oniScore > 95 {
 			oniScore = 95
@@ -5286,7 +5336,7 @@ func (a *App) handleSensorScan(w http.ResponseWriter, r *http.Request) {
 					switch item.RecognizedKind {
 					case "vfd":
 						a.sensorScanState.VfdCount++
-					case "sensor":
+					case "sensor", "io":
 						a.sensorScanState.SensorCount++
 					default:
 						a.sensorScanState.UnknownCount++
